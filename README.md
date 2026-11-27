@@ -21,7 +21,7 @@ It is also historically related to the linguistic roots that eventually contribu
 
 The name reflects the central idea behind the project:
 
-> Build a system capable of acquiring and combining new capabilities through engineering.
+> Build a system capable of acquiring and combining new capabilities.
 
 Major components may also receive names inspired by Latin, Ancient Greek, Hebrew or other historical languages, always with a meaningful relationship to their responsibility.
 
