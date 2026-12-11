@@ -50,8 +50,21 @@ Format: id, title, status, context, decision, consequences.
 
 ## D-007 — CI smoke test and advisory Claude Code review
 
-- **Status:** Accepted
+- **Status:** Superseded by D-009
 - **Context:** Each pull request needs objective verification and a review that supports learning without taking control away from the maintainer.
 - **Decision:** CI runs the smoke test. Claude Code reviews the same SHA and delivers an advisory report outside the Git history. The person responsible for the pull request decides which suggestions to apply.
 - **Consequences:** The reviewer delivers `review.md` and, when applicable, `docs.patch` as workflow artifacts. The maintainer applies selected changes and merges the PR.
-- **Agreed follow-up:** Keep CI on every PR push and run Claude when a PR is ready for review or on demand. This reduces repeated reviews. The trigger change is pending.
+
+## D-008 — Every new feature has a base-case test
+
+- **Status:** Accepted
+- **Context:** G1 introduced the first automated tests in `tests/test_cli.py`.
+- **Decision:** Each new feature must have a test that covers its basic behavior.
+- **Consequences:** A PR that adds a feature includes its test, and CI runs the tests with `uv run --locked pytest`.
+
+## D-009 — CI and documentation in the delivery PR
+
+- **Status:** Accepted
+- **Context:** The maintainer decided to simplify pull requests and keep documentation changes with the implementation they describe.
+- **Decision:** Run the Windows smoke test directly on pull requests targeting `main` and on pushes to `main`. Retire automated Claude Code review. Include relevant documentation updates in the same pull request as the implementation.
+- **Consequences:** Update `STATUS.md` when a milestone changes, `ARCHITECTURE.md` when the implemented architecture changes, and `DECISIONS.md` when a decision is confirmed.
