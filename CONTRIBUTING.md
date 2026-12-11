@@ -43,4 +43,6 @@ Ao mudar uma restrição de versão em `pyproject.toml`, rode `uv lock` para atu
 
 O Git registra as alterações do projeto. Faça commits com mudanças relacionadas e mensagens que descrevam o que mudou. A versão do projeto fica em `[project].version` no `pyproject.toml`. A versão de referência do Python fica em `.python-version`, a faixa aceita em `[project].requires-python` e a versão exigida do uv em `[tool.uv].required-version`. Se a contribuição alterar Python ou uv, confira também as referências no README e na CI e valide o ambiente com as versões propostas.
 
-Antes de abrir a PR para `main`, revise o diff e rode `uv run --locked pytest`. Preencha o [modelo de PR](.github/pull_request_template.md) com o objetivo, os critérios de aceite verificáveis, o escopo e as decisões confirmadas. Use o resultado da CI no GitHub para conferir a execução no Windows.
+Inclua na mesma PR as atualizações de documentação que a mudança exigir. Ao entregar um marco, registre o que passa a funcionar após o merge e o próximo passo em `docs/STATUS.md`. Registre mudanças na arquitetura implementada em `docs/ARCHITECTURE.md` e decisões confirmadas em `docs/DECISIONS.md`.
+
+Antes de abrir a PR para `main`, revise o diff e rode `uv run --locked pytest`. Preencha o [modelo de PR](.github/pull_request_template.md) com o objetivo, os critérios de aceite verificáveis, o escopo e os arquivos de documentação atualizados. Use o resultado da CI no GitHub para conferir a execução no Windows.
