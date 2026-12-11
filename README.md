@@ -174,7 +174,7 @@ uv run --locked python --version
 uv run --locked python src/main.py
 ```
 
-The last two commands should print `Python 3.14.10` and `Ingenium ready.`, respectively. The program then exits.
+The last two commands should print `Python 3.14.10` and `Ingenium ready.`, respectively. At the `> ` prompt, type `status` to see CPU usage, memory, and uptime, or `exit` to close the session. Use `uv run --locked pytest` to run the CLI tests.
 
 The Python version comes from `.python-version`. The `uv sync --locked` command creates the local `.venv/` environment and checks that `uv.lock` matches the project configuration.
 
