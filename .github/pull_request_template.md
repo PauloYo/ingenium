@@ -1,9 +1,3 @@
-<!--
-Esta descrição é a entrada do revisor automático (.github/pr-review/).
-Ele avalia a PR contra o que estiver escrito aqui. Se uma seção ficar vazia
-ou ambígua, o relatório registra a lacuna em vez de inventar critérios.
--->
-
 ## Marco e objetivo
 
 <!-- Ex.: G1 — Input. Uma ou duas frases sobre o que esta PR entrega. -->
@@ -27,11 +21,13 @@ Ex.: "`uv run --locked python src/main.py` imprime `Ingenium ready.`"
 
 -
 
-## Decisões confirmadas para registrar
+## Documentação
 
 <!--
-Decisões já tomadas que devem entrar em docs/DECISIONS.md.
-Escreva "Nenhuma" se não houver. Ideias ainda em discussão não entram aqui.
+Liste os arquivos de documentação atualizados nesta PR. Atualize docs/STATUS.md
+quando mudar o estado de um marco, docs/ARCHITECTURE.md quando mudar a estrutura
+do sistema e docs/DECISIONS.md quando registrar uma decisão confirmada.
+Se a documentação não precisar de alteração, escreva "Não se aplica".
 -->
 
-- Nenhuma
+-

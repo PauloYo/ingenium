@@ -1,17 +1,10 @@
-name: Genesis G0
+name: CI
 
 on:
   push:
     branches: [main]
-  # PRs rodam esta CI pelo workflow PR Review (.github/workflows/pr-review.yml),
-  # que repassa o SHA exato da PR e entrega os resultados ao revisor.
-  workflow_call:
-    inputs:
-      ref:
-        description: SHA a verificar. Vazio usa o commit do evento.
-        type: string
-        required: false
-        default: ""
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -22,7 +15,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
