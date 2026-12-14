@@ -69,9 +69,9 @@ Synesis validates whether Ingenium can understand a request in natural language,
 
 Begin with S0. At the end of each milestone, record what was learned and which architectural decisions the implementation validated.
 
-## Evolution backlog
+## Incrementum
 
-The [Evolution Backlog](BACKLOG.md) tracks CLI, UX, and internal improvements across phases. Items can be delivered alongside a milestone or picked up in a later phase. When a milestone depends on an item, link it from that milestone and include it in the acceptance criteria.
+[Incrementum](BACKLOG.md) tracks small new capabilities and improvements to the CLI, UX, and internals across phases. Items can be delivered alongside a milestone or picked up in a later phase. When a milestone depends on an item, link it from that milestone and include it in the acceptance criteria.
 
 ## Infrastructure
 
