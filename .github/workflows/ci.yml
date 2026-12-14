@@ -37,3 +37,10 @@ jobs:
         shell: pwsh
         run: |
           uv run --locked pytest -v --maxfail=1 --disable-warnings
+
+      - name: Sessão G4 (help, ping, status, exit)
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8 = "1"
+          "help`nping`nstatus`nexit`n" | uv run --locked python src/main.py
+          "Exit code: $LASTEXITCODE"

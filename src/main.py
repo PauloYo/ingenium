@@ -1,5 +1,6 @@
 from registry import COMMANDS
 import skills.help  # noqa: F401  (registra o comando)
+import skills.ping  # noqa: F401  (temporário G4)
 import skills.status  # noqa: F401  (registra o comando)
 
 def input_manager():
