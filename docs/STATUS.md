@@ -37,4 +37,4 @@ The temporary command lived only in a draft pull request (#6), which was closed 
 
 ## Next step
 
-Start S0 by comparing Agno with a direct model integration for the same two read-only diagnostics. See [ROADMAP.md](ROADMAP.md) for the acceptance criteria and [BACKLOG.md](BACKLOG.md) for improvements that can be picked up across phases.
+Start S0 by comparing Agno with a direct model integration for the same two read-only diagnostics. See [ROADMAP.md](ROADMAP.md) for the acceptance criteria and [Incrementum](BACKLOG.md) for improvements that can be picked up across phases.
