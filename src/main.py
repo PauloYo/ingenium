@@ -1,4 +1,6 @@
-from skills.status import status
+from registry import COMMANDS
+import skills.help  # noqa: F401  (registra o comando)
+import skills.status  # noqa: F401  (registra o comando)
 
 def input_manager():
     try:
@@ -13,8 +15,8 @@ def input_manager():
         return 0
     elif x == "exit":
         return 1
-    elif x == "status":
-        status()
+    elif x in COMMANDS:
+        COMMANDS[x]()
         return 0
     else:
         print(f"Comando desconhecido: {x}")

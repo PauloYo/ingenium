@@ -1,6 +1,11 @@
 import psutil
 
+from registry import command
+
+
+@command("status")
 def status():
+    """Mostra CPU, memória e tempo ligado do sistema."""
     memory = psutil.virtual_memory()
     cpu_percent = psutil.cpu_percent(interval=1)
     uptime_seconds = max(0, int(__import__("time").time() - psutil.boot_time()))

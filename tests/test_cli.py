@@ -41,3 +41,28 @@ def test_exits_cleanly_at_end_of_input():
 
     assert result.returncode == 0, result.stderr
     assert "Comando desconhecido: oi" in result.stdout
+
+def test_help_lists_registered_commands():
+    result = run_cli("help\nexit\n")
+
+    assert result.returncode == 0, result.stderr
+    assert "Comandos disponíveis:" in result.stdout
+    assert "  help - " in result.stdout
+    assert "  status - " in result.stdout
+    assert "  exit - " in result.stdout
+
+
+def test_status_and_help_work_in_same_session():
+    result = run_cli("status\nhelp\nstatus\nexit\n")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count("CPU:") == 2
+    assert result.stdout.count("Comandos disponíveis:") == 1
+    assert "Comando desconhecido" not in result.stdout
+
+
+def test_help_before_eof_keeps_clean_exit():
+    result = run_cli("help\n")
+
+    assert result.returncode == 0, result.stderr
+    assert "Comandos disponíveis:" in result.stdout
