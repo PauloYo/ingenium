@@ -56,11 +56,22 @@ First important architectural test: **can we add a second skill without changing
 
 Genesis is complete: G0 to G4 were delivered and validated (see [STATUS.md](STATUS.md)).
 
-Ideas that were left out of Genesis and may be revisited: automatic skill discovery, commands with arguments, architectural review and learning checkpoints.
+## Phase 2 — Synesis
 
-## Beyond Genesis
+Synesis validates whether Ingenium can understand a request in natural language, choose a permitted capability, and answer using the result of its execution.
 
-Not planned yet. A first use case is proposed in [STATUS.md](STATUS.md). Candidates from the long-term vision (see [PROJECT.md](PROJECT.md)) will be considered only when a real need appears.
+| ID | Milestone | Completion criteria |
+| --- | --- | --- |
+| S0 | Evaluate Agno | Compare Agno with a direct model integration using the same model and two read-only diagnostics for memory and disk space. Record tool selection, results, model calls, latency, permission checks, setup on the Windows reference environment, and the effort required to swap the integration. Use a local model for the comparison. Document the adoption decision and a reproducible procedure. |
+| S1 | First diagnostic agent | From the CLI, the agent chooses between memory and disk diagnostics, uses the real result, and asks for clarification when needed. Ingenium rejects unauthorized or invalid calls before execution. Refactor the diagnostic collection to return structured data shared by the direct CLI and the agent. Verify the flow with a real model and test the execution rules independently. |
+| S2 | Conversation context | The agent resolves follow-ups from the current session. After a disk-space request, “measure again” triggers a fresh disk check. In a new session the same request requires clarification. |
+| S3 | First delegation | Choose a second use case with a distinct responsibility, then route requests to the appropriate agent. Verify each agent’s permissions and trace which agent and action handled a request. Start once the second use case is identified. |
+
+Begin with S0. At the end of each milestone, record what was learned and which architectural decisions the implementation validated.
+
+## Evolution backlog
+
+The [Evolution Backlog](BACKLOG.md) tracks CLI, UX, and internal improvements across phases. Items can be delivered alongside a milestone or picked up in a later phase. When a milestone depends on an item, link it from that milestone and include it in the acceptance criteria.
 
 ## Infrastructure
 
