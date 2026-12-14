@@ -1,6 +1,6 @@
-# Ingenium — Evolution Backlog
+# Incrementum — Ingenium’s Evolution Backlog
 
-This board records improvements that can be delivered during Synesis or a later phase. The [roadmap](ROADMAP.md) defines what each phase must prove.
+Incrementum takes its name from the Latin word for growth or addition. The board records small new capabilities and improvements that can be delivered during Synesis or a later phase. The [roadmap](ROADMAP.md) defines what each phase must prove.
 
 ## Board
 
