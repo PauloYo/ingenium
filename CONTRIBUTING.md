@@ -61,7 +61,18 @@ Resultado esperado:
 
 `PYTHONUTF8=1` evita erro de acentuação quando a entrada vem por pipe no PowerShell. Para o modo interativo, rode `uv run --locked python src/main.py` e digite os comandos no prompt.
 
-Para testar a extensão sem poluir a `main`, crie a branch `git switch -c validacao-ping`, aplique os dois passos de "Adicionar um comando" e repita a sessão com `"help`nping`nstatus`nexit`n"`. Esperado: `ping` aparece em `help` com a descrição e imprime `pong`. Confirme com `git diff` que só `src/main.py` (uma linha de importação) e o novo arquivo mudaram, sem alterações em `input_manager` ou `main`. Descarte a branch ao terminar: `git switch main; git branch -D validacao-ping`.
+Para testar a extensão sem poluir a `main`, crie a branch `git switch -c validacao-ping`, aplique os dois passos de "Adicionar um comando" e repita a sessão com `"help`nping`nstatus`nexit`n"`. Esperado: `ping` aparece em `help` com a descrição e imprime `pong`.
+
+Depois confirme o que mudou. Registre a alteração em um commit na própria branch, pois o `git diff` sozinho não mostra arquivos novos sem rastreamento:
+
+```powershell
+git add -A
+git commit -m "validacao: comando ping (temporario)"
+git diff --stat main
+git status --short
+```
+
+Esperado: `git diff --stat main` lista só `src/main.py` (uma linha) e `src/skills/ping.py` (arquivo novo), e `git status --short` não imprime nada. Nenhuma alteração em `input_manager` ou `main`. Para descartar, volte à `main` e apague a branch, o que remove os dois arquivos do diretório de trabalho: `git switch main; git branch -D validacao-ping`. Confirme com `git status --short` (sem saída) e `help` sem o `ping`. Não use `git switch main` com as alterações sem commit: elas acompanham você para a `main`.
 
 ## Alterar código, testes ou documentação
 
