@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4).** The next phase is not defined yet; see the proposal below.
+**Genesis — complete (G0 to G4). Synesis — planned.** See [ROADMAP.md](ROADMAP.md) for the milestones.
 
 ## What works
 
@@ -37,4 +37,4 @@ The temporary command lived only in a draft pull request (#6), which was closed 
 
 ## Next step
 
-Proposed first use case after Genesis: **quick notes**. Commands such as `note <text>` and `notes` would save and list short notes in a local file. It is a real daily need, needs no LLM, and exercises two things Genesis does not cover yet: commands with arguments and persistence between sessions. It would be the first milestone of the next phase, to be defined in [ROADMAP.md](ROADMAP.md) after the maintainer approves it.
+Start S0 by comparing Agno with a direct model integration for the same two read-only diagnostics. See [ROADMAP.md](ROADMAP.md) for the acceptance criteria and [Incrementum](BACKLOG.md) for improvements that can be picked up across phases.
