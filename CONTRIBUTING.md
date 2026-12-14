@@ -16,6 +16,64 @@ uv run --locked pytest
 
 `uv sync --locked` prepara a `.venv` com as versões registradas em `uv.lock` e falha se o arquivo precisar ser atualizado. `uv run --locked` executa o comando no ambiente do projeto. Compare a versão do Python exibida com [`.python-version`](.python-version). A CLI abre com `Ingenium ready.` e fecha com `exit` ou quando a entrada termina.
 
+Se `uv --version` não mostrar exatamente `0.13.7`, `uv sync --locked` recusa o projeto (`required-version` no `pyproject.toml`). Instale essa versão antes de continuar. Se o Python 3.14.10 não estiver instalado, o `uv` o baixa na primeira execução.
+
+## Adicionar um comando
+
+Um comando é uma função registrada com o decorador `@command`. A primeira linha da docstring vira a descrição exibida por `help`. São dois passos, e nenhum deles toca o loop da CLI (`input_manager` e `main`):
+
+1. Crie `src/skills/ping.py`:
+
+   ```python
+   from registry import command
+
+
+   @command("ping")
+   def ping():
+       """Responde pong."""
+       print("pong")
+   ```
+
+2. Em `src/main.py`, adicione `import skills.ping  # noqa: F401` junto às demais importações de skills. Sem essa linha o arquivo nunca é carregado e o comando não é registrado. A descoberta automática de skills ainda não existe (ver [ROADMAP.md](docs/ROADMAP.md)).
+
+Comandos recebem só o nome digitado: ainda não há argumentos. Inclua um teste em `tests/test_cli.py`, conforme a D-008.
+
+## Roteiro de validação (instalar, executar e estender)
+
+Use um clone limpo, sem reaproveitar `.venv` nem branches antigas. No PowerShell:
+
+```powershell
+git clone https://github.com/PauloYo/ingenium.git ingenium-validacao
+cd ingenium-validacao
+uv --version
+uv sync --locked
+uv run --locked python --version
+$env:PYTHONUTF8 = "1"
+"help`nstatus`nexit`n" | uv run --locked python src/main.py
+uv run --locked pytest
+```
+
+Resultado esperado:
+
+- `uv --version` mostra `uv 0.13.7` e `python --version` mostra `Python 3.14.10`.
+- A sessão imprime `Ingenium ready.`, depois a lista de `help` (`help`, `status` e `exit`), as três linhas de `status` (`CPU`, `Memória`, `Tempo ligado`) e termina sem erro.
+- O `pytest` termina com todos os testes passando.
+
+`PYTHONUTF8=1` evita erro de acentuação quando a entrada vem por pipe no PowerShell. Para o modo interativo, rode `uv run --locked python src/main.py` e digite os comandos no prompt.
+
+Para testar a extensão sem poluir a `main`, crie a branch `git switch -c validacao-ping`, aplique os dois passos de "Adicionar um comando" e repita a sessão com `"help`nping`nstatus`nexit`n"`. Esperado: `ping` aparece em `help` com a descrição e imprime `pong`.
+
+Depois confirme o que mudou. Registre a alteração em um commit na própria branch, pois o `git diff` sozinho não mostra arquivos novos sem rastreamento:
+
+```powershell
+git add -A
+git commit -m "validacao: comando ping (temporario)"
+git diff --stat main
+git status --short
+```
+
+Esperado: `git diff --stat main` lista só `src/main.py` (uma linha) e `src/skills/ping.py` (arquivo novo), e `git status --short` não imprime nada. Nenhuma alteração em `input_manager` ou `main`. Para descartar, volte à `main` e apague a branch, o que remove os dois arquivos do diretório de trabalho: `git switch main; git branch -D validacao-ping`. Confirme com `git status --short` (sem saída) e `help` sem o `ping`. Não use `git switch main` com as alterações sem commit: elas acompanham você para a `main`.
+
 ## Alterar código, testes ou documentação
 
 | Se você quer… | Onde trabalhar |
