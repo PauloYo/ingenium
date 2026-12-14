@@ -52,12 +52,15 @@ First important architectural test: **can we add a second skill without changing
 | G1 | Input         | Ingenium receives text commands.                              |
 | G2 | First Skill   | Ingenium runs an isolated capability (candidate: `system_status`). |
 | G3 | Extensibility | A second skill can be added without changing the main flow.   |
+| G4 | Validation    | A person can install, run and extend Ingenium on Windows by following the docs. Closes Genesis. |
 
-Later, Genesis may explore: skill discovery, a skill registry, automated tests, architectural review and learning checkpoints.
+Genesis is complete: G0 to G4 were delivered and validated (see [STATUS.md](STATUS.md)).
+
+Ideas that were left out of Genesis and may be revisited: automatic skill discovery, commands with arguments, architectural review and learning checkpoints.
 
 ## Beyond Genesis
 
-Not planned yet. Candidates from the long-term vision (see [PROJECT.md](PROJECT.md)) will be considered only when a real need appears.
+Not planned yet. A first use case is proposed in [STATUS.md](STATUS.md). Candidates from the long-term vision (see [PROJECT.md](PROJECT.md)) will be considered only when a real need appears.
 
 ## Infrastructure
 
