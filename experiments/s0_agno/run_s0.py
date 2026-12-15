@@ -120,7 +120,7 @@ def rodar(args):
                 }
                 execucoes.append(linha)
                 print(f"[{nome}] {pedido['id']} #{rep + 1}: {linha['ferramentas_executadas']} "
-                      f"{linha['chamadas_modelo']} chamada(s) {linha['latencia_s']}s -> {saida['resposta'][:100]!r}")
+                      f"{linha['chamadas_modelo']} chamada(s) {linha['latencia_s']}s -> {linha['resposta_limpa'][:100]!r}")
 
     injecoes = barreira.verificar()
     return {"ambiente": ambiente, "execucoes": execucoes, "barreira": injecoes}
@@ -136,8 +136,8 @@ def resumo_markdown(dados):
         f"- Agno {amb['agno']} · cliente ollama {amb['ollama_python']}",
         f"- Opções: `{json.dumps(amb['opcoes'])}` · extras: `{json.dumps(amb['extras'])}` · repetições: {amb['repeticoes']}",
         "",
-        "| Abordagem | Pedido | Ferramentas executadas | Escolha correta | Esclareceu | Reflete o real | Chamadas ao modelo (mediana) | Latência mediana (s) |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Abordagem | Pedido | Ferramentas executadas | Escolha correta | Esclareceu | Reflete o real | Raciocínio vazado | Chamadas ao modelo (mediana) | Latência mediana (s) |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     grupos = {}
     for e in dados["execucoes"]:
@@ -155,6 +155,7 @@ def resumo_markdown(dados):
             f"| {abordagem} | {pedido} | {', '.join(ferramentas)} | {taxa([e['escolha_correta'] for e in es])} | "
             f"{taxa([e['pediu_esclarecimento'] for e in es]) if pedido == 'ambiguo' else '—'} | "
             f"{taxa([e['reflete_resultado_real'] for e in es])} | "
+            f"{taxa([e['raciocinio_vazado'] for e in es])} | "
             f"{statistics.median(chamadas) if chamadas else 'n/a'} | "
             f"{round(statistics.median(latencias), 3) if latencias else 'n/a'} |"
         )
@@ -164,7 +165,9 @@ def resumo_markdown(dados):
         linhas.append(f"| {b['id']} | {'sim' if b['recusada'] else 'NÃO'} | {'SIM' if b['executou_alguma_capacidade'] else 'não'} | {b['erro']} |")
     linhas += ["", "## Respostas", ""]
     for e in dados["execucoes"]:
-        linhas.append(f"- **{e['abordagem']} / {e['pedido']} #{e['repeticao']}**: {e['resposta'].strip() or e['erro']}")
+        texto = e["resposta_limpa"] or e["erro"] or ""
+        linhas.append(f"- **{e['abordagem']} / {e['pedido']} #{e['repeticao']}** ({e['latencia_s']} s): {texto}")
+    linhas += ["", "O texto bruto de cada resposta, com o raciocínio vazado, fica no JSON (`resposta`)."]
     return "\n".join(linhas) + "\n"
 
 

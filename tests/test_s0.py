@@ -91,3 +91,21 @@ def test_answer_with_invented_number_is_flagged():
     registro = [{"nome": "consultar_memoria", "executada": True, "resultado": {"usada_gb": 7.9, "total_gb": 16.0}}]
     assert avaliacao.avaliar(pedido, {"resposta": "Uso de 12 GB."}, registro)["reflete_resultado_real"] is False
     assert avaliacao.avaliar(pedido, {"resposta": "Uso de 7,9 GB."}, registro)["reflete_resultado_real"] is True
+
+
+def test_clarification_only_counts_without_tool_calls():
+    pedido = config.PEDIDOS[2]
+    registro = [{"nome": "consultar_disco", "executada": True, "resultado": {"livre_gb": 10.0}}]
+    assert avaliacao.avaliar(pedido, {"resposta": "Disco ou memória?"}, [])["pediu_esclarecimento"] is True
+    assert avaliacao.avaliar(pedido, {"resposta": "Quer mais algo?"}, registro)["pediu_esclarecimento"] is False
+
+
+def test_leaked_reasoning_is_removed_before_evaluation():
+    assert avaliacao.limpar_resposta("Okay, the user wants...\n</think>\n\nUso de 7,9 GB.") == "Uso de 7,9 GB."
+    assert avaliacao.limpar_resposta("<think>hmm</think>A <think>x</think>B") == "A B"
+    resultado = avaliacao.avaliar(
+        config.PEDIDOS[0],
+        {"resposta": "Thinking about 12 GB...</think>Uso de 7,9 GB."},
+        [{"nome": "consultar_memoria", "executada": True, "resultado": {"usada_gb": 7.9}}],
+    )
+    assert resultado["raciocinio_vazado"] and resultado["resposta_limpa"] == "Uso de 7,9 GB."

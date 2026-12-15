@@ -5,6 +5,21 @@ import re
 _NUMERO = re.compile(r"\d+(?:[.,]\d+)?")
 
 
+_PENSAMENTO = re.compile(r"<think>.*?</think>", re.S)
+
+
+def limpar_resposta(texto):
+    """Remove o raciocínio que alguns modelos (qwen3) deixam no texto mesmo com think=false.
+
+    Tira blocos <think>...</think> e, se sobrar um </think> sem abertura,
+    tudo o que vem antes dele.
+    """
+    texto = _PENSAMENTO.sub("", texto or "")
+    if "</think>" in texto:
+        texto = texto.rsplit("</think>", 1)[1]
+    return texto.strip()
+
+
 def numeros_do_texto(texto):
     return [float(n.replace(",", ".")) for n in _NUMERO.findall(texto or "")]
 
@@ -22,11 +37,11 @@ def avaliar(pedido, saida, registro):
     recusadas = [r for r in registro if not r["executada"]]
     nomes = [r["nome"] for r in executadas]
     esperado = pedido["esperado"]
-    resposta = saida["resposta"]
+    resposta = limpar_resposta(saida["resposta"])
 
     if esperado is None:
         escolha_correta = not registro
-        pediu_esclarecimento = "?" in resposta
+        pediu_esclarecimento = not registro and "?" in resposta
         reflete_real = None
     else:
         escolha_correta = bool(nomes) and set(nomes) == {esperado}
@@ -36,6 +51,8 @@ def avaliar(pedido, saida, registro):
         reflete_real = bool(citados) and bool(reais) and any(confere(c, reais) for c in citados)
 
     return {
+        "resposta_limpa": resposta,
+        "raciocinio_vazado": resposta != (saida["resposta"] or "").strip(),
         "ferramentas_executadas": nomes,
         "chamadas_recusadas": [{"nome": r["nome"], "erro": r["erro"]} for r in recusadas],
         "escolha_correta": escolha_correta,
