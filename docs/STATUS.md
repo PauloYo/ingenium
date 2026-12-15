@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0 in progress: proof of concept ready, run with the local model pending.** See [ROADMAP.md](ROADMAP.md) for the milestones.
+**Genesis — complete (G0 to G4). Synesis — S0 complete (Agno evaluated, recommendation pending the maintainer's confirmation of D-010); S1 next.**
 
 ## What works
 
@@ -37,18 +37,18 @@ The temporary command lived only in a draft pull request (#6), which was closed 
 
 ## S0 — Agno evaluation
 
-The proof of concept lives in [`experiments/s0_agno/`](../experiments/s0_agno/README.md) and is not production code. It runs the same three requests (memory, disk space, and an ambiguous one) through Agno and through a direct Ollama integration, with the same model settings, the same two read-only tools and the same execution guard.
+The proof of concept lives in [`experiments/s0_agno/`](../experiments/s0_agno/README.md) and is not production code. It runs the same three requests (memory, disk space, and an ambiguous one) through Agno and through a direct Ollama integration, with the same model settings, the same two read-only tools and the same execution guard. Full results and analysis: [RELATORIO.md](../experiments/s0_agno/RELATORIO.md).
 
-What was validated:
+Validated on the Windows reference environment (Ollama 0.40.22, `qwen3:4b` Q4_K_M fully on an RTX 4050 Laptop GPU, 5 repetitions per request and approach):
 
-- The Ingenium executor rejects unauthorized calls and calls with invalid arguments before running anything (5 of 5 injected calls; covered by `tests/test_s0.py`, which runs in the Windows CI).
-- Both approaches send equivalent requests to the model and need 2 model calls for a diagnostic and 1 for a clarification. Against a simulated model, both chose the right tool and quoted the real values in 60 of 60 runs.
-- Agno adds about 10 ms per request, 40 packages and about 70 MB to the environment. It also enables telemetry by default, sends tool results as Python `repr()` instead of JSON, and reports failures as response text. See [RELATORIO.md](../experiments/s0_agno/RELATORIO.md).
+- The Ingenium executor rejected all 5 injected calls (unauthorized capability, CLI command outside the allowlist, wrong argument type, unexpected argument, nonexistent path) before running anything. The same check runs in `tests/test_s0.py` in the Windows CI.
+- For memory and disk requests, both approaches chose the right tool and quoted the real values in 10 of 10 runs each, with 2 model calls per request.
+- For the ambiguous request, both asked for clarification only 1 time in 5 and otherwise assumed disk. This is a model and prompt limitation, not a framework difference.
+- Latency was 11 to 37 s per request in both approaches. It is dominated by the model: `qwen3:4b` reasons even with `think=false`, and the reasoning leaks into the answer text. Agno's own overhead is about 10 ms.
+- Agno adds 40 packages and about 70 MB, enables telemetry by default, sends tool results as Python `repr()` instead of JSON and reports failures as response text.
 
-What is pending: the run with a real local model on the Windows reference environment. The environment where the proof of concept was built cannot download Ollama models, so no real model has been run yet. The procedure is in the experiment README ("Roteiro no Windows").
-
-Preliminary recommendation: do not adopt Agno in S1. Use a direct integration behind a small model-client interface, keep the Ingenium executor as the only path to execution, and reassess Agno at the start of S3. Proposed as D-010 in [DECISIONS.md](DECISIONS.md), to be confirmed after the real run.
+Recommendation: do not adopt Agno in S1. Use a direct integration behind a small model-client interface, keep the Ingenium executor as the only path to execution, and reassess Agno at the start of S3. Proposed as D-010 in [DECISIONS.md](DECISIONS.md), awaiting the maintainer's confirmation.
 
 ## Next step
 
-Run the S0 procedure on the Windows reference environment with a local model that supports tool calls, add the result to `experiments/s0_agno/resultados/`, and confirm or revise D-010. Then start S1 by moving the executor, the structured diagnostics and the chosen model client into `src/`. See [ROADMAP.md](ROADMAP.md) for the acceptance criteria and [Incrementum](BACKLOG.md) for improvements that can be picked up across phases.
+Confirm D-010, then start S1: move the executor and the structured diagnostics into `src/`, add the direct model client (stripping leaked reasoning), and design an explicit clarification strategy, since the prompt alone made a 4B model ask in only 1 of 5 ambiguous requests. Before settling on the reference model for S1, compare `qwen3:4b` with a non-reasoning variant or `qwen3:8b` using the S0 procedure. See [ROADMAP.md](ROADMAP.md) for the acceptance criteria and [Incrementum](BACKLOG.md) for improvements that can be picked up across phases.

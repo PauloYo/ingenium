@@ -7,11 +7,32 @@ Data: 2026-12-15. Agno 3.3.4, cliente `ollama` 0.6.5, Python 3.14.10, uv 0.13.7.
 | Etapa | Situação |
 | --- | --- |
 | PoC com as duas abordagens, mesmas ferramentas e mesma configuração | Pronta. |
-| Barreira do executor (não autorizada e argumentos inválidos) | Verificada: 5 de 5 injeções recusadas, nenhuma capacidade executada. Roda na CI do Windows. |
-| Roteiro reproduzível | Pronto, validado de ponta a ponta contra o modelo simulado (Linux, 10 repetições por pedido, 60 de 60 execuções corretas). |
-| Execução com modelo local no Windows de referência | **Pendente.** O ambiente onde a PoC foi construída não alcança o registro de modelos do Ollama, então nenhum modelo real foi executado ainda. Falta rodar a seção "Roteiro no Windows" do [README](README.md) e anexar o resultado em `resultados/`. |
+| Barreira do executor (não autorizada e argumentos inválidos) | Verificada: 5 de 5 injeções recusadas, nenhuma capacidade executada, no Linux, na CI do Windows e no Windows de referência. |
+| Roteiro reproduzível | Pronto, validado contra o modelo simulado e no Windows de referência. |
+| Execução com modelo local no Windows de referência | **Feita** em 2026-12-15 com `qwen3:4b`, 5 repetições por pedido e abordagem. |
 
-## O que já foi medido
+## Resultado com modelo local (Windows de referência)
+
+Ambiente: Windows 11 Pro 10.0.26300, Python 3.14.10, uv 0.13.7, Ollama 0.40.22, NVIDIA RTX 4050 Laptop. Modelo `qwen3:4b` (4,0B, Q4_K_M, digest `359d7dd4bcda…`), capacidades `completion, tools, thinking`, 100% na GPU (3,9 GB), `num_ctx` 8192. Opções iguais nas duas abordagens: `temperature=0`, `seed=42`, `think=false`.
+
+| Abordagem | Pedido | Ferramentas executadas | Escolha correta | Esclareceu | Reflete o real | Raciocínio vazado | Chamadas ao modelo (mediana) | Latência mediana (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| direto | memória | consultar_memoria | 5/5 | — | 5/5 | 5/5 | 2 | 12,6 |
+| direto | disco | consultar_disco | 5/5 | — | 5/5 | 5/5 | 2 | 12,2 |
+| direto | ambíguo | consultar_disco, nenhuma | 1/5 | 1/5 | n/a | 5/5 | 2 | 15,0 |
+| agno | memória | consultar_memoria | 5/5 | — | 5/5 | 5/5 | 2 | 12,2 |
+| agno | disco | consultar_disco | 5/5 | — | 5/5 | 5/5 | 2 | 26,6 |
+| agno | ambíguo | consultar_disco, nenhuma | 1/5 | 1/5 | n/a | 5/5 | 2 | 20,7 |
+
+Leitura:
+
+- **Pedidos claros:** as duas abordagens acertaram a ferramenta e citaram os valores reais em 10 de 10 execuções cada, com 2 chamadas ao modelo por pedido.
+- **Pedido ambíguo:** as duas perguntaram só 1 vez em 5 ("Você quer saber o espaço livre no disco ou na memória RAM?"). Nas outras 4, o modelo assumiu disco e consultou. O comportamento foi idêntico nas duas abordagens, então a limitação é do modelo e da instrução, não do framework.
+- **Latência:** entre 11 e 37 s por pedido nas duas. A diferença entre medianas (ex.: disco 12,2 s direto contra 26,6 s Agno) vem de repetições isoladas de ~37 s seguidas de outras de ~11 s, ou seja, da variação de quanto o modelo gera, e não da orquestração, que custa ~10 ms (ver abaixo).
+- **Raciocínio vazado:** o `qwen3:4b` raciocina mesmo com `think=false`, e o raciocínio (em inglês, terminando em `</think>`) aparece no texto da resposta em 100% das execuções, nas duas abordagens. Isso explica boa parte da latência. O roteiro agora limpa o texto antes de avaliar e guarda o bruto no JSON.
+- **Rodada anterior (3 repetições, mesma máquina):** mesmos resultados para pedidos claros; no ambíguo a direta perguntou 1/3 e o Agno 0/3. Essa rodada usava uma métrica de esclarecimento que contava também respostas que já tinham chamado ferramenta; foi corrigida antes da rodada oficial.
+
+## Medições sem modelo
 
 ### Requisições equivalentes
 
@@ -45,20 +66,19 @@ Com um modelo local, cada chamada leva da ordem de segundos, então a sobrecarga
 - **Agno:** trocar de provedor é trocar a classe do modelo (uma linha), e o Agno traz prontos memória de sessão, equipes de agentes e rastreamento. Em troca, o Ingenium passa a depender do comportamento implícito descrito acima e do ritmo de versões.
 - **Nas duas:** a barreira (`executor.py`) e as capacidades não dependem da abordagem. Trocar uma pela outra não mexe na regra de autorização.
 
-## Recomendação (preliminar, até a execução com modelo real)
+## Recomendação
 
-**Não adotar o Agno no S1. Seguir com a integração direta atrás de uma interface pequena de cliente de modelo, mantendo o executor do Ingenium como única porta de execução.**
+**Não adotar o Agno no S1. Usar a integração direta atrás de uma interface pequena de cliente de modelo, com o executor do Ingenium como única porta de execução. Reavaliar o Agno no início do S3.**
 
 Motivos:
 
-- O S1 precisa de um laço de uma ou duas chamadas com duas ferramentas. A integração direta faz isso com a biblioteca padrão, sem dependências novas e com todo o comportamento visível no código, o que combina com a D-001 (entender e conseguir explicar cada parte).
-- As garantias que o S1 exige (recusar chamadas não autorizadas ou inválidas antes de executar) já estão no executor e não ganham nada com o Agno. Para mantê-las com o Agno foi preciso contornar o comportamento padrão dele.
-- Os ganhos do Agno aparecem em S2 e S3 (contexto de conversa, vários agentes, rastreamento). Reavaliar o Agno no início do S3, quando houver o segundo agente, com a mesma PoC como base de comparação.
+- Com o mesmo modelo, as duas abordagens tiveram a mesma taxa de acerto, o mesmo número de chamadas e latência na mesma faixa. O Agno não trouxe ganho mensurável para o que o S1 precisa.
+- A integração direta faz o laço de ferramentas com a biblioteca padrão, sem dependências novas e com o comportamento visível no código, o que combina com a D-001.
+- As garantias do S1 (recusar chamadas não autorizadas ou inválidas antes de executar) estão no executor e funcionaram igual nas duas. Para mantê-las com o Agno foi preciso contornar o comportamento padrão dele, e ele ainda traz telemetria ligada por padrão.
+- Os ganhos do Agno aparecem em S2 e S3 (contexto de conversa, vários agentes, rastreamento). Esta PoC serve de base para a reavaliação.
 
-O que pode mudar a recomendação na execução real: se o Agno escolher a ferramenta certa ou pedir esclarecimento com taxa claramente maior que a integração direta, ou se a integração direta falhar com algum formato de resposta do modelo (por exemplo, chamadas de ferramenta dentro do texto). Como as requisições enviadas são equivalentes, espera-se resultado igual nas duas.
+## O que o S0 ensina para o S1
 
-## Próximo passo
-
-1. Rodar o roteiro no Windows de referência e anexar `resultados/<data>-<modelo>.md` a este relatório, com a tabela de escolha, chamadas e latência.
-2. Confirmar ou revisar a recomendação e registrar a decisão em `docs/DECISIONS.md`.
-3. Iniciar o S1 levando para `src/` o executor, as capacidades estruturadas e o cliente de modelo escolhido.
+1. **Esclarecimento não pode depender só da instrução.** Com um modelo de 4B, o pedido ambíguo virou consulta ao disco em 4 de 5 vezes nas duas abordagens. O S1 precisa de uma estratégia explícita: por exemplo, instruções com exemplos, um modelo maior, ou uma verificação do Ingenium antes de executar.
+2. **Escolher o modelo de referência.** O `qwen3:4b` atual sempre raciocina, o que custa 10 a 30 s por pedido. Vale comparar com uma variante sem raciocínio (instruct) ou com `qwen3:8b` usando este mesmo roteiro.
+3. **Limpar a resposta.** O cliente de modelo do S1 deve remover o raciocínio vazado (`</think>`) antes de mostrar a resposta.
