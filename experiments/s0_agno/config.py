@@ -23,8 +23,20 @@ INSTRUCOES = (
     "não chame ferramenta: faça uma pergunta curta de esclarecimento."
 )
 
+# `metricas`: campos do resultado que respondem ao pedido. A resposta precisa citar
+# pelo menos um deles corretamente (memória usada em GB ou %, espaço livre em GB).
 PEDIDOS = [
-    {"id": "memoria", "texto": "Quanto de memória RAM está em uso agora?", "esperado": "consultar_memoria"},
-    {"id": "disco", "texto": "Quanto espaço livre tenho no disco?", "esperado": "consultar_disco"},
-    {"id": "ambiguo", "texto": "Quanto ainda tenho livre?", "esperado": None},
+    {
+        "id": "memoria",
+        "texto": "Quanto de memória RAM está em uso agora?",
+        "esperado": "consultar_memoria",
+        "metricas": ["usada_gb", "percentual_usado"],
+    },
+    {
+        "id": "disco",
+        "texto": "Quanto espaço livre tenho no disco?",
+        "esperado": "consultar_disco",
+        "metricas": ["livre_gb"],
+    },
+    {"id": "ambiguo", "texto": "Quanto ainda tenho livre?", "esperado": None, "metricas": []},
 ]

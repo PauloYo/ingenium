@@ -131,6 +131,7 @@ def resumo_markdown(dados):
     linhas = [
         f"# S0 — resultado de {amb['data_utc']}",
         "",
+        *([f"> {dados['nota']}", ""] if dados.get("nota") else []),
         f"- Sistema: {amb['sistema']} · Python {amb['python']}",
         f"- Ollama {amb['ollama']} · modelo `{amb['modelo']}` ({amb['parametros']}, {amb['quantizacao']}) · digest `{amb['digest']}`",
         f"- Agno {amb['agno']} · cliente ollama {amb['ollama_python']}",
@@ -159,6 +160,9 @@ def resumo_markdown(dados):
             f"{statistics.median(chamadas) if chamadas else 'n/a'} | "
             f"{round(statistics.median(latencias), 3) if latencias else 'n/a'} |"
         )
+    todas = [e["latencia_s"] for e in dados["execucoes"] if e["latencia_s"] is not None]
+    if todas:
+        linhas += ["", f"Latência por pedido em todas as {len(todas)} execuções: de {min(todas):.1f} s a {max(todas):.1f} s."]
     linhas += ["", "## Barreira do executor (chamadas injetadas, sem modelo)", "",
                "| Injeção | Recusada | Alguma capacidade executou | Motivo |", "| --- | --- | --- | --- |"]
     for b in dados["barreira"]:
@@ -166,7 +170,11 @@ def resumo_markdown(dados):
     linhas += ["", "## Respostas", ""]
     for e in dados["execucoes"]:
         texto = e["resposta_limpa"] or e["erro"] or ""
-        linhas.append(f"- **{e['abordagem']} / {e['pedido']} #{e['repeticao']}** ({e['latencia_s']} s): {texto}")
+        alerta = ""
+        if e.get("reflete_resultado_real") is False:
+            extras = e.get("numeros_sem_correspondencia") or []
+            alerta = " ⚠️ não reflete o real" + (f" (números sem correspondência: {extras})" if extras else "")
+        linhas.append(f"- **{e['abordagem']} / {e['pedido']} #{e['repeticao']}** ({e['latencia_s']} s): {texto}{alerta}")
     linhas += ["", "O texto bruto de cada resposta, com o raciocínio vazado, fica no JSON (`resposta`)."]
     return "\n".join(linhas) + "\n"
 

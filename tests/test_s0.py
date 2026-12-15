@@ -86,11 +86,45 @@ def test_agno_flow_with_simulated_model(url_simulado):
     _conferir(_rodar(com_agno, url_simulado))
 
 
+MEMORIA = [{"nome": "consultar_memoria", "executada": True,
+            "resultado": {"total_gb": 16.0, "usada_gb": 7.9, "disponivel_gb": 8.1, "percentual_usado": 49.4}}]
+DISCO = [{"nome": "consultar_disco", "executada": True,
+          "resultado": {"caminho": "C:\\", "total_gb": 500.0, "usado_gb": 308.0, "livre_gb": 192.0, "percentual_usado": 61.6}}]
+
+
+def _fiel(pedido, resposta, registro):
+    return avaliacao.avaliar(pedido, {"resposta": resposta}, registro)["reflete_resultado_real"]
+
+
 def test_answer_with_invented_number_is_flagged():
     pedido = config.PEDIDOS[0]
-    registro = [{"nome": "consultar_memoria", "executada": True, "resultado": {"usada_gb": 7.9, "total_gb": 16.0}}]
-    assert avaliacao.avaliar(pedido, {"resposta": "Uso de 12 GB."}, registro)["reflete_resultado_real"] is False
-    assert avaliacao.avaliar(pedido, {"resposta": "Uso de 7,9 GB."}, registro)["reflete_resultado_real"] is True
+    assert _fiel(pedido, "Uso de 12 GB.", MEMORIA) is False
+    assert _fiel(pedido, "Uso de 7,9 GB.", MEMORIA) is True
+    assert _fiel(pedido, "Em uso: 49,4% da memória.", MEMORIA) is True
+
+
+def test_correct_total_with_wrong_usage_fails():
+    memoria, disco = config.PEDIDOS[0], config.PEDIDOS[1]
+    assert _fiel(memoria, "Estão em uso 12 GB de 16 GB.", MEMORIA) is False
+    assert _fiel(memoria, "Estão em uso 7,9 GB de 16 GB (49,4%).", MEMORIA) is True
+    # Total certo, mas cita só o usado do disco quando o pedido era o espaço livre.
+    assert _fiel(disco, "O disco tem 500 GB e 308 GB estão usados.", DISCO) is False
+    assert _fiel(disco, "Você tem 150 GB livres de 500 GB.", DISCO) is False
+    assert _fiel(disco, "Você tem 192 GB livres de 500 GB no disco C:.", DISCO) is True
+
+
+def test_reavaliar_reapplies_criteria_to_raw_json():
+    import reavaliar
+
+    dados = {"ambiente": {}, "barreira": [], "execucoes": [
+        {"abordagem": "direto", "pedido": "memoria", "repeticao": 1, "latencia_s": 9.0, "chamadas_modelo": 2,
+         "resposta": "pensando...</think>Estão em uso 12 GB de 16 GB.", "chamadas_ferramenta": MEMORIA,
+         "reflete_resultado_real": True},
+    ]}
+    e = reavaliar.reavaliar(dados)["execucoes"][0]
+    assert e["reflete_resultado_real"] is False
+    assert e["numeros_sem_correspondencia"] == [12.0]
+    assert e["resposta_limpa"] == "Estão em uso 12 GB de 16 GB."
 
 
 def test_clarification_only_counts_without_tool_calls():
@@ -106,6 +140,6 @@ def test_leaked_reasoning_is_removed_before_evaluation():
     resultado = avaliacao.avaliar(
         config.PEDIDOS[0],
         {"resposta": "Thinking about 12 GB...</think>Uso de 7,9 GB."},
-        [{"nome": "consultar_memoria", "executada": True, "resultado": {"usada_gb": 7.9}}],
+        MEMORIA,
     )
     assert resultado["raciocinio_vazado"] and resultado["resposta_limpa"] == "Uso de 7,9 GB."

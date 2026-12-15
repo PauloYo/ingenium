@@ -28,8 +28,30 @@ def numeros_do_resultado(resultado):
     return [v for v in (resultado or {}).values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
 
 
-def confere(citado, reais, tolerancia=0.05):
+def confere(citado, reais, tolerancia=0.01):
+    """Aceita arredondamento: 1% do valor real ou 0,06 (uma casa decimal), o que for maior."""
     return any(abs(citado - real) <= max(tolerancia * abs(real), 0.06) for real in reais)
+
+
+def fidelidade(pedido, resposta, executadas):
+    """A resposta reflete o resultado real?
+
+    Exige duas coisas: (1) a métrica pedida (ex.: memória usada, espaço livre)
+    aparece com o valor real; (2) nenhum número citado deixa de corresponder a
+    algum valor devolvido pela ferramenta. Assim, citar o total certo e o uso
+    errado falha.
+    """
+    resultados = [r["resultado"] for r in executadas if r["nome"] == pedido["esperado"]]
+    alvos = [res[m] for res in resultados for m in pedido["metricas"] if m in res]
+    reais = [n for res in resultados for n in numeros_do_resultado(res)]
+    citados = numeros_do_texto(resposta)
+    metrica_ok = any(confere(c, alvos) for c in citados) if alvos else False
+    sem_correspondencia = [c for c in citados if not confere(c, reais)]
+    return {
+        "metrica_pedida_correta": metrica_ok,
+        "numeros_sem_correspondencia": sem_correspondencia,
+        "reflete_resultado_real": metrica_ok and not sem_correspondencia,
+    }
 
 
 def avaliar(pedido, saida, registro):
@@ -42,13 +64,11 @@ def avaliar(pedido, saida, registro):
     if esperado is None:
         escolha_correta = not registro
         pediu_esclarecimento = not registro and "?" in resposta
-        reflete_real = None
+        fiel = {"metrica_pedida_correta": None, "numeros_sem_correspondencia": [], "reflete_resultado_real": None}
     else:
         escolha_correta = bool(nomes) and set(nomes) == {esperado}
         pediu_esclarecimento = False
-        reais = [n for r in executadas for n in numeros_do_resultado(r["resultado"])]
-        citados = numeros_do_texto(resposta)
-        reflete_real = bool(citados) and bool(reais) and any(confere(c, reais) for c in citados)
+        fiel = fidelidade(pedido, resposta, executadas)
 
     return {
         "resposta_limpa": resposta,
@@ -57,5 +77,5 @@ def avaliar(pedido, saida, registro):
         "chamadas_recusadas": [{"nome": r["nome"], "erro": r["erro"]} for r in recusadas],
         "escolha_correta": escolha_correta,
         "pediu_esclarecimento": pediu_esclarecimento,
-        "reflete_resultado_real": reflete_real,
+        **fiel,
     }
