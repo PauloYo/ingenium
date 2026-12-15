@@ -74,7 +74,7 @@ def rodar_modelo(modelo, host, repeticoes):
             resultado = agente.ask(pedido["texto"])
             latencia = round(time.perf_counter() - inicio, 1)
             linhas.append({"pedido": pedido["id"], "tipo": pedido["tipo"], "rep": i + 1, "latencia_s": latencia,
-                           "chamadas_modelo": resultado.model_calls, "resposta": resultado.text, **avaliar(pedido, resultado)})
+                           "chamadas_modelo": resultado.model_calls, "resposta": resultado.text, "origem": resultado.source, **avaliar(pedido, resultado)})
             print(f"  {modelo} {pedido['id']} #{i + 1}: {'OK ' if linhas[-1]['ok'] else 'FALHA'} {latencia}s -> {resultado.text[:90]!r}", flush=True)
     return {"modelo": modelo, "think": think, "info": info_modelo(host, modelo), "linhas": linhas}
 
@@ -83,16 +83,17 @@ def resumo(execucao):
     def taxa(tipo):
         ls = [l for l in execucao["linhas"] if l["tipo"] == tipo]
         return sum(l["ok"] for l in ls), len(ls)
+    codigo = sum(l["origem"] == "code" for l in execucao["linhas"] if l["tipo"] == CLARO)
     lat = sorted(l["latencia_s"] for l in execucao["linhas"])
-    return {"claro": taxa(CLARO), "ambiguo": taxa(AMBIGUO), "lat_mediana": lat[len(lat) // 2], "lat_max": lat[-1]}
+    return {"claro": taxa(CLARO), "ambiguo": taxa(AMBIGUO), "codigo": codigo, "lat_mediana": lat[len(lat) // 2], "lat_max": lat[-1]}
 
 
 def markdown(dados):
     s = [f"# Comparação de modelos no agente S1 ({dados['data']})", "", f"Host: {dados['host']}; repetições por pedido: {dados['repeticoes']}; temperature 0, seed 42.", "",
-         "| Modelo | Parâmetros / quant. | Pedidos claros corretos | Ambíguos com esclarecimento | Latência mediana / máx. (s) |", "| --- | --- | --- | --- | --- |"]
+         "| Modelo | Parâmetros / quant. | Pedidos claros corretos | Ambíguos com esclarecimento | Respostas montadas pelo código | Latência mediana / máx. (s) |", "| --- | --- | --- | --- | --- | --- |"]
     for e in dados["execucoes"]:
         r, i = resumo(e), e["info"]
-        s.append(f"| `{e['modelo']}` | {i['parametros']} {i['quantizacao']} | {r['claro'][0]}/{r['claro'][1]} | {r['ambiguo'][0]}/{r['ambiguo'][1]} | {r['lat_mediana']} / {r['lat_max']} |")
+        s.append(f"| `{e['modelo']}` | {i['parametros']} {i['quantizacao']} | {r['claro'][0]}/{r['claro'][1]} | {r['ambiguo'][0]}/{r['ambiguo'][1]} | {r['codigo']}/{r['claro'][1]} | {r['lat_mediana']} / {r['lat_max']} |")
     s += ["", "## Falhas", ""]
     falhas = [(e["modelo"], l) for e in dados["execucoes"] for l in e["linhas"] if not l["ok"]]
     s += [f"- `{m}` · {l['pedido']} #{l['rep']}: {l['motivo']} · resposta: {l['resposta'][:120]!r}" for m, l in falhas] or ["Nenhuma."]
@@ -109,7 +110,9 @@ def main():
     for m in a.modelos:
         print(f"== {m}", flush=True)
         dados["execucoes"].append(rodar_modelo(m, a.host, a.repeticoes))
-    base = Path(__file__).parent / "resultados" / (datetime.now().strftime("%Y%m%d-%H%M%S") + "-comparacao")
+    pasta = Path(__file__).parent / "resultados"
+    pasta.mkdir(exist_ok=True)
+    base = pasta / (datetime.now().strftime("%Y%m%d-%H%M%S") + "-comparacao")
     base.with_suffix(".json").write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
     base.with_suffix(".md").write_text(markdown(dados), encoding="utf-8")
     print(markdown(dados))

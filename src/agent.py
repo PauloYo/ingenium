@@ -8,11 +8,14 @@ ferramenta. Além disso, o agente garante por código que:
 
 - uma resposta só chega à pessoa se vier depois de uma consulta executada com
   sucesso ou for uma pergunta de esclarecimento (texto sem dados vira pergunta);
+- o texto final com dados só vale se nomear a medida e citar apenas números da
+  consulta; caso contrário o código monta a resposta a partir do resultado real;
 - quando o modelo pede esclarecimento, nenhuma capacidade pedida na mesma
   mensagem é executada.
 """
 
 import json
+import re
 from dataclasses import dataclass, field
 
 from capabilities import CAPABILITIES
@@ -32,18 +35,63 @@ INSTRUCTIONS = (
     "(3) se o pedido não disser qual das duas medidas a pessoa quer (por exemplo, 'quanto tenho livre?', "
     "que pode ser memória ou disco), chame pedir_esclarecimento com uma pergunta curta. "
     "Nunca adivinhe entre memória e disco. Nunca invente números: na resposta final use só "
-    "os valores devolvidos pela ferramenta e diga exatamente a medida pedida "
-    "(memória usada, espaço livre em disco)."
+    "os valores devolvidos pela ferramenta, em uma frase completa que diga exatamente a medida "
+    "pedida (por exemplo, 'Memória usada: X GB' ou 'Espaço livre no disco: X GB')."
 )
 
 FALLBACK_QUESTION = "Não entendi se você quer saber da memória ou do disco. Qual dos dois?"
 NO_ANSWER = "Não consegui concluir a consulta. Tente reformular o pedido."
 
 
+# Palavras que o texto precisa ter para dizer *qual* medida o número representa.
+LABELS = {
+    "consultar_memoria": re.compile(r"mem[óo]ria|\bram\b", re.I),
+    "consultar_disco": re.compile(r"disco|livre|ocupad|usad", re.I),
+}
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def _numbers(text):
+    return [float(n.replace(",", ".")) for n in _NUMBER.findall(text)]
+
+
+def _close(value, actual):
+    return abs(value - actual) <= max(0.01 * abs(actual), 0.06)
+
+
+def render(name, result):
+    """Resposta determinística a partir do resultado real, com o rótulo de cada número."""
+    def fmt(value):
+        return f"{value:.2f}".replace(".", ",")
+
+    if name == "consultar_memoria":
+        return (
+            f"Memória usada: {fmt(result['usada_gb'])} GB de {fmt(result['total_gb'])} GB "
+            f"({fmt(result['percentual_usado'])}%); disponível: {fmt(result['disponivel_gb'])} GB."
+        )
+    return (
+        f"Espaço livre em {result['caminho']}: {fmt(result['livre_gb'])} GB de {fmt(result['total_gb'])} GB "
+        f"({fmt(result['percentual_usado'])}% usado)."
+    )
+
+
+def ground(text, log):
+    """Devolve (texto, origem). Mantém o texto do modelo só se ele nomeia a medida e todo
+    número citado vem da consulta; senão, usa a resposta montada pelo código."""
+    last = next(entry for entry in reversed(log) if entry["executed"])
+    actual = [v for v in last["result"].values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    cited = _numbers(text)
+    labelled = bool(LABELS[last["name"]].search(text))
+    if text and cited and labelled and all(any(_close(c, a) for a in actual) for c in cited):
+        return text, "model"
+    return render(last["name"], last["result"]), "code"
+
+
 @dataclass
 class AgentResult:
     text: str
     kind: str  # "answer" | "clarification" | "failure"
+    source: str = "model"  # "code" quando a resposta foi montada pelo código a partir do resultado
     model_calls: int = 0
     log: list = field(default_factory=list)  # registro do executor: ações aceitas e recusadas
 
@@ -107,15 +155,16 @@ class Agent:
             if clarification:
                 question = (_arguments(clarification) or {}).get("pergunta")
                 text = question.strip() if isinstance(question, str) and question.strip() else FALLBACK_QUESTION
-                return AgentResult(text, "clarification", calls, executor.log)
+                return AgentResult(text, "clarification", "model", calls, executor.log)
 
             if not requested:
                 text = clean_reply(message.get("content"))
                 if any(entry["executed"] for entry in executor.log):
-                    return AgentResult(text or NO_ANSWER, "answer" if text else "failure", calls, executor.log)
+                    final, source = ground(text, executor.log)
+                    return AgentResult(final, "answer", source, calls, executor.log)
                 # Texto sem nenhuma consulta feita não pode virar resposta com dados.
                 question = text if text.endswith("?") else FALLBACK_QUESTION
-                return AgentResult(question, "clarification", calls, executor.log)
+                return AgentResult(question, "clarification", "model", calls, executor.log)
 
             for call in requested:
                 function = call["function"]
@@ -123,4 +172,4 @@ class Agent:
                 messages.append(
                     {"role": "tool", "tool_name": function["name"], "content": json.dumps(output, ensure_ascii=False)}
                 )
-        return AgentResult(NO_ANSWER, "failure", calls, executor.log)
+        return AgentResult(NO_ANSWER, "failure", "model", calls, executor.log)

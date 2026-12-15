@@ -41,7 +41,8 @@ def spy_capabilities(monkeypatch):
     for name, cap in CAPABILITIES.items():
         def fake(_name=name, **kwargs):
             ran.append((_name, kwargs))
-            return {"livre_gb": 10.0, "usada_gb": 4.0}
+            return {"caminho": "/", "total_gb": 100.0, "usado_gb": 90.0, "livre_gb": 10.0, "usada_gb": 4.0,
+                    "disponivel_gb": 96.0, "percentual_usado": 4.0}
         fakes[name] = {**cap, "function": fake}
     monkeypatch.setattr(agent_module, "CAPABILITIES", fakes)
     monkeypatch.setattr(agent_module, "Executor", lambda: Executor(capabilities=fakes))
@@ -99,6 +100,20 @@ def test_agent_queries_and_answers_with_real_result(spy_capabilities):
     assert spy_capabilities == [("consultar_memoria", {})]
     # o resultado real foi devolvido ao modelo antes da resposta final
     assert '"usada_gb": 4.0' in client.calls[1][0][-1]["content"]
+
+
+def test_bare_number_gets_label_from_code(spy_capabilities):
+    client = ScriptedClient(tool_message(call("consultar_disco")), text_message("10,0 GB"))
+    result = Agent(client).ask("Quanto espaço livre tenho no disco?")
+    assert result.source == "code"
+    assert "Espaço livre" in result.text and "10,00 GB" in result.text
+
+
+def test_invented_number_is_replaced_by_real_result(spy_capabilities):
+    client = ScriptedClient(tool_message(call("consultar_memoria")), text_message("Memória usada: 77 GB."))
+    result = Agent(client).ask("Quanto de memória estou usando?")
+    assert result.source == "code"
+    assert "77" not in result.text and "4,00 GB" in result.text
 
 
 def test_agent_clarification_runs_nothing(spy_capabilities):
