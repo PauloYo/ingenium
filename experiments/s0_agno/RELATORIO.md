@@ -24,6 +24,8 @@ Ambiente: Windows 11 Pro 10.0.26300, Python 3.14.10, uv 0.13.7, Ollama 0.40.22, 
 | agno | disco | consultar_disco | 5/5 | — | 5/5 | 5/5 | 2 | 26,6 |
 | agno | ambíguo | consultar_disco, nenhuma | 1/5 | 1/5 | n/a | 5/5 | 2 | 20,7 |
 
+Arquivo do resultado: [`resultados/20261215-103048-qwen3_4b.md`](resultados/20261215-103048-qwen3_4b.md) (SHA-256 `240d8ffb…d03a3a`, idêntico ao gerado no Windows). O JSON bruto correspondente (130.741 bytes, SHA-256 `a8152801…3dce28`), com o raciocínio vazado de cada resposta, ficou só na máquina de referência e não foi versionado.
+
 Leitura:
 
 - **Pedidos claros:** as duas abordagens acertaram a ferramenta e citaram os valores reais em 10 de 10 execuções cada, com 2 chamadas ao modelo por pedido.
