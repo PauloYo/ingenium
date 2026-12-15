@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0 complete (Agno evaluated, recommendation pending the maintainer's confirmation of D-010); S1 next.**
+**Genesis — complete (G0 to G4). Synesis — S0 complete (Agno evaluated, D-010 accepted); S1 next.**
 
 ## What works
 
@@ -47,8 +47,8 @@ Validated on the Windows reference environment (Ollama 0.40.22, `qwen3:4b` Q4_K_
 - Latency was 11 to 37 s per request in both approaches. It is dominated by the model: `qwen3:4b` reasons even with `think=false`, and the reasoning leaks into the answer text. Agno's own overhead is about 10 ms.
 - Agno adds 40 packages and about 70 MB, enables telemetry by default, sends tool results as Python `repr()` instead of JSON and reports failures as response text.
 
-Recommendation: do not adopt Agno in S1. Use a direct integration behind a small model-client interface, keep the Ingenium executor as the only path to execution, and reassess Agno at the start of S3. Proposed as D-010 in [DECISIONS.md](DECISIONS.md), awaiting the maintainer's confirmation.
+Recommendation: do not adopt Agno in S1. Use a direct integration behind a small model-client interface, keep the Ingenium executor as the only path to execution, and reassess Agno at the start of S3. Accepted as D-010 in [DECISIONS.md](DECISIONS.md).
 
 ## Next step
 
-Confirm D-010, then start S1: move the executor and the structured diagnostics into `src/`, add the direct model client (stripping leaked reasoning), and design an explicit clarification strategy, since the prompt alone made a 4B model ask in only 1 of 5 ambiguous requests. Before settling on the reference model for S1, compare `qwen3:4b` with a non-reasoning variant or `qwen3:8b` using the S0 procedure. See [ROADMAP.md](ROADMAP.md) for the acceptance criteria and [Incrementum](BACKLOG.md) for improvements that can be picked up across phases.
+Start S1: move the executor and the structured diagnostics into `src/`, add the direct model client (stripping leaked reasoning), and design an explicit clarification strategy, since the prompt alone made a 4B model ask in only 1 of 5 ambiguous requests. Before settling on the reference model for S1, compare `qwen3:4b` with a non-reasoning variant or `qwen3:8b` using the S0 procedure. See [ROADMAP.md](ROADMAP.md) for the acceptance criteria and [Incrementum](BACKLOG.md) for improvements that can be picked up across phases.

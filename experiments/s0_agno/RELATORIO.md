@@ -68,7 +68,7 @@ Com um modelo local, cada chamada leva da ordem de segundos, então a sobrecarga
 - **Agno:** trocar de provedor é trocar a classe do modelo (uma linha), e o Agno traz prontos memória de sessão, equipes de agentes e rastreamento. Em troca, o Ingenium passa a depender do comportamento implícito descrito acima e do ritmo de versões.
 - **Nas duas:** a barreira (`executor.py`) e as capacidades não dependem da abordagem. Trocar uma pela outra não mexe na regra de autorização.
 
-## Recomendação
+## Recomendação (aceita como D-010 em 2026-12-15)
 
 **Não adotar o Agno no S1. Usar a integração direta atrás de uma interface pequena de cliente de modelo, com o executor do Ingenium como única porta de execução. Reavaliar o Agno no início do S3.**
 
