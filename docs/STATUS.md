@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — planned.** See [ROADMAP.md](ROADMAP.md) for the milestones.
+**Genesis — complete (G0 to G4). Synesis — S0 in progress: proof of concept ready, run with the local model pending.** See [ROADMAP.md](ROADMAP.md) for the milestones.
 
 ## What works
 
@@ -35,6 +35,20 @@ The temporary command lived only in a draft pull request (#6), which was closed 
 - Piping input in PowerShell works best with `PYTHONUTF8=1` because the output has accented characters. The validation script sets it.
 - Commands cannot receive arguments yet: the loop matches the whole typed line against the registry.
 
+## S0 — Agno evaluation
+
+The proof of concept lives in [`experiments/s0_agno/`](../experiments/s0_agno/README.md) and is not production code. It runs the same three requests (memory, disk space, and an ambiguous one) through Agno and through a direct Ollama integration, with the same model settings, the same two read-only tools and the same execution guard.
+
+What was validated:
+
+- The Ingenium executor rejects unauthorized calls and calls with invalid arguments before running anything (5 of 5 injected calls; covered by `tests/test_s0.py`, which runs in the Windows CI).
+- Both approaches send equivalent requests to the model and need 2 model calls for a diagnostic and 1 for a clarification. Against a simulated model, both chose the right tool and quoted the real values in 60 of 60 runs.
+- Agno adds about 10 ms per request, 40 packages and about 70 MB to the environment. It also enables telemetry by default, sends tool results as Python `repr()` instead of JSON, and reports failures as response text. See [RELATORIO.md](../experiments/s0_agno/RELATORIO.md).
+
+What is pending: the run with a real local model on the Windows reference environment. The environment where the proof of concept was built cannot download Ollama models, so no real model has been run yet. The procedure is in the experiment README ("Roteiro no Windows").
+
+Preliminary recommendation: do not adopt Agno in S1. Use a direct integration behind a small model-client interface, keep the Ingenium executor as the only path to execution, and reassess Agno at the start of S3. Proposed as D-010 in [DECISIONS.md](DECISIONS.md), to be confirmed after the real run.
+
 ## Next step
 
-Start S0 by comparing Agno with a direct model integration for the same two read-only diagnostics. See [ROADMAP.md](ROADMAP.md) for the acceptance criteria and [Incrementum](BACKLOG.md) for improvements that can be picked up across phases.
+Run the S0 procedure on the Windows reference environment with a local model that supports tool calls, add the result to `experiments/s0_agno/resultados/`, and confirm or revise D-010. Then start S1 by moving the executor, the structured diagnostics and the chosen model client into `src/`. See [ROADMAP.md](ROADMAP.md) for the acceptance criteria and [Incrementum](BACKLOG.md) for improvements that can be picked up across phases.

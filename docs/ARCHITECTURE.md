@@ -11,6 +11,8 @@ Two skills exist today:
 
 `tests/test_cli.py` exercises the CLI in a subprocess. It covers repeated calls to `status`, `help`, both in the same session, unknown commands, blank input, and both ways of exiting.
 
+`experiments/s0_agno/` holds the S0 proof of concept (Agno versus direct model integration). It is not loaded by the CLI; its execution guard is tested by `tests/test_s0.py`.
+
 See [STATUS.md](STATUS.md) for the current implementation state and [DECISIONS.md](DECISIONS.md) for accepted project decisions.
 
 > This document describes only what actually exists. Future direction belongs in [PROJECT.md](PROJECT.md) and [ROADMAP.md](ROADMAP.md).
