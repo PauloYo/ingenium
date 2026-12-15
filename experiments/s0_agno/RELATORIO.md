@@ -24,13 +24,19 @@ Ambiente: Windows 11 Pro 10.0.26300, Python 3.14.10, uv 0.13.7, Ollama 0.40.22, 
 | agno | disco | consultar_disco | 5/5 | — | 5/5 | 5/5 | 2 | 26,6 |
 | agno | ambíguo | consultar_disco, nenhuma | 1/5 | 1/5 | n/a | 5/5 | 2 | 20,7 |
 
-Arquivo do resultado: [`resultados/20261215-103048-qwen3_4b.md`](resultados/20261215-103048-qwen3_4b.md) (SHA-256 `240d8ffb…d03a3a`, idêntico ao gerado no Windows). O JSON bruto correspondente (130.741 bytes, SHA-256 `a8152801…3dce28`), com o raciocínio vazado de cada resposta, ficou só na máquina de referência e não foi versionado.
+Arquivos:
+
+- [`resultados/20261215-103048-qwen3_4b-reavaliado.md`](resultados/20261215-103048-qwen3_4b-reavaliado.md): resultado oficial, reavaliado com o critério de fidelidade por métrica (abaixo). SHA-256 `702a578b…e45d9a`, idêntico ao gerado no Windows. É a tabela acima.
+- [`resultados/20261215-103048-qwen3_4b.md`](resultados/20261215-103048-qwen3_4b.md): saída original da rodada, com o critério antigo. SHA-256 `240d8ffb…d03a3a`.
+- O JSON bruto (130.741 bytes, SHA-256 `a8152801…3dce28`) e o reavaliado (133.290 bytes, SHA-256 `a1e1bbbb…cb3e14`), com o raciocínio vazado de cada resposta, ficaram só na máquina de referência e não foram versionados.
+
+**Critério de fidelidade.** "Reflete o real" exige que a resposta cite a métrica pedida com o valor devolvido pela ferramenta naquela execução (memória usada em GB ou %, espaço livre em GB, com tolerância de arredondamento de 1% ou 0,06) e que nenhum número citado fique sem correspondência no resultado. Uma resposta com o total certo e o uso errado falha. A primeira versão aceitava qualquer número do resultado com 5% de folga, o que deixaria passar esse caso. A rodada oficial foi reavaliada com `reavaliar.py` a partir do JSON bruto, sem chamar o modelo de novo: o resultado não mudou (20 de 20 execuções de memória e disco fiéis; as 10 do pedido ambíguo ficam como n/a).
 
 Leitura:
 
-- **Pedidos claros:** as duas abordagens acertaram a ferramenta e citaram os valores reais em 10 de 10 execuções cada, com 2 chamadas ao modelo por pedido.
+- **Pedidos claros:** as duas abordagens acertaram a ferramenta e citaram a métrica pedida com o valor real em 10 de 10 execuções cada, com 2 chamadas ao modelo por pedido. Ressalva: em duas respostas do Agno para o disco (#1 e #2, "Você tem 191,94 GB no disco C:") o número é o espaço livre correto, mas a frase não diz "livre". O critério numérico as aceita; um leitor poderia entender outra coisa.
 - **Pedido ambíguo:** as duas perguntaram só 1 vez em 5 ("Você quer saber o espaço livre no disco ou na memória RAM?"). Nas outras 4, o modelo assumiu disco e consultou. O comportamento foi idêntico nas duas abordagens, então a limitação é do modelo e da instrução, não do framework.
-- **Latência:** entre 11 e 37 s por pedido nas duas. A diferença entre medianas (ex.: disco 12,2 s direto contra 26,6 s Agno) vem de repetições isoladas de ~37 s seguidas de outras de ~11 s, ou seja, da variação de quanto o modelo gera, e não da orquestração, que custa ~10 ms (ver abaixo).
+- **Latência:** de 8,9 s a 37,0 s por pedido nas 30 execuções (direta: 9,0 a 22,7 s; Agno: 8,9 a 37,0 s). A diferença entre medianas (ex.: disco 12,2 s direto contra 26,6 s Agno) vem de repetições de ~37 s seguidas de outras de ~11 s, ou seja, da variação de quanto o modelo gera, e não da orquestração, que custa ~10 ms (ver abaixo).
 - **Raciocínio vazado:** o `qwen3:4b` raciocina mesmo com `think=false`, e o raciocínio (em inglês, terminando em `</think>`) aparece no texto da resposta em 100% das execuções, nas duas abordagens. Isso explica boa parte da latência. O roteiro agora limpa o texto antes de avaliar e guarda o bruto no JSON.
 - **Rodada anterior (3 repetições, mesma máquina):** mesmos resultados para pedidos claros; no ambíguo a direta perguntou 1/3 e o Agno 0/3. Essa rodada usava uma métrica de esclarecimento que contava também respostas que já tinham chamado ferramenta; foi corrigida antes da rodada oficial.
 

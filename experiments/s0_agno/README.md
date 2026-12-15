@@ -11,9 +11,10 @@ Experimento descartável que compara o [Agno](https://github.com/agno-agi/agno) 
 | Integração direta | `direto.py` | `POST /api/chat` do Ollama com `urllib` (biblioteca padrão) e um laço de até 4 chamadas ao modelo. |
 | Integração pelo Agno | `com_agno.py` | `Agent` + `Ollama` do Agno. As ferramentas são `Function`s com o mesmo esquema e `skip_entrypoint_processing=True`, então quem valida é o executor do Ingenium. |
 | Configuração única | `config.py` | Modelo, `temperature=0`, `seed=42`, `num_ctx=8192`, `think=false`, instruções e os três pedidos. |
-| Critérios | `avaliacao.py` | Ferramenta escolhida, se a resposta cita números do resultado real, se o pedido ambíguo gerou pergunta. |
+| Critérios | `avaliacao.py` | Ferramenta escolhida, se a resposta cita a métrica pedida com o valor real e nenhum número inventado, se o pedido ambíguo gerou pergunta sem chamar ferramenta. |
 | Injeções | `barreira.py` | Chamada não autorizada e chamadas com argumentos inválidos enviadas direto ao executor, sem modelo. |
 | Roteiro | `run_s0.py` | Roda tudo, mede e grava `resultados/<data>-<modelo>.json` e `.md`. |
+| Reavaliação | `reavaliar.py` | Reaplica os critérios atuais a um JSON bruto já gravado, sem chamar o modelo. Gera `<nome>-reavaliado.json` e `.md`. |
 | Modelo simulado | `modelo_simulado.py` | Imita a API do Ollama com respostas roteirizadas. Serve para testes e para validar o roteiro sem GPU. Não mede qualidade de modelo. |
 
 Os pedidos são os mesmos nas duas abordagens:
@@ -76,7 +77,7 @@ Use `--saida` fora do repositório nesse caso, para não misturar resultado simu
 
 ## Testes
 
-`tests/test_s0.py` roda na CI sem modelo: as cinco injeções no executor, a lista de autorização reduzida, o critério de "reflete o resultado real" e o fluxo direto contra o modelo simulado. O fluxo pelo Agno contra o modelo simulado roda quando o grupo `s0` está instalado e é pulado na CI.
+`tests/test_s0.py` roda na CI sem modelo: as cinco injeções no executor, a lista de autorização reduzida, o critério de "reflete o resultado real" (incluindo total certo com uso errado), a reavaliação de um JSON e o fluxo direto contra o modelo simulado. O fluxo pelo Agno contra o modelo simulado roda quando o grupo `s0` está instalado e é pulado na CI.
 
 ## Resultados e recomendação
 

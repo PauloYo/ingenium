@@ -42,9 +42,9 @@ The proof of concept lives in [`experiments/s0_agno/`](../experiments/s0_agno/RE
 Validated on the Windows reference environment (Ollama 0.40.22, `qwen3:4b` Q4_K_M fully on an RTX 4050 Laptop GPU, 5 repetitions per request and approach):
 
 - The Ingenium executor rejected all 5 injected calls (unauthorized capability, CLI command outside the allowlist, wrong argument type, unexpected argument, nonexistent path) before running anything. The same check runs in `tests/test_s0.py` in the Windows CI.
-- For memory and disk requests, both approaches chose the right tool and quoted the real values in 10 of 10 runs each, with 2 model calls per request.
+- For memory and disk requests, both approaches chose the right tool and stated the requested metric (memory used, free disk space) with the value the tool returned in 10 of 10 runs each, with 2 model calls per request. The check also fails an answer that cites any number missing from the tool result, such as a correct total with a wrong usage value; the official run was re-evaluated with it from the raw JSON and did not change.
 - For the ambiguous request, both asked for clarification only 1 time in 5 and otherwise assumed disk. This is a model and prompt limitation, not a framework difference.
-- Latency was 11 to 37 s per request in both approaches. It is dominated by the model: `qwen3:4b` reasons even with `think=false`, and the reasoning leaks into the answer text. Agno's own overhead is about 10 ms.
+- Latency ranged from 8.9 to 37.0 s per request across the 30 runs (direct 9.0 to 22.7 s, Agno 8.9 to 37.0 s), with medians in the same range. It is dominated by the model: `qwen3:4b` reasons even with `think=false`, and the reasoning leaks into the answer text. Agno's own overhead is about 10 ms.
 - Agno adds 40 packages and about 70 MB, enables telemetry by default, sends tool results as Python `repr()` instead of JSON and reports failures as response text.
 
 Recommendation: do not adopt Agno in S1. Use a direct integration behind a small model-client interface, keep the Ingenium executor as the only path to execution, and reassess Agno at the start of S3. Accepted as D-010 in [DECISIONS.md](DECISIONS.md).
