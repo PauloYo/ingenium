@@ -13,3 +13,8 @@ required-version = "==0.13.7"
 dev = [
     "pytest>=9.2.0",
 ]
+s0 = [
+    "agno>=3.3.4",
+    "ollama>=0.6.5",
+    "openai>=3.69.1",
+]

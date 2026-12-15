@@ -68,3 +68,10 @@ Format: id, title, status, context, decision, consequences.
 - **Context:** The maintainer decided to simplify pull requests and keep documentation changes with the implementation they describe.
 - **Decision:** Run the Windows smoke test directly on pull requests targeting `main` and on pushes to `main`. Retire automated Claude Code review. Include relevant documentation updates in the same pull request as the implementation.
 - **Consequences:** Update `STATUS.md` when a milestone changes, `ARCHITECTURE.md` when the implemented architecture changes, and `DECISIONS.md` when a decision is confirmed.
+
+## D-010 — Direct model integration for S1 (Agno deferred)
+
+- **Status:** Accepted (2026-12-15, after the S0 run with `qwen3:4b` on Windows)
+- **Context:** S0 compared Agno with a direct Ollama integration using the same tools, settings and execution guard. Requests sent to the model were equivalent, and on the Windows reference environment both approaches had the same accuracy, the same number of model calls and latency in the same range. Agno added 40 dependencies, telemetry enabled by default and implicit behavior that had to be worked around to keep validation in Ingenium.
+- **Decision:** S1 uses a direct integration behind a small model-client interface. Every call the model requests goes through the Ingenium executor, which checks the allowlist and the arguments before running anything. Agno is reassessed at the start of S3, when a second agent exists.
+- **Consequences:** No agent framework dependency in `src/` for S1. Session context (S2) and routing (S3) are built or adopted later. The S0 proof of concept in `experiments/s0_agno/` is the baseline for that reassessment.
