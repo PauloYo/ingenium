@@ -35,8 +35,31 @@ REPEAT = "repetir_ultima_consulta"
 MAX_ROUNDS = 4
 MAX_TURNS = 6  # turnos anteriores que o modelo vê na mesma sessão
 MAX_DIRECT_CHARS = 600
-# Texto do modelo que parece uma medida (valor com unidade ou número decimal) nunca chega à pessoa.
-_MEASURE = re.compile(r"\d+[.,]\d+|\d\s*(?:gb|gib|mb|tb|kb|%)", re.I)
+# Texto do modelo que parece uma medida (valor com unidade, número decimal, número por extenso
+# com unidade) nunca chega à pessoa: medida só vem do renderizador, depois de uma consulta executada.
+_NUMBER_WORDS = (
+    "zero|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|"
+    "dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|"
+    "cem|cento|duzentos|trezentos|quinhentos|mil|meio|meia|metade"
+)
+_UNITS = r"(?:giga|mega|tera|kilo|quilo)?bytes?|gigas?|megas?|teras?|gb|gib|mb|tb|kb|por\s+cento|%"
+_MEASURE = re.compile(
+    r"\d+[.,]\d+"
+    rf"|\d\s*(?:{_UNITS})"
+    rf"|\b(?:{_NUMBER_WORDS})\b\W+(?:\w+\W+){{0,2}}?(?:{_UNITS})\b",
+    re.I,
+)
+# Pedido sobre o estado atual deste computador: só uma consulta executada pode responder.
+_CURRENT_STATE = re.compile(
+    r"\b(agora|atual|atualmente|neste\s+momento|no\s+momento|estou|estamos|tenho|tem|meu|minha|meus|minhas)\b", re.I
+)
+# Pedido para repetir a última medição, sem dizer o que medir.
+_REPEAT_REQUEST = re.compile(
+    r"^(?:(?:mede|medir|me[çc]a|consulta|consultar|verifica|verifique|checa|confere|repete|repita)\s+)?"
+    r"(?:(?:a\s+)?(?:[uú]ltima\s+)?(?:medi[çc][aã]o|consulta)\s+)?"
+    r"(?:de\s+novo|novamente|outra\s+vez|mais\s+uma\s+vez)$|^(?:repete|repita)$",
+    re.I,
+)
 
 INSTRUCTIONS = (
     "Você é o Ingenium, um assistente de diagnóstico do computador local. "
@@ -55,7 +78,8 @@ INSTRUCTIONS = (
     "que pode ser memória ou disco), chame pedir_esclarecimento com uma pergunta curta. "
     "(4) se a pessoa pergunta um conceito ou pede uma explicação que não depende de medir o computador "
     "(por exemplo, 'O que é RAM?'), chame responder com uma explicação curta, sem citar valores medidos "
-    "nem números deste computador. "
+    "nem números deste computador. Nunca use responder para dizer como está a memória ou o disco agora: "
+    "isso só vale depois de consultar. "
     "Nunca adivinhe entre memória e disco. Depois da consulta, o Ingenium monta a resposta com o valor medido."
 )
 
@@ -171,8 +195,15 @@ def _question(arguments):
     return FALLBACK_QUESTION
 
 
-def _direct_text(arguments):
-    """Texto de uma resposta direta, ou None se vier inválido ou com cara de medida."""
+def is_repeat_request(request):
+    """True para pedidos curtos como 'mede de novo' ou 'de novo', que não dizem o que medir."""
+    return bool(_REPEAT_REQUEST.match(re.sub(r"[\s.!?,;:]+$", "", request.strip())))
+
+
+def _direct_text(arguments, request=""):
+    """Texto de uma resposta direta, ou None se for inválido, parecer medida ou responder sobre o estado atual."""
+    if _CURRENT_STATE.search(request):
+        return None  # estado atual do computador só pode vir de uma consulta executada
     text = arguments.get("texto") if isinstance(arguments, dict) else None
     if not isinstance(text, str):
         return None
@@ -224,12 +255,25 @@ class Agent:
             self._remember(request, executed if result.source == "code" else [], result.text)
         return result
 
+    def _repeat(self, executor, calls):
+        if self.last_query is None:
+            return AgentResult(NOTHING_TO_REPEAT, "clarification", "code", calls, executor.log)
+        name, arguments = self.last_query
+        executor.execute_for_model(name, arguments)
+        done = [entry for entry in executor.log if entry["executed"]]
+        if done:
+            return AgentResult(answer_from(done), "answer", "code", calls, executor.log)
+        return AgentResult(NO_ANSWER, "failure", "code", calls, executor.log)
+
     def _ask(self, request):
         executor = self.executor_factory()
         past = [message for turn in self.history for message in turn]
         messages = [{"role": "system", "content": INSTRUCTIONS}, *past, {"role": "user", "content": request}]
         tools = _tools()
         calls = 0
+        if is_repeat_request(request):
+            # o código decide, sem o modelo: repete a última consulta com os argumentos originais, ou pergunta
+            return self._repeat(executor, calls)
         for _ in range(self.max_rounds):
             message = self.client.chat(messages, tools)
             calls += 1
@@ -242,19 +286,11 @@ class Agent:
                 return AgentResult(_question(_function(clarification)[1]), "clarification", "model", calls, executor.log)
 
             if requested and all(_function(c)[0] == REPEAT for c in requested):
-                # o código, não o modelo, decide qual medição repetir
-                if self.last_query is None:
-                    return AgentResult(NOTHING_TO_REPEAT, "clarification", "code", calls, executor.log)
-                name, arguments = self.last_query
-                executor.execute_for_model(name, arguments)
-                done = [entry for entry in executor.log if entry["executed"]]
-                if done:
-                    return AgentResult(answer_from(done), "answer", "code", calls, executor.log)
-                return AgentResult(NO_ANSWER, "failure", "code", calls, executor.log)
+                return self._repeat(executor, calls)  # outras formas de pedir para repetir
 
             direct = next((c for c in requested if _function(c)[0] == ANSWER), None)
             if direct and all(_function(c)[0] == ANSWER for c in requested):
-                text = _direct_text(_function(direct)[1])
+                text = _direct_text(_function(direct)[1], request)
                 if text is None:
                     return AgentResult(FALLBACK_QUESTION, "clarification", "model", calls, executor.log)
                 return AgentResult(text, "answer", "model", calls, executor.log)

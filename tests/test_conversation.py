@@ -37,6 +37,14 @@ def test_measure_again_runs_a_new_disk_reading(spy_capabilities):
     result = agent.ask("mede de novo")
     assert result.kind == "answer" and result.text.startswith("Espaço livre em /")
     assert spy_capabilities == [("consultar_disco", {}), ("consultar_disco", {})]  # duas leituras, não reaproveita
+    assert len(client.calls) == 1  # repetir é decidido pelo código; o modelo só foi chamado no primeiro pedido
+
+
+def test_model_sees_the_previous_query_for_other_follow_ups(spy_capabilities):
+    client = ScriptedClient(tool_message(call("consultar_disco")), tool_message(call("consultar_disco")))
+    agent = Agent(client)
+    agent.ask("Quanto espaço livre tenho no disco?")
+    agent.ask("faz outra leitura do mesmo")
     previous_calls = [m for m in client.calls[1][0] if m.get("tool_calls")]
     assert previous_calls[0]["tool_calls"][0]["function"]["name"] == "consultar_disco"
 
@@ -83,7 +91,7 @@ def test_repeat_keeps_the_original_arguments(spy_capabilities, tmp_path):
 
 def test_new_session_has_no_context_and_asks_for_clarification(spy_capabilities):
     client = ScriptedClient(tool_message(call(CLARIFY, {"pergunta": "Medir o quê, memória ou disco?"})))
-    result = Agent(client).ask("mede de novo")
+    result = Agent(client).ask("e agora?")
     assert result.kind == "clarification" and spy_capabilities == []
     sent = client.calls[0][0]
     assert [m["role"] for m in sent] == ["system", "user"]  # nada de sessão anterior
@@ -93,7 +101,7 @@ def test_new_session_does_not_inherit_previous_turns(spy_capabilities):
     first = Agent(ScriptedClient(tool_message(call("consultar_disco"))))
     first.ask("Quanto espaço livre tenho no disco?")
     client = ScriptedClient(text_message("Medir o quê?"))
-    Agent(client).ask("mede de novo")
+    Agent(client).ask("e agora?")
     assert len(client.calls[0][0]) == 2
 
 
@@ -136,8 +144,71 @@ def test_cli_session_keeps_context_between_ask_commands(monkeypatch, capsys, spy
 
     client = ScriptedClient(tool_message(call("consultar_disco")), tool_message(call("consultar_disco")))
     monkeypatch.setattr(ask_skill, "OllamaClient", lambda: client)
-    typed = iter(["ask espaço em disco", "ask mede de novo"])
+    typed = iter(["ask espaço em disco", "ask de novo"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(typed))
     assert main.input_manager() == 0 and main.input_manager() == 0
     assert capsys.readouterr().out.count("Espaço livre em /") == 2
-    assert len(spy_capabilities) == 2 and len(client.calls[1][0]) > 2
+    assert len(spy_capabilities) == 2 and len(client.calls) == 1
+
+
+# ---------- ajustes da revisão: repetir pelo código e medidas só depois de consulta ----------
+
+@pytest.mark.parametrize("phrase", ["mede de novo", "de novo", "Mede de novo!", "novamente", "outra vez?", "mede novamente"])
+def test_repeat_phrases_reuse_last_query_even_if_the_model_proposes_memory(spy_capabilities, tmp_path, phrase):
+    # o modelo simulado proposta consultar_memoria diretamente; o código ignora e repete o disco com os argumentos originais
+    client = ScriptedClient(tool_message(call("consultar_disco", {"caminho": str(tmp_path)})))
+    agent = Agent(client)
+    agent.ask("espaço em " + str(tmp_path))
+    client.messages.append(tool_message(call("consultar_memoria")))
+    result = agent.ask(phrase)
+    assert result.kind == "answer" and result.text.startswith("Espaço livre")
+    assert spy_capabilities == [("consultar_disco", {"caminho": str(tmp_path)})] * 2
+    assert client.messages == [tool_message(call("consultar_memoria"))]  # o modelo nem foi chamado
+
+
+@pytest.mark.parametrize("phrase", ["mede de novo", "de novo"])
+def test_repeat_in_new_session_asks_even_if_the_model_proposes_memory(spy_capabilities, phrase):
+    client = ScriptedClient(tool_message(call("consultar_memoria")))
+    result = Agent(client).ask(phrase)
+    assert (result.kind, result.text) == ("clarification", NOTHING_TO_REPEAT)
+    assert spy_capabilities == [] and len(client.messages) == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A memória está usando quatro gigabytes",
+        "Estão em uso vinte e cinco por cento da RAM.",
+        "Sobram cento e oitenta gigas no disco.",
+        "A memória usada é de 4 GB",
+    ],
+)
+def test_direct_answer_with_a_measurement_is_refused_without_a_query(spy_capabilities, text):
+    result = Agent(ScriptedClient(explain(text))).ask("Como está a memória?")
+    assert (result.kind, result.text) == ("clarification", FALLBACK_QUESTION)
+    assert spy_capabilities == []
+
+
+@pytest.mark.parametrize("request_text", ["Como está minha memória agora?", "Quanto eu tenho de disco?", "Quanto estou usando?"])
+def test_direct_answer_about_the_current_state_is_refused_without_a_query(spy_capabilities, request_text):
+    result = Agent(ScriptedClient(explain("A memória está tranquila, sem problemas."))).ask(request_text)
+    assert (result.kind, result.text) == ("clarification", FALLBACK_QUESTION)
+    assert spy_capabilities == [] and result.log == []
+
+
+def test_conceptual_answers_stay_direct(spy_capabilities):
+    for question, answer in [
+        ("O que é RAM?", "RAM é a memória de trabalho do computador, medida em gigabytes."),
+        ("Qual a diferença entre RAM e disco?", "A RAM é rápida e temporária; o disco guarda os dados de forma permanente."),
+    ]:
+        result = Agent(ScriptedClient(explain(answer))).ask(question)
+        assert (result.kind, result.text) == ("answer", answer)
+    assert spy_capabilities == []
+
+
+def test_measurement_in_the_answer_only_after_a_successful_query(spy_capabilities):
+    client = ScriptedClient(explain("A memória está usando quatro gigabytes"), tool_message(call("consultar_memoria")))
+    agent = Agent(client)
+    assert agent.ask("Como está a memória?").kind == "clarification"
+    result = agent.ask("memória")
+    assert result.source == "code" and result.text.startswith("Memória usada: 4,00 GB")
