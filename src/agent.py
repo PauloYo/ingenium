@@ -31,6 +31,7 @@ from model_client import clean_reply
 
 CLARIFY = "pedir_esclarecimento"
 ANSWER = "responder"
+REPEAT = "repetir_ultima_consulta"
 MAX_ROUNDS = 4
 MAX_TURNS = 6  # turnos anteriores que o modelo vê na mesma sessão
 MAX_DIRECT_CHARS = 600
@@ -42,8 +43,10 @@ INSTRUCTIONS = (
     "Responda sempre em português do Brasil, de forma curta. "
     "Você só sabe consultar memória RAM (consultar_memoria) e espaço em disco (consultar_disco). "
     "A conversa é contínua: use as mensagens anteriores para entender pedidos como 'e agora?' ou "
-    "'mede de novo' (repita a última consulta chamando a capacidade de novo, pois o valor muda) e para "
+    "'mede de novo', e para "
     "entender a resposta curta a uma pergunta sua (por exemplo, 'disco' depois de 'memória ou disco?'). "
+    "Se a pessoa pede para repetir a última medição ('mede de novo', 'de novo', 'atualiza') sem dizer o que medir, "
+    "chame repetir_ultima_consulta: o Ingenium sabe qual foi a última medição e, se não houve nenhuma, pergunta. "
     "Se não houver conversa anterior que explique o pedido, peça esclarecimento. "
     "Escolha UMA das opções: "
     "(1) se o pedido disser claramente que é sobre memória/RAM, chame consultar_memoria; "
@@ -56,6 +59,7 @@ INSTRUCTIONS = (
     "Nunca adivinhe entre memória e disco. Depois da consulta, o Ingenium monta a resposta com o valor medido."
 )
 
+NOTHING_TO_REPEAT = "Ainda não medi nada nesta conversa. Quer medir a memória ou o disco?"
 FALLBACK_QUESTION = "Não entendi se você quer saber da memória ou do disco. Qual dos dois?"
 NO_ANSWER = "Não consegui concluir a consulta. Tente reformular o pedido."
 
@@ -95,6 +99,19 @@ def _tools():
         }
         for name, cap in sorted(CAPABILITIES.items())
     ]
+    tools.append(
+        {
+            "type": "function",
+            "function": {
+                "name": REPEAT,
+                "description": (
+                    "Use quando a pessoa pede para repetir a última medição sem dizer qual "
+                    "(por exemplo, 'mede de novo'). O Ingenium repete a última consulta feita na conversa."
+                ),
+                "parameters": {"type": "object", "properties": {}, "required": []},
+            },
+        }
+    )
     tools.append(
         {
             "type": "function",
@@ -170,10 +187,12 @@ class Agent:
         self.client = client
         self.executor_factory = executor_factory or (lambda: Executor())
         self.max_rounds = max_rounds
+        self.last_query = None  # (nome, argumentos) da última consulta executada na sessão
         self.history = []  # turnos da sessão, só em memória: uma lista de mensagens por turno
 
     def reset(self):
         self.history = []
+        self.last_query = None
 
     def _remember(self, request, executed, text):
         """Guarda o turno: pedido, consultas executadas (com o resultado medido) e a resposta mostrada."""
@@ -193,6 +212,8 @@ class Agent:
                     "content": json.dumps({"ok": True, "resultado": entry["result"]}, ensure_ascii=False),
                 }
             )
+        if executed:
+            self.last_query = (executed[-1]["name"], executed[-1]["arguments"])
         turn.append({"role": "assistant", "content": text})
         self.history = (self.history + [turn])[-MAX_TURNS:]
 
@@ -219,6 +240,17 @@ class Agent:
             clarification = next((c for c in requested if _function(c)[0] == CLARIFY), None)
             if clarification:
                 return AgentResult(_question(_function(clarification)[1]), "clarification", "model", calls, executor.log)
+
+            if requested and all(_function(c)[0] == REPEAT for c in requested):
+                # o código, não o modelo, decide qual medição repetir
+                if self.last_query is None:
+                    return AgentResult(NOTHING_TO_REPEAT, "clarification", "code", calls, executor.log)
+                name, arguments = self.last_query
+                executor.execute_for_model(name, arguments)
+                done = [entry for entry in executor.log if entry["executed"]]
+                if done:
+                    return AgentResult(answer_from(done), "answer", "code", calls, executor.log)
+                return AgentResult(NO_ANSWER, "failure", "code", calls, executor.log)
 
             direct = next((c for c in requested if _function(c)[0] == ANSWER), None)
             if direct and all(_function(c)[0] == ANSWER for c in requested):

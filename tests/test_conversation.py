@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent import ANSWER, CLARIFY, FALLBACK_QUESTION, Agent
+from agent import ANSWER, CLARIFY, FALLBACK_QUESTION, NOTHING_TO_REPEAT, REPEAT, Agent
 from test_agent import ScriptedClient, call, text_message, tool_message, spy_capabilities  # noqa: F401
 
 
@@ -53,6 +53,32 @@ def test_short_reply_resolves_a_clarification(spy_capabilities):
     assert second.kind == "answer" and second.text.startswith("Espaço livre")
     assert spy_capabilities == [("consultar_disco", {})]
     assert any(m.get("content") == "Memória ou disco?" for m in client.calls[1][0])
+
+
+def test_repeat_runs_the_last_query_even_after_other_queries(spy_capabilities):
+    client = ScriptedClient(
+        tool_message(call("consultar_memoria")), tool_message(call("consultar_disco")), tool_message(call(REPEAT))
+    )
+    agent = Agent(client)
+    agent.ask("memória?")
+    agent.ask("disco?")
+    result = agent.ask("mede de novo")
+    assert result.text.startswith("Espaço livre") and "Memória" not in result.text
+    assert [n for n, _ in spy_capabilities] == ["consultar_memoria", "consultar_disco", "consultar_disco"]
+
+
+def test_repeat_in_a_new_session_asks_and_runs_nothing(spy_capabilities):
+    result = Agent(ScriptedClient(tool_message(call(REPEAT)))).ask("mede de novo")
+    assert (result.kind, result.text) == ("clarification", NOTHING_TO_REPEAT)
+    assert spy_capabilities == []
+
+
+def test_repeat_keeps_the_original_arguments(spy_capabilities, tmp_path):
+    client = ScriptedClient(tool_message(call("consultar_disco", {"caminho": str(tmp_path)})), tool_message(call(REPEAT)))
+    agent = Agent(client)
+    agent.ask("espaço em " + str(tmp_path))
+    agent.ask("de novo")
+    assert spy_capabilities[-1] == ("consultar_disco", {"caminho": str(tmp_path)})
 
 
 def test_new_session_has_no_context_and_asks_for_clarification(spy_capabilities):

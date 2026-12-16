@@ -184,7 +184,7 @@ def test_agent_only_offers_memory_disk_answer_and_clarification(spy_capabilities
     client = ScriptedClient(tool_message(call(CLARIFY, {"pergunta": "?"})))
     Agent(client).ask("oi")
     offered = {tool["function"]["name"] for tool in client.calls[0][1]}
-    assert offered == {"consultar_memoria", "consultar_disco", "responder", CLARIFY}
+    assert offered == {"consultar_memoria", "consultar_disco", "responder", "repetir_ultima_consulta", CLARIFY}
 
 
 # ---------- capacidades reais (sem espiões) ----------

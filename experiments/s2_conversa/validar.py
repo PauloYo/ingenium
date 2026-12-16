@@ -41,6 +41,13 @@ def cenario_mede_de_novo(agent):
     return b, ok, "nova leitura de disco"
 
 
+def cenario_repetir_apos_memoria_e_disco(agent):
+    agent.ask("Quanto de memória estou usando?")
+    agent.ask("Quanto espaço livre tenho no disco?")
+    b = agent.ask("mede de novo")
+    return b, consultas(b) == ["consultar_disco"] and b.kind == "answer", "repete o disco, a última consulta"
+
+
 def cenario_esclarecimento(agent):
     a = agent.ask("Quanto ainda tenho livre?")
     b = agent.ask("disco")
@@ -57,6 +64,7 @@ CENARIOS = [
     ("O que é RAM?", cenario_conceito),
     ("Conceito e depois 'e quanto estou usando agora?'", cenario_memoria_depois_do_conceito),
     ("Disco e depois 'mede de novo'", cenario_mede_de_novo),
+    ("Memória, disco e depois 'mede de novo'", cenario_repetir_apos_memoria_e_disco),
     ("'Quanto ainda tenho livre?' e depois 'disco'", cenario_esclarecimento),
     ("Sessão nova: 'mede de novo'", cenario_sessao_nova),
 ]
