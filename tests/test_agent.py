@@ -181,3 +181,20 @@ def test_agent_only_offers_memory_disk_and_clarification(spy_capabilities):
     Agent(client).ask("oi")
     offered = {tool["function"]["name"] for tool in client.calls[0][1]}
     assert offered == {"consultar_memoria", "consultar_disco", CLARIFY}
+
+
+# ---------- capacidades reais (sem espiões) ----------
+
+def test_disk_capability_accepts_the_argument_the_model_sends(tmp_path):
+    result = Executor().execute("consultar_disco", {"caminho": str(tmp_path)})
+    assert result["caminho"] == str(tmp_path)
+    assert result["livre_gb"] >= 0
+
+
+def test_failure_inside_a_capability_is_reported_not_raised():
+    def broken(**kwargs):
+        raise OSError("disco sumiu")
+
+    executor = Executor(capabilities={"consultar_memoria": {**CAPABILITIES["consultar_memoria"], "function": broken}})
+    output = executor.execute_for_model("consultar_memoria")
+    assert output["ok"] is False and "OSError" in output["erro"]

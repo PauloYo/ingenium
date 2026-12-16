@@ -68,3 +68,5 @@ class Executor:
             return {"ok": True, "resultado": self.execute(name, arguments)}
         except RejectedCall as error:
             return {"ok": False, "erro": str(error)}
+        except Exception as error:  # falha da própria consulta: o modelo recebe o erro, a CLI não cai
+            return {"ok": False, "erro": f"{name}: falha ao executar ({type(error).__name__})"}

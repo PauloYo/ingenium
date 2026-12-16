@@ -28,11 +28,12 @@ def memory_info():
     }
 
 
-def disk_info(path=None):
-    path = path or default_disk_path()
-    usage = psutil.disk_usage(path)
+def disk_info(caminho=None):
+    """`caminho` tem o mesmo nome do argumento que o modelo recebe (ver capabilities.py)."""
+    caminho = caminho or default_disk_path()
+    usage = psutil.disk_usage(caminho)
     return {
-        "caminho": path,
+        "caminho": caminho,
         "total_gb": round(usage.total / GB, 2),
         "usado_gb": round(usage.used / GB, 2),
         "livre_gb": round(usage.free / GB, 2),

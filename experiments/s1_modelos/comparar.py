@@ -64,8 +64,9 @@ def avaliar(pedido, resultado):
 
 
 def rodar_modelo(modelo, host, repeticoes):
-    think = None if "instruct" in modelo else False
-    agente = Agent(OllamaClient(modelo, host, think=think))
+    cliente = OllamaClient(modelo, host)
+    think = cliente.think
+    agente = Agent(cliente)
     agente.ask("Quanto de memória estou usando?")  # aquecimento descartado (carrega o modelo)
     linhas = []
     for pedido in PEDIDOS:

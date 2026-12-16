@@ -11,7 +11,7 @@ import re
 import urllib.error
 import urllib.request
 
-DEFAULT_MODEL = os.environ.get("INGENIUM_MODEL", "qwen3:4b")
+DEFAULT_MODEL = os.environ.get("INGENIUM_MODEL", "qwen3:4b-instruct-2507-q4_K_M")
 DEFAULT_HOST = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
 OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 8192}
 TIMEOUT_S = 300
@@ -32,10 +32,11 @@ def clean_reply(text):
 
 
 class OllamaClient:
-    def __init__(self, model=None, host=None, think=False):
+    def __init__(self, model=None, host=None, think="auto"):
         self.model = model or DEFAULT_MODEL
         self.host = (host or DEFAULT_HOST).rstrip("/")
-        self.think = think
+        # Variantes "instruct" não raciocinam e recusam o parâmetro; as demais recebem think=false.
+        self.think = (False if "instruct" not in self.model else None) if think == "auto" else think
 
     def chat(self, messages, tools):
         """Uma chamada ao /api/chat. Devolve a mensagem do assistente (dict)."""
