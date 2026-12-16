@@ -214,3 +214,33 @@ def test_measurement_in_the_answer_only_after_a_successful_query(spy_capabilitie
     assert agent.ask("Como está a memória?").kind == "clarification"
     result = agent.ask("memória")
     assert result.source == "code" and result.text.startswith("Memória usada: 4,00 GB")
+
+
+def test_plain_text_conceptual_answers_are_shown_like_responder(spy_capabilities):
+    # o modelo real às vezes responde conceitos em texto simples, sem chamar `responder`
+    agent = Agent(
+        ScriptedClient(
+            text_message("Um SSD tem chips de memória flash e um controlador."),
+            text_message("RAM vem de memória de acesso aleatório."),
+            text_message("RAM é a memória de trabalho do computador."),
+        )
+    )
+    for question in ["O que tem dentro de um SSD?", "Por que a RAM tem esse nome?", "O que é RAM?"]:
+        result = agent.ask(question)
+        assert (result.kind, result.source) == ("answer", "model"), question
+    assert spy_capabilities == []
+
+
+@pytest.mark.parametrize(
+    "request_text, text",
+    [
+        ("Como está a memória?", "A memória está usando quatro gigabytes"),
+        ("Como está a memória?", "Você está usando 4 GB."),
+        ("Como está minha memória agora?", "Está tudo bem com a sua memória."),
+        ("Quanto ainda tenho livre?", "Você tem bastante espaço livre."),
+    ],
+)
+def test_plain_text_with_a_measurement_or_about_the_current_state_is_refused(spy_capabilities, request_text, text):
+    result = Agent(ScriptedClient(text_message(text))).ask(request_text)
+    assert (result.kind, result.text) == ("clarification", FALLBACK_QUESTION)
+    assert spy_capabilities == []

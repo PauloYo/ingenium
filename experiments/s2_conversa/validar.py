@@ -28,6 +28,12 @@ def cenario_conceito(agent):
     return r, r.kind == "answer" and consultas(r) == [], "explicação sem consulta"
 
 
+def cenario_conceitos_na_mesma_sessao(agent):
+    respostas = [agent.ask(q) for q in ("O que tem dentro de um SSD?", "Por que a RAM tem esse nome?", "O que é RAM?")]
+    ok = all(r.kind == "answer" and consultas(r) == [] for r in respostas)
+    return respostas[-1], ok, "três explicações em sequência, sem consulta"
+
+
 def cenario_memoria_depois_do_conceito(agent):
     agent.ask("O que é RAM?")
     r = agent.ask("e quanto estou usando agora?")
@@ -73,6 +79,7 @@ def cenario_sessao_nova(agent):
 
 CENARIOS = [
     ("O que é RAM?", cenario_conceito),
+    ("Três conceitos na mesma sessão", cenario_conceitos_na_mesma_sessao),
     ("Conceito e depois 'e quanto estou usando agora?'", cenario_memoria_depois_do_conceito),
     ("Disco e depois 'mede de novo'", cenario_mede_de_novo),
     ("Disco e depois 'de novo'", cenario_de_novo),

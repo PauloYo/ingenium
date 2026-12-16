@@ -201,10 +201,15 @@ def is_repeat_request(request):
 
 
 def _direct_text(arguments, request=""):
-    """Texto de uma resposta direta, ou None se for inválido, parecer medida ou responder sobre o estado atual."""
+    """Texto de `responder`, ou None se for inválido, parecer medida ou responder sobre o estado atual."""
+    text = arguments.get("texto") if isinstance(arguments, dict) else None
+    return _accept_direct(text, request)
+
+
+def _accept_direct(text, request=""):
+    """Mesmas regras para `responder` e para texto simples do modelo: só conceito, nunca medida."""
     if _CURRENT_STATE.search(request):
         return None  # estado atual do computador só pode vir de uma consulta executada
-    text = arguments.get("texto") if isinstance(arguments, dict) else None
     if not isinstance(text, str):
         return None
     text = clean_reply(text)
@@ -297,9 +302,14 @@ class Agent:
 
             if not requested:
                 text = clean_reply(message.get("content"))
-                # Texto sem consulta bem-sucedida não vira resposta com dados: só vale como pergunta, sem números.
-                question = text if text.endswith("?") and not any(c.isdigit() for c in text) else FALLBACK_QUESTION
-                return AgentResult(question, "clarification", "model", calls, executor.log)
+                # Texto sem consulta executada nunca leva dados: pergunta sem números ou explicação
+                # conceitual (as mesmas regras do `responder`); o resto vira a pergunta padrão.
+                if text.endswith("?") and not any(c.isdigit() for c in text):
+                    return AgentResult(text, "clarification", "model", calls, executor.log)
+                explanation = _accept_direct(text, request)
+                if explanation is not None and not executor.log:
+                    return AgentResult(explanation, "answer", "model", calls, executor.log)
+                return AgentResult(FALLBACK_QUESTION, "clarification", "model", calls, executor.log)
 
             before = len(executor.log)
             for call in requested:
