@@ -4,14 +4,23 @@
 
 Commands live in a registry: the `COMMANDS` dictionary in `src/registry.py` maps a command name to a function. A skill registers itself with the `@command("name")` decorator, and the first line of its docstring is its description. The CLI loop looks up the typed name in `COMMANDS` and calls the function, so adding a command does not change the loop. A new skill is a file in `src/skills/` plus one import line in `src/main.py` so that it registers on startup.
 
-Two skills exist today:
+Three skills exist today:
 
 - `status` (`src/skills/status.py`) uses `psutil` to sample CPU usage over one second, read used and total memory, and obtain the system boot time. It prints CPU usage as a percentage, memory in GB, and uptime in hours and minutes.
+- `ask` (`src/skills/ask.py`) takes the rest of the line as a request (registered with `@command("ask", takes_args=True)`; other commands still need an exact match) and prints only the agent's final answer.
 - `help` (`src/skills/help.py`) lists the commands in the registry with their descriptions, plus `exit`, which the loop handles itself.
 
-`tests/test_cli.py` exercises the CLI in a subprocess. It covers repeated calls to `status`, `help`, both in the same session, unknown commands, blank input, and both ways of exiting.
+The diagnostic agent (S1) is split in layers that do not know each other's internals:
 
-`experiments/s0_agno/` holds the S0 proof of concept (Agno versus direct model integration). It is not loaded by the CLI; its execution guard is tested by `tests/test_s0.py`.
+- `src/diagnostics.py`: structured collection (`memory_info`, `disk_info`) returning dicts; used by `status` and by the agent.
+- `src/capabilities.py`: the allowlist, with description and JSON schema of `consultar_memoria` and `consultar_disco`.
+- `src/execution.py`: the `Executor`. It refuses unlisted capabilities, unexpected, missing or mistyped arguments and nonexistent paths before calling the capability, and logs each attempt. A failure inside a capability is returned to the model as an error.
+- `src/model_client.py`: `OllamaClient.chat` (standard library, `/api/chat`), plus removal of leaked reasoning. It never runs anything. Default model `qwen3:4b-instruct-2507-q4_K_M` (D-011), overridable with `INGENIUM_MODEL`; host with `OLLAMA_HOST`.
+- `src/agent.py`: the loop (at most 4 model calls). Clarification is an explicit option, `pedir_esclarecimento`, offered next to the two capabilities. Text with no query never becomes an answer with data, a clarification wins over capabilities in the same message, and after a successful query the answer is built by code from the measured field (`usada_gb` or `livre_gb`, with label and GB), so model wording never reaches the person with numbers and the model is not called again. The model only chooses the capability or asks for clarification. Malformed clarification arguments and tool calls are treated as invalid: the default question is shown or the call is refused.
+
+`tests/test_agent.py` tests the executor, the agent (with a scripted model) and the real capabilities. `tests/test_cli.py` exercises the CLI in a subprocess. It covers repeated calls to `status`, `help`, both in the same session, unknown commands, blank input, and both ways of exiting.
+
+`experiments/s1_modelos/` holds the script and report of the S1 model comparison (needs a real Ollama). `experiments/s0_agno/` holds the S0 proof of concept (Agno versus direct model integration). It is not loaded by the CLI; its execution guard is tested by `tests/test_s0.py`.
 
 See [STATUS.md](STATUS.md) for the current implementation state and [DECISIONS.md](DECISIONS.md) for accepted project decisions.
 

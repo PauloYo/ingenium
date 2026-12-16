@@ -66,3 +66,17 @@ def test_help_before_eof_keeps_clean_exit():
 
     assert result.returncode == 0, result.stderr
     assert "Comandos disponíveis:" in result.stdout
+
+
+def test_ask_without_request_shows_usage_and_cli_keeps_working():
+    result = run_cli("ask\nhelp\nexit\n")
+
+    assert result.returncode == 0, result.stderr
+    assert "Uso: ask <pedido>" in result.stdout
+    assert "ask - " in result.stdout
+
+
+def test_commands_without_arguments_do_not_accept_them():
+    result = run_cli("status extra\nexit\n")
+
+    assert "Comando desconhecido: status extra" in result.stdout
