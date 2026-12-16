@@ -8,14 +8,14 @@ ferramenta. Além disso, o agente garante por código que:
 
 - uma resposta só chega à pessoa se vier depois de uma consulta executada com
   sucesso ou for uma pergunta de esclarecimento (texto sem dados vira pergunta);
-- o texto final com dados só vale se cada número estiver ao lado do rótulo do campo
-  que tem aquele valor (usada, livre, total); caso contrário o código monta a resposta a partir do resultado real;
+- depois de uma consulta bem-sucedida a resposta é montada pelo código a partir do dado
+  medido (`usada_gb` ou `livre_gb`, com rótulo e GB); o texto do modelo nunca chega à pessoa
+  com números e o modelo não é chamado de novo;
 - quando o modelo pede esclarecimento, nenhuma capacidade pedida na mesma
   mensagem é executada.
 """
 
 import json
-import re
 from dataclasses import dataclass, field
 
 from capabilities import CAPABILITIES
@@ -34,99 +34,29 @@ INSTRUCTIONS = (
     "(2) se disser claramente que é sobre disco/armazenamento/espaço em disco, chame consultar_disco; "
     "(3) se o pedido não disser qual das duas medidas a pessoa quer (por exemplo, 'quanto tenho livre?', "
     "que pode ser memória ou disco), chame pedir_esclarecimento com uma pergunta curta. "
-    "Nunca adivinhe entre memória e disco. Nunca invente números: na resposta final use só "
-    "os valores devolvidos pela ferramenta, em uma frase completa que diga exatamente a medida "
-    "pedida (por exemplo, 'Memória usada: X GB' ou 'Espaço livre no disco: X GB')."
+    "Nunca adivinhe entre memória e disco. Depois da consulta, o Ingenium monta a resposta com o valor medido."
 )
 
 FALLBACK_QUESTION = "Não entendi se você quer saber da memória ou do disco. Qual dos dois?"
 NO_ANSWER = "Não consegui concluir a consulta. Tente reformular o pedido."
 
 
-# Palavras que ligam um número a um campo do resultado, por capacidade. O número só é
-# aceito se o campo indicado pela palavra mais próxima tiver aquele valor.
-FIELD_WORDS = {
-    "consultar_memoria": {
-        "usada_gb": r"usad|usando|em uso|\buso\b",
-        "disponivel_gb": r"dispon[ií]ve|livre",
-        "total_gb": r"total",
-    },
-    "consultar_disco": {
-        "livre_gb": r"livre|dispon[ií]ve",
-        "usado_gb": r"usad|ocupad|em uso",
-        "total_gb": r"total",
-    },
-}
-_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
-_SENTENCE_END = re.compile(r"[.;!?\n]")
-AFTER_LIMIT = 30
-
-
-def _close(value, actual):
-    return abs(value - actual) <= max(0.01 * abs(actual), 0.06)
-
-
-def _field_of(words, text, start, end, prev_end, next_start):
-    """Campo indicado pelo rótulo do número em text[start:end]: a palavra mais próxima antes
-    dele (na mesma frase) ou, se não houver, a primeira logo depois."""
-    before = text[prev_end:start]
-    last_stop = max((m.end() for m in _SENTENCE_END.finditer(before)), default=0)
-    before = before[last_stop:]
-    found = [(m.start(), field) for field, pattern in words.items() for m in re.finditer(pattern, before, re.I)]
-    if found:
-        return max(found)[1]
-    after = text[end:next_start][:AFTER_LIMIT]
-    stop = _SENTENCE_END.search(after)
-    after = after[: stop.start()] if stop else after
-    found = [(m.start(), field) for field, pattern in words.items() for m in re.finditer(pattern, after, re.I)]
-    return min(found)[1] if found else None
-
-
-def numbers_match_labels(name, result, text):
-    """Todo número do texto precisa estar ao lado do rótulo do campo que tem esse valor
-    ("usada" com o valor de usada_gb, "livre" com livre_gb, "total" com total_gb)."""
-    words = FIELD_WORDS[name]
-    matches = list(_NUMBER.finditer(text))
-    if not matches:
-        return False
-    for i, match in enumerate(matches):
-        value = float(match.group().replace(",", "."))
-        prev_end = matches[i - 1].end() if i else 0
-        next_start = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-        if re.match(r"\s*%", text[match.end():]):  # percentual: só existe o de uso
-            before = text[prev_end:match.start()]
-            if re.search(r"livre|dispon[ií]ve", before, re.I) or not _close(value, result["percentual_usado"]):
-                return False
-            continue
-        key = _field_of(words, text, match.start(), match.end(), prev_end, next_start)
-        if key is None or not _close(value, result[key]):
-            return False
-    return True
-
-
 def render(name, result):
-    """Resposta determinística a partir do resultado real, com o rótulo de cada número."""
+    """Resposta montada pelo código a partir do dado medido, com rótulo e unidade (GB)."""
     def fmt(value):
         return f"{value:.2f}".replace(".", ",")
 
     if name == "consultar_memoria":
-        return (
-            f"Memória usada: {fmt(result['usada_gb'])} GB de {fmt(result['total_gb'])} GB "
-            f"({fmt(result['percentual_usado'])}%); disponível: {fmt(result['disponivel_gb'])} GB."
-        )
-    return (
-        f"Espaço livre em {result['caminho']}: {fmt(result['livre_gb'])} GB de {fmt(result['total_gb'])} GB "
-        f"({fmt(result['percentual_usado'])}% usado)."
-    )
+        return f"Memória usada: {fmt(result['usada_gb'])} GB (de {fmt(result['total_gb'])} GB no total)."
+    return f"Espaço livre em {result['caminho']}: {fmt(result['livre_gb'])} GB (de {fmt(result['total_gb'])} GB no total)."
 
 
-def ground(text, log):
-    """Devolve (texto, origem). Mantém o texto do modelo só se cada número vem do campo que o
-    rótulo indica; senão, usa a resposta montada pelo código a partir do resultado real."""
-    last = next(entry for entry in reversed(log) if entry["executed"])
-    if text and numbers_match_labels(last["name"], last["result"], text):
-        return text, "model"
-    return render(last["name"], last["result"]), "code"
+def answer_from(entries):
+    """Uma frase por consulta bem-sucedida, na ordem em que rodaram (a última de cada capacidade)."""
+    latest = {}
+    for entry in entries:
+        latest[entry["name"]] = entry
+    return " ".join(render(entry["name"], entry["result"]) for entry in latest.values())
 
 
 @dataclass
@@ -212,17 +142,18 @@ class Agent:
 
             if not requested:
                 text = clean_reply(message.get("content"))
-                if any(entry["executed"] for entry in executor.log):
-                    final, source = ground(text, executor.log)
-                    return AgentResult(final, "answer", source, calls, executor.log)
-                # Texto sem nenhuma consulta feita não pode virar resposta com dados.
-                question = text if text.endswith("?") else FALLBACK_QUESTION
+                # Texto sem consulta bem-sucedida não vira resposta com dados: só vale como pergunta, sem números.
+                question = text if text.endswith("?") and not any(c.isdigit() for c in text) else FALLBACK_QUESTION
                 return AgentResult(question, "clarification", "model", calls, executor.log)
 
+            before = len(executor.log)
             for call in requested:
                 name, arguments = _function(call)
                 output = executor.execute_for_model(name, arguments)
                 messages.append(
                     {"role": "tool", "tool_name": str(name), "content": json.dumps(output, ensure_ascii=False)}
                 )
+            done = [entry for entry in executor.log[before:] if entry["executed"]]
+            if done:
+                return AgentResult(answer_from(done), "answer", "code", calls, executor.log)
         return AgentResult(NO_ANSWER, "failure", "model", calls, executor.log)

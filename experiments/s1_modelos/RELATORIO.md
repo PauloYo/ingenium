@@ -25,6 +25,10 @@ Sem falhas. O `qwen3:4b` não foi repetido: o código mudou só na consulta de d
 
 Modelo padrão, CLI real, um comando por vez: memória `Memória usada: 14.35 GB` (5,1 s com o modelo carregando), disco `Espaço livre no disco: 192.6 GB` (0,8 s), ambíguo → pergunta sem executar (0,5 s); `status` e `help` normais. 80 testes passaram no Windows.
 
+## Resposta montada pelo código (commit seguinte à validação final)
+
+Depois da validação acima, a resposta com números passou a ser sempre montada pelo código a partir do dado medido (`usada_gb`/`livre_gb`), sem segunda chamada ao modelo. As latências por pedido caem para uma chamada; os números da tabela anterior valem só para a escolha da capacidade.
+
 ## Observações
 
 - No S0 o `qwen3:4b` pedia esclarecimento em 1 de 5 tentativas só pelo prompt; com o esclarecimento como opção explícita foi 6/6 (e 6/6 nos outros dois modelos).

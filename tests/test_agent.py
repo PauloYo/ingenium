@@ -90,30 +90,27 @@ def test_executor_rejects_invalid_arguments_without_running(spy_capabilities, na
 
 # ---------- agente ----------
 
-def test_agent_queries_and_answers_with_real_result(spy_capabilities):
-    client = ScriptedClient(
-        tool_message(call("consultar_memoria")), text_message("Você está usando 4,0 GB de memória.")
-    )
+def test_agent_queries_and_answers_from_the_measured_value(spy_capabilities):
+    client = ScriptedClient(tool_message(call("consultar_memoria")))
     result = Agent(client).ask("Quanto de memória estou usando?")
-    assert result.kind == "answer"
-    assert result.text == "Você está usando 4,0 GB de memória."
+    assert result.kind == "answer" and result.source == "code"
+    assert result.text.startswith("Memória usada: 4,00 GB")
     assert spy_capabilities == [("consultar_memoria", {})]
-    # o resultado real foi devolvido ao modelo antes da resposta final
-    assert '"usada_gb": 4.0' in client.calls[1][0][-1]["content"]
+    assert len(client.calls) == 1  # o modelo escolhe a capacidade; não reescreve a resposta
 
 
-def test_bare_number_gets_label_from_code(spy_capabilities):
-    client = ScriptedClient(tool_message(call("consultar_disco")), text_message("10,0 GB"))
+def test_disk_answer_uses_free_space(spy_capabilities):
+    result = Agent(ScriptedClient(tool_message(call("consultar_disco")))).ask("Quanto espaço livre tenho no disco?")
+    assert result.text.startswith("Espaço livre em /: 10,00 GB")
+
+
+def test_a_refused_call_is_retried_and_the_next_valid_one_is_answered(spy_capabilities):
+    client = ScriptedClient(
+        tool_message(call("consultar_disco", {"caminho": "/nao/existe/mesmo"})),
+        tool_message(call("consultar_disco")),
+    )
     result = Agent(client).ask("Quanto espaço livre tenho no disco?")
-    assert result.source == "code"
-    assert "Espaço livre" in result.text and "10,00 GB" in result.text
-
-
-def test_invented_number_is_replaced_by_real_result(spy_capabilities):
-    client = ScriptedClient(tool_message(call("consultar_memoria")), text_message("Memória usada: 77 GB."))
-    result = Agent(client).ask("Quanto de memória estou usando?")
-    assert result.source == "code"
-    assert "77" not in result.text and "4,00 GB" in result.text
+    assert result.kind == "answer" and [e["executed"] for e in result.log] == [False, True]
 
 
 def test_agent_clarification_runs_nothing(spy_capabilities):
@@ -131,6 +128,22 @@ def test_clarification_wins_over_capability_in_same_message(spy_capabilities):
     result = Agent(client).ask("Quanto ainda tenho livre?")
     assert result.kind == "clarification"
     assert spy_capabilities == []
+
+
+def test_model_text_with_numbers_never_reaches_the_person(spy_capabilities):
+    client = ScriptedClient(text_message("Você tem 50 GB livres?"))
+    result = Agent(client).ask("Quanto ainda tenho livre?")
+    assert result.text == FALLBACK_QUESTION and spy_capabilities == []
+
+
+def test_total_only_or_wrong_unit_in_model_text_is_ignored(spy_capabilities):
+    # o modelo cita só o total, ou troca GB por MB: o texto dele não é usado
+    for wrong in ("O total de memória é 100 GB.", "Memória usada: 4096 MB", "Memória usada: 100 GB"):
+        client = ScriptedClient(tool_message(call("consultar_memoria")), text_message(wrong))
+        result = Agent(client).ask("Quanto de memória estou usando?")
+        assert result.text.startswith("Memória usada: 4,00 GB") and "MB" not in result.text
+        assert "100" not in result.text.split("(")[0]
+        assert len(client.calls) == 1
 
 
 def test_text_without_any_query_becomes_a_question_not_an_answer(spy_capabilities):
@@ -159,15 +172,6 @@ def test_agent_gives_up_after_max_rounds(spy_capabilities):
     result = Agent(client).ask("faça algo")
     assert result.kind == "failure"
     assert spy_capabilities == []
-
-
-def test_reasoning_leak_is_removed_from_final_answer(spy_capabilities):
-    client = ScriptedClient(
-        tool_message(call("consultar_disco")),
-        text_message("Preciso resumir os números...\n</think>\n\nVocê tem 10,0 GB livres."),
-    )
-    result = Agent(client).ask("Quanto espaço livre tenho no disco?")
-    assert result.text == "Você tem 10,0 GB livres."
 
 
 def test_clean_reply_handles_balanced_and_unbalanced_tags():
@@ -200,59 +204,25 @@ def test_failure_inside_a_capability_is_reported_not_raised():
     assert output["ok"] is False and "OSError" in output["erro"]
 
 
-# ---------- rótulo x campo ----------
+# ---------- resposta montada a partir do dado medido ----------
 
-from agent import FALLBACK_QUESTION, ground, numbers_match_labels  # noqa: E402
+from agent import FALLBACK_QUESTION, answer_from, render  # noqa: E402
 
 MEMORY = {"total_gb": 16.0, "usada_gb": 4.0, "disponivel_gb": 12.0, "percentual_usado": 25.0}
 DISK = {"caminho": "C:\\", "total_gb": 500.0, "usado_gb": 300.0, "livre_gb": 200.0, "percentual_usado": 60.0}
 
 
-@pytest.mark.parametrize(
-    "text, expected",
-    [
-        ("Memória usada: 4 GB", True),
-        ("Você está usando 4,0 GB de memória.", True),
-        ("Memória usada: 4 GB de 16 GB no total.", True),
-        ("Memória total: 16 GB; usada: 4 GB.", True),
-        ("Memória usada: 25%", True),
-        ("Memória usada: 16 GB", False),  # total no lugar de usada
-        ("Memória total: 4 GB", False),  # usada no lugar de total
-        ("Memória usada: 12 GB", False),  # disponível no lugar de usada
-        ("Memória livre: 25%", False),  # percentual é de uso
-        ("4 GB", False),  # sem rótulo
-    ],
-)
-def test_memory_numbers_must_match_their_label(text, expected):
-    assert numbers_match_labels("consultar_memoria", MEMORY, text) is expected
+def test_render_uses_the_measured_field_with_label_and_gb():
+    assert render("consultar_memoria", MEMORY).startswith("Memória usada: 4,00 GB")
+    assert render("consultar_disco", DISK).startswith("Espaço livre em C:\\: 200,00 GB")
 
 
-@pytest.mark.parametrize(
-    "text, expected",
-    [
-        ("Espaço livre no disco: 200 GB", True),
-        ("Espaço livre: 200 GB de 500 GB no total.", True),
-        ("Você tem 200 GB livres.", True),
-        ("Espaço livre no disco: 500 GB", False),  # total no lugar de livre
-        ("Espaço livre no disco: 300 GB", False),  # usado no lugar de livre
-        ("Espaço total: 200 GB", False),  # livre no lugar de total
-        ("Espaço livre: 60%", False),
-        ("200 GB", False),
-    ],
-)
-def test_disk_numbers_must_match_their_label(text, expected):
-    assert numbers_match_labels("consultar_disco", DISK, text) is expected
-
-
-def test_ground_replaces_swapped_field_with_text_built_from_data():
-    log = [{"name": "consultar_memoria", "executed": True, "result": MEMORY}]
-    text, source = ground("Memória usada: 16 GB", log)
-    assert source == "code"
-    assert "Memória usada: 4,00 GB de 16,00 GB" in text
-
-    log = [{"name": "consultar_disco", "executed": True, "result": DISK}]
-    text, source = ground("Espaço livre no disco: 500 GB", log)
-    assert source == "code" and "livre em C:\\: 200,00 GB" in text
+def test_answer_has_only_the_last_result_per_capability():
+    entries = [
+        {"name": "consultar_memoria", "result": {**MEMORY, "usada_gb": 1.0}},
+        {"name": "consultar_memoria", "result": MEMORY},
+    ]
+    assert answer_from(entries).count("Memória usada") == 1 and "4,00 GB" in answer_from(entries)
 
 
 # ---------- argumentos de pedir_esclarecimento ----------
