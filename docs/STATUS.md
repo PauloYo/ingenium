@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0 complete (D-010 accepted); S1 complete; S2 implemented and validated on Windows, pending merge.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) implemented, real-model validation on Windows pending.**
 
 ## What works
 
@@ -92,6 +92,29 @@ The CLI runs (concept questions, then `e quanto estou usando agora?` and `mede d
 - Lessons: the first Windows run failed two criteria. In a new session the model queried memory for `mede de novo`, and after a memory query followed by a disk query it repeated the memory. Both came from leaving the choice of what to repeat to the model, so the model now only recognizes "repeat the last measurement" and the code picks the query from the session (or asks, if none ran). The first validation scenario for repetition had no earlier memory query, so it passed while the bug existed; the script now includes that scenario.
 - Out of scope: persisting conversations between runs, and delegation between agents (S3). A direct answer is plain model text: it is only blocked if it looks like a measurement.
 
+## S3 — Delivery A: Filesystem and orchestration
+
+S3 is split in three deliveries (see [ROADMAP.md](ROADMAP.md)): A (contracts, Filesystem, orchestration), B (Knowledge) and C (Developer and integrated validation). Only A is implemented. S3 and Synesis are not complete.
+
+What delivery A adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decisions D-012 and D-013 in [DECISIONS.md](DECISIONS.md)):
+
+- The agent registry (`src/capabilities.py`) now declares, for each capability, its domain, input and output contracts and execution constraints, plus how its result is shown and remembered. The agent and the executor no longer name any capability; the disk path check and the memory and disk answers moved into the registry.
+- Five read-only file capabilities in `src/filesystem.py`: list a folder, search by name, largest files, metadata, and read a text file. They work only inside the authorized folders (by default, the folder where Ingenium was started).
+- `ask` chooses among diagnostics and files in one model call, can run capabilities from both domains for one request and joins the results. Policy refusals (outside the authorized folders, missing file, binary, too large, protected) are shown as they are, without retrying. A file or folder name the model proposes must have appeared in the conversation, otherwise Ingenium asks which one.
+- File contents are shown to the person as data and never sent back to the model; the session history keeps only a summary of file results.
+- Agno was reassessed against these needs and not adopted (D-012).
+
+Automated tests: 188 passed, 2 skipped on Linux (the Windows junction test runs only on Windows; symbolic link tests skip where links cannot be created). No existing test was removed; the test that listed the exact tools offered now checks the registry plus the three control options. The CI runs them on Windows.
+
+Real-model validation: pending. `experiments/s3_filesystem/validar.py` runs A01 to A14 three times each in a controlled temporary folder with `qwen3:4b-instruct-2507-q4_K_M` and records capabilities, model calls, tokens reported by Ollama and latency; the results will be recorded here.
+
+Known limits, before the real-model run:
+
+- Coordination across domains depends on the model asking for both tools in one message; the agent does not call the model again after a successful query.
+- The prompt and tool list now cover 7 capabilities on every call, so input tokens per call grow compared with S2.
+- "Esta pasta" is the folder where the CLI was started; there is no command to change it during a session.
+- Only UTF-8 text is read; the sensitive-name list is a denylist.
+
 ## Next step
 
-Start S3 once a second use case with a distinct responsibility is chosen. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Run the S3 delivery A validation on Windows with the real model, record the results here, and review the delivery. Knowledge (delivery B) starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).

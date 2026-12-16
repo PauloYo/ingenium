@@ -38,6 +38,12 @@ Um comando é uma função registrada com o decorador `@command`. A primeira lin
 
 Comandos recebem só o nome digitado, a não ser que sejam registrados com `@command("nome", takes_args=True)` (como `ask`); nesse caso a função recebe o resto da linha. Inclua um teste em `tests/test_cli.py`, conforme a D-008.
 
+## Adicionar uma capacidade ao agente
+
+O agente do `ask` só pede o que está no registro de capacidades, `src/capabilities.py` (diferente do registro de comandos da CLI). Para uma capacidade nova, escreva a função que devolve um dict (por exemplo em `src/diagnostics.py` ou `src/filesystem.py`) e adicione uma entrada em `CAPABILITIES` com `domain`, `description`, `parameters` (esquema JSON da entrada), `returns`, `read_only: True`, `function` e `render` (o texto mostrado à pessoa). Use `validate` para regras que o esquema não expressa, `grounded` para argumentos que nomeiam arquivos ou pastas e `summarize` quando o resultado for grande para o histórico. O agente e o executor não mudam. Inclua testes com modelo simulado, como em `tests/test_orchestration.py`.
+
+As capacidades de arquivos só leem dentro das pastas autorizadas: a pasta onde o Ingenium foi iniciado ou as definidas em `INGENIUM_FS_ROOTS` (separadas por `;` no Windows). Veja a D-013 em [DECISIONS.md](docs/DECISIONS.md).
+
 ## Roteiro de validação (instalar, executar e estender)
 
 Use um clone limpo, sem reaproveitar `.venv` nem branches antigas. No PowerShell:
