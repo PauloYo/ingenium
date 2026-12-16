@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0 complete (Agno evaluated, D-010 accepted); S1 next.**
+**Genesis — complete (G0 to G4). Synesis — S0 complete (D-010 accepted); S1 implemented and validated on Windows, pending merge.**
 
 ## What works
 
@@ -33,7 +33,7 @@ The temporary command lived only in a draft pull request (#6), which was closed 
 - Adding a skill needs an import line in `src/main.py`, otherwise the module is never loaded and the command is not registered. It was documented only in ARCHITECTURE; it is now a step in "Adicionar um comando" in CONTRIBUTING.
 - `uv` must be exactly 0.13.7 (`required-version`); any other version makes `uv sync --locked` fail. CONTRIBUTING now says so.
 - Piping input in PowerShell works best with `PYTHONUTF8=1` because the output has accented characters. The validation script sets it.
-- Commands cannot receive arguments yet: the loop matches the whole typed line against the registry.
+- Commands could not receive arguments in Genesis; S1 added `takes_args` to the registry for `ask`.
 
 ## S0 — Agno evaluation
 
@@ -49,6 +49,24 @@ Validated on the Windows reference environment (Ollama 0.40.22, `qwen3:4b` Q4_K_
 
 Recommendation: do not adopt Agno in S1. Use a direct integration behind a small model-client interface, keep the Ingenium executor as the only path to execution, and reassess Agno at the start of S3. Accepted as D-010 in [DECISIONS.md](DECISIONS.md).
 
+## S1 — First diagnostic agent
+
+`ask <pedido>` sends a natural-language request to a local model (direct Ollama integration, D-010). The agent picks memory, disk, or a clarification question; every action goes through the Ingenium executor; the CLI prints only the final answer. See [ARCHITECTURE.md](ARCHITECTURE.md) for the modules.
+
+Validated on the Windows reference environment (Ollama 0.40.22, RTX 4050 Laptop) with the default model `qwen3:4b-instruct-2507-q4_K_M` (D-011), at commit `c8ae482`:
+
+| Request | Result |
+| --- | --- |
+| `ask Quanto de memória estou usando?` | `Memória usada: 13.9 GB` (queried memory). |
+| `ask Quanto espaço livre tenho no disco?` | `Espaço livre no disco: 191.27 GB` (queried disk, labelled as free space). |
+| `ask Quanto espaço livre tenho em C:\Users?` | `Espaço livre no disco em C:\Users: 191.27 GB`. |
+| `ask Quanto ainda tenho livre?` | Asked which of the two, nothing executed. |
+
+- Tests: 42 passed on Windows, covering a valid action, an unlisted capability and invalid arguments (refused calls never reach the capability), the clarification paths and the CLI.
+- Model comparison (`experiments/s1_modelos/`, 8 requests, 2 repetitions): `qwen3:4b`, the non-reasoning `qwen3:4b-instruct-2507-q4_K_M` and `qwen3:8b` were all correct on clear and ambiguous requests; medians were 13.1 s, 0.6 s and 2.2 s. Details in [RELATORIO.md](../experiments/s1_modelos/RELATORIO.md).
+- Lessons: the first Windows run answered only `188,97 GB`, with no label, so the code now checks the final text (names the measure, cites only numbers from the query) and rebuilds it from the real result otherwise. The model comparison found an argument-name mismatch (`caminho` vs `path`) that unit tests with fake capabilities had missed; there is now a test with the real capability.
+- Out of scope: context between turns (S2) and delegation between agents (S3). Decimal separators in the model text vary (point or comma).
+
 ## Next step
 
-Start S1: move the executor and the structured diagnostics into `src/`, add the direct model client (stripping leaked reasoning), and design an explicit clarification strategy, since the prompt alone made a 4B model ask in only 1 of 5 ambiguous requests. Before settling on the reference model for S1, compare `qwen3:4b` with a non-reasoning variant or `qwen3:8b` using the S0 procedure. See [ROADMAP.md](ROADMAP.md) for the acceptance criteria and [Incrementum](BACKLOG.md) for improvements that can be picked up across phases.
+Start S2: conversation context, so that "measure again" after a disk-space request triggers a new disk check and a new session requires clarification. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).

@@ -36,7 +36,7 @@ Um comando é uma função registrada com o decorador `@command`. A primeira lin
 
 2. Em `src/main.py`, adicione `import skills.ping  # noqa: F401` junto às demais importações de skills. Sem essa linha o arquivo nunca é carregado e o comando não é registrado. A descoberta automática de skills ainda não existe (ver [ROADMAP.md](docs/ROADMAP.md)).
 
-Comandos recebem só o nome digitado: ainda não há argumentos. Inclua um teste em `tests/test_cli.py`, conforme a D-008.
+Comandos recebem só o nome digitado, a não ser que sejam registrados com `@command("nome", takes_args=True)` (como `ask`); nesse caso a função recebe o resto da linha. Inclua um teste em `tests/test_cli.py`, conforme a D-008.
 
 ## Roteiro de validação (instalar, executar e estender)
 
