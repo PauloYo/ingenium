@@ -50,7 +50,7 @@ class Executor:
 
     def execute(self, name, arguments=None):
         try:
-            if name not in self.allowed or name not in self.capabilities:
+            if not isinstance(name, str) or name not in self.allowed or name not in self.capabilities:
                 raise RejectedCall(f"capacidade não autorizada: {name!r}")
             capability = self.capabilities[name]
             arguments = _validate_arguments(name, capability["parameters"], arguments)

@@ -198,3 +198,114 @@ def test_failure_inside_a_capability_is_reported_not_raised():
     executor = Executor(capabilities={"consultar_memoria": {**CAPABILITIES["consultar_memoria"], "function": broken}})
     output = executor.execute_for_model("consultar_memoria")
     assert output["ok"] is False and "OSError" in output["erro"]
+
+
+# ---------- rótulo x campo ----------
+
+from agent import FALLBACK_QUESTION, ground, numbers_match_labels  # noqa: E402
+
+MEMORY = {"total_gb": 16.0, "usada_gb": 4.0, "disponivel_gb": 12.0, "percentual_usado": 25.0}
+DISK = {"caminho": "C:\\", "total_gb": 500.0, "usado_gb": 300.0, "livre_gb": 200.0, "percentual_usado": 60.0}
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Memória usada: 4 GB", True),
+        ("Você está usando 4,0 GB de memória.", True),
+        ("Memória usada: 4 GB de 16 GB no total.", True),
+        ("Memória total: 16 GB; usada: 4 GB.", True),
+        ("Memória usada: 25%", True),
+        ("Memória usada: 16 GB", False),  # total no lugar de usada
+        ("Memória total: 4 GB", False),  # usada no lugar de total
+        ("Memória usada: 12 GB", False),  # disponível no lugar de usada
+        ("Memória livre: 25%", False),  # percentual é de uso
+        ("4 GB", False),  # sem rótulo
+    ],
+)
+def test_memory_numbers_must_match_their_label(text, expected):
+    assert numbers_match_labels("consultar_memoria", MEMORY, text) is expected
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Espaço livre no disco: 200 GB", True),
+        ("Espaço livre: 200 GB de 500 GB no total.", True),
+        ("Você tem 200 GB livres.", True),
+        ("Espaço livre no disco: 500 GB", False),  # total no lugar de livre
+        ("Espaço livre no disco: 300 GB", False),  # usado no lugar de livre
+        ("Espaço total: 200 GB", False),  # livre no lugar de total
+        ("Espaço livre: 60%", False),
+        ("200 GB", False),
+    ],
+)
+def test_disk_numbers_must_match_their_label(text, expected):
+    assert numbers_match_labels("consultar_disco", DISK, text) is expected
+
+
+def test_ground_replaces_swapped_field_with_text_built_from_data():
+    log = [{"name": "consultar_memoria", "executed": True, "result": MEMORY}]
+    text, source = ground("Memória usada: 16 GB", log)
+    assert source == "code"
+    assert "Memória usada: 4,00 GB de 16,00 GB" in text
+
+    log = [{"name": "consultar_disco", "executed": True, "result": DISK}]
+    text, source = ground("Espaço livre no disco: 500 GB", log)
+    assert source == "code" and "livre em C:\\: 200,00 GB" in text
+
+
+# ---------- argumentos de pedir_esclarecimento ----------
+
+@pytest.mark.parametrize(
+    "arguments",
+    [["Memória ou disco?"], "Memória ou disco?", 42, None, {"pergunta": 7}, {"pergunta": ["a"]}, {"pergunta": "  "}, {}, {"outra": "x"}, "{json quebrado"],
+)
+def test_malformed_clarification_arguments_use_default_question(spy_capabilities, arguments):
+    client = ScriptedClient({"role": "assistant", "content": "", "tool_calls": [{"function": {"name": CLARIFY, "arguments": arguments}}]})
+    result = Agent(client).ask("Quanto ainda tenho livre?")
+    assert result.kind == "clarification"
+    assert result.text == FALLBACK_QUESTION
+    assert spy_capabilities == []
+    assert result.log == []
+
+
+def test_clarification_arguments_as_json_text_still_work(spy_capabilities):
+    client = ScriptedClient(tool_message(call(CLARIFY, '{"pergunta": "Memória ou disco?"}')))
+    assert Agent(client).ask("Quanto ainda tenho livre?").text == "Memória ou disco?"
+
+
+@pytest.mark.parametrize("bad_call", [None, "texto", {}, {"function": None}, {"function": {"name": ["x"]}}, {"function": {}}])
+def test_malformed_tool_calls_never_reach_a_capability(spy_capabilities, bad_call):
+    client = ScriptedClient(tool_message(bad_call), text_message("pronto"))
+    result = Agent(client).ask("Quanto de memória estou usando?")
+    assert spy_capabilities == []
+    assert result.kind == "clarification"
+
+
+def test_cli_stays_open_after_malformed_clarification(monkeypatch, capsys, spy_capabilities):
+    import main
+    import skills.ask as ask_skill
+
+    bad = {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": CLARIFY, "arguments": ["x"]}}]}
+    monkeypatch.setattr(ask_skill, "OllamaClient", lambda: ScriptedClient(bad))
+    typed = iter(["ask Quanto ainda tenho livre?", "help"])
+    monkeypatch.setattr("builtins.input", lambda _prompt="": next(typed))
+
+    assert main.input_manager() == 0  # 0 = continua aberta
+    assert main.input_manager() == 0
+    out = capsys.readouterr().out
+    assert FALLBACK_QUESTION in out and "Comandos disponíveis" in out
+    assert spy_capabilities == []
+
+
+def test_cli_stays_open_if_the_agent_raises(monkeypatch, capsys):
+    import skills.ask as ask_skill
+
+    class Broken:
+        def chat(self, messages, tools):
+            raise RuntimeError("falha")
+
+    monkeypatch.setattr(ask_skill, "OllamaClient", lambda: Broken())
+    ask_skill.ask("qualquer coisa")
+    assert "Erro inesperado" in capsys.readouterr().out
