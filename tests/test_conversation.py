@@ -199,6 +199,8 @@ def test_direct_answer_about_the_current_state_is_refused_without_a_query(spy_ca
 def test_conceptual_answers_stay_direct(spy_capabilities):
     for question, answer in [
         ("O que é RAM?", "RAM é a memória de trabalho do computador, medida em gigabytes."),
+        ("O que tem dentro de um SSD?", "Um SSD tem chips de memória flash e um controlador."),
+        ("Por que a RAM tem esse nome?", "RAM vem de memória de acesso aleatório, em inglês."),
         ("Qual a diferença entre RAM e disco?", "A RAM é rápida e temporária; o disco guarda os dados de forma permanente."),
     ]:
         result = Agent(ScriptedClient(explain(answer))).ask(question)

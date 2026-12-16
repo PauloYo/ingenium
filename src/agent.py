@@ -51,7 +51,7 @@ _MEASURE = re.compile(
 )
 # Pedido sobre o estado atual deste computador: só uma consulta executada pode responder.
 _CURRENT_STATE = re.compile(
-    r"\b(agora|atual|atualmente|neste\s+momento|no\s+momento|estou|estamos|tenho|tem|meu|minha|meus|minhas)\b", re.I
+    r"\b(agora|atual|atualmente|neste\s+momento|no\s+momento|estou|estamos|tenho|meu|minha|meus|minhas)\b", re.I
 )
 # Pedido para repetir a última medição, sem dizer o que medir.
 _REPEAT_REQUEST = re.compile(

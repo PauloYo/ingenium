@@ -71,19 +71,22 @@ Validated on the Windows reference environment (Ollama 0.40.22, RTX 4050 Laptop)
 
 `ask` now keeps a session in memory (one `Agent` per CLI run; nothing is written to disk and a new run starts empty). The agent sees the last 6 turns: the request, the queries that ran with their measured result, and the answer shown. It alternates between four options: answer directly (`responder`, concepts only), query memory or disk, repeat the last query (`repetir_ultima_consulta`), or ask for clarification. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Validated on the Windows reference environment (Ollama 0.40.22, RTX 4050 Laptop) with the default model `qwen3:4b-instruct-2507-q4_K_M` (D-011), at commit `503a75a`, using `experiments/s2_conversa/validar.py` (3 repetitions per scenario, each in a fresh session) and the real CLI through a pipe:
+Validated on the Windows reference environment (Ollama 0.40.22, RTX 4050 Laptop) with the default model `qwen3:4b-instruct-2507-q4_K_M` (D-011), at commit `ae525d8`, using `experiments/s2_conversa/validar.py` (3 repetitions per scenario, each in a fresh session) and the real CLI through a pipe:
 
 | Scenario | Result | Median time |
 | --- | --- | --- |
-| `O que é RAM?` | 3/3, explanation, no query | 1.5 s |
-| Concept, then `e quanto estou usando agora?` | 3/3, queried memory (`Memória usada: 15,26 GB ...`) | 1.9 s |
-| Disk, then `mede de novo` | 3/3, new disk reading | 0.8 s |
-| Memory, disk, then `mede de novo` | 3/3, repeated the disk (the last query) | 1.2 s |
+| `O que é RAM?` | 3/3, explanation, no query | 1.2 s |
+| Concept, then `e quanto estou usando agora?` | 3/3, queried memory (`Memória usada: 14,48 GB ...`) | 1.6 s |
+| Disk, then `mede de novo` | 3/3, new disk reading | 0.4 s |
+| Disk, then `de novo` | 3/3, new disk reading | 0.4 s |
+| `Como está minha memória agora?` (no prior query) | 3/3, queried memory, no invented value | 0.4 s |
+| Memory, disk, then `mede de novo` | 3/3, repeated the disk (the last query) | 0.7 s |
 | `Quanto ainda tenho livre?`, then `disco` | 3/3, asked, then queried the disk | 1.1 s |
-| New session: `mede de novo` | 3/3, asked which one, nothing executed | 0.4 s |
+| New session: `mede de novo` | 3/3, asked which one, nothing executed | 0.0 s |
 
-The CLI runs gave the same behaviour. Tests: 84 passed on Windows (1 skipped), including scripted-model tests for what the model sees and which calls the executor runs.
+The five CLI runs gave the same behaviour (including `de novo` and `mede de novo` in a new session asking what to measure). Tests: 102 passed on Windows (1 skipped), including scripted-model tests where the model proposes `consultar_memoria` for "mede de novo" and where `responder` claims "A memória está usando quatro gigabytes" without a query. The real model does not produce that last case on demand, so only the tests cover it.
 
+- Review adjustments: repetition requests (`mede de novo`, `de novo`, `novamente`, ...) are recognized by code before the model is called; the code re-runs `last_query` with its original arguments, or asks what to measure in a new session. Other phrasings still reach the model, which can signal `repetir_ultima_consulta`. A direct answer is refused if it looks like a measurement (digits with a unit, decimals, spelled-out numbers with a unit) or if the request is about the current state of this computer ("agora", "estou", "tenho", "meu"); the default question is shown instead. Conceptual questions stay direct. The Windows run found that the first version of this filter also matched "tem" and refused `O que tem dentro de um SSD?` and `Por que a RAM tem esse nome?`; "tem" was removed and both questions are now tests.
 - Lessons: the first Windows run failed two criteria. In a new session the model queried memory for `mede de novo`, and after a memory query followed by a disk query it repeated the memory. Both came from leaving the choice of what to repeat to the model, so the model now only recognizes "repeat the last measurement" and the code picks the query from the session (or asks, if none ran). The first validation scenario for repetition had no earlier memory query, so it passed while the bug existed; the script now includes that scenario.
 - Out of scope: persisting conversations between runs, and delegation between agents (S3). A direct answer is plain model text: it is only blocked if it looks like a measurement.
 
