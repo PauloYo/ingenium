@@ -53,18 +53,19 @@ Recommendation: do not adopt Agno in S1. Use a direct integration behind a small
 
 `ask <pedido>` sends a natural-language request to a local model (direct Ollama integration, D-010). The agent picks memory, disk, or a clarification question; every action goes through the Ingenium executor; the CLI prints only the final answer. See [ARCHITECTURE.md](ARCHITECTURE.md) for the modules.
 
-Validated on the Windows reference environment (Ollama 0.40.22, RTX 4050 Laptop) with the default model `qwen3:4b-instruct-2507-q4_K_M` (D-011), at commit `815c7aa`:
+Validated on the Windows reference environment (Ollama 0.40.22, RTX 4050 Laptop) with the default model `qwen3:4b-instruct-2507-q4_K_M` (D-011), at commit `c32670b`:
 
 | Request | Result |
 | --- | --- |
-| `ask Quanto de memória estou usando?` | `Memória usada: 14.35 GB` (queried memory). |
-| `ask Quanto espaço livre tenho no disco?` | `Espaço livre no disco: 192.6 GB` (queried disk, labelled as free space). |
+| `ask Quanto de memória estou usando?` | `Memória usada: 15,41 GB (de 16,87 GB no total).` (queried memory). |
+| `ask Quanto espaço livre tenho no disco?` | `Espaço livre em C:\: 182,60 GB (de 510,91 GB no total).` (queried disk, labelled as free space). |
+| `ask Quanto espaço livre tenho em C:\Users?` | `Espaço livre em C:\Users: 182,62 GB (de 510,91 GB no total).` |
 | `ask Quanto ainda tenho livre?` | Asked which of the two, nothing executed. |
 
-- Tests: 64 passed on Windows (1 skipped, the S0 group not installed); `status` and `help` still work in the same session; each `ask` took 0.5 to 0.8 s after the model was loaded (5 s the first time), covering a valid action, an unlisted capability and invalid arguments (refused calls never reach the capability), the clarification paths and the CLI.
+- Tests: 64 passed on Windows (1 skipped, the S0 group not installed); `status` and `help` still work in the same session; each `ask` took 0.5 s after the model was loaded (9 s the first time, loading it), covering a valid action, an unlisted capability and invalid arguments (refused calls never reach the capability), the clarification paths and the CLI.
 - Model comparison (`experiments/s1_modelos/`, 8 requests, 2 repetitions): `qwen3:4b`, the non-reasoning `qwen3:4b-instruct-2507-q4_K_M` and `qwen3:8b` were all correct on clear and ambiguous requests; medians were 13.1 s, 0.6 s and 2.2 s. Details in [RELATORIO.md](../experiments/s1_modelos/RELATORIO.md).
 - Lessons: the first Windows run answered only `188,97 GB`, with no label, so after a successful query the answer is now built by code from the measured value (`usada_gb` or `livre_gb`, with label and GB), without a second model call. Malformed model output (invalid clarification arguments, malformed tool calls) falls back to the default question and never reaches a capability. The model comparison found an argument-name mismatch (`caminho` vs `path`) that unit tests with fake capabilities had missed; there is now a test with the real capability.
-- Out of scope: context between turns (S2) and delegation between agents (S3). Decimal separators in the model text vary (point or comma).
+- Out of scope: context between turns (S2) and delegation between agents (S3). `ask` prints a decimal comma while `status` prints a point (candidate for Incrementum).
 
 ## Next step
 
