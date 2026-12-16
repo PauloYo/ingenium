@@ -3,14 +3,24 @@ from model_client import ModelUnavailable, OllamaClient
 from registry import command
 
 
+_session = None  # um agente por execução da CLI: o contexto vive só em memória e some ao sair
+
+
+def _agent():
+    global _session
+    if _session is None:
+        _session = Agent(OllamaClient())
+    return _session
+
+
 @command("ask", takes_args=True)
 def ask(request=""):
-    """Pergunta ao agente sobre memória ou disco: ask <pedido>."""
+    """Conversa com o agente sobre memória ou disco (lembra a sessão): ask <pedido>."""
     if not request.strip():
         print("Uso: ask <pedido>. Exemplo: ask Quanto de memória estou usando?")
         return
     try:
-        result = Agent(OllamaClient()).ask(request)
+        result = _agent().ask(request)
     except ModelUnavailable as error:
         print(f"Modelo indisponível: {error}")
         return

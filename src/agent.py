@@ -13,9 +13,16 @@ ferramenta. Além disso, o agente garante por código que:
   com números e o modelo não é chamado de novo;
 - quando o modelo pede esclarecimento, nenhuma capacidade pedida na mesma
   mensagem é executada.
+
+Contexto (S2): o `Agent` guarda em memória os últimos turnos da sessão (pedido, consultas
+executadas com o resultado medido e a resposta mostrada), e o modelo os vê no próximo pedido.
+Isso permite "mede de novo" e a resposta curta a uma pergunta de esclarecimento. Cada turno
+continua passando pelo executor, então repetir uma consulta é sempre uma nova leitura. Uma
+explicação direta (`responder`) só vale sem medidas no texto; fora disso vira pergunta.
 """
 
 import json
+import re
 from dataclasses import dataclass, field
 
 from capabilities import CAPABILITIES
@@ -23,17 +30,29 @@ from execution import Executor
 from model_client import clean_reply
 
 CLARIFY = "pedir_esclarecimento"
+ANSWER = "responder"
 MAX_ROUNDS = 4
+MAX_TURNS = 6  # turnos anteriores que o modelo vê na mesma sessão
+MAX_DIRECT_CHARS = 600
+# Texto do modelo que parece uma medida (valor com unidade ou número decimal) nunca chega à pessoa.
+_MEASURE = re.compile(r"\d+[.,]\d+|\d\s*(?:gb|gib|mb|tb|kb|%)", re.I)
 
 INSTRUCTIONS = (
     "Você é o Ingenium, um assistente de diagnóstico do computador local. "
     "Responda sempre em português do Brasil, de forma curta. "
     "Você só sabe consultar memória RAM (consultar_memoria) e espaço em disco (consultar_disco). "
+    "A conversa é contínua: use as mensagens anteriores para entender pedidos como 'e agora?' ou "
+    "'mede de novo' (repita a última consulta chamando a capacidade de novo, pois o valor muda) e para "
+    "entender a resposta curta a uma pergunta sua (por exemplo, 'disco' depois de 'memória ou disco?'). "
+    "Se não houver conversa anterior que explique o pedido, peça esclarecimento. "
     "Escolha UMA das opções: "
     "(1) se o pedido disser claramente que é sobre memória/RAM, chame consultar_memoria; "
     "(2) se disser claramente que é sobre disco/armazenamento/espaço em disco, chame consultar_disco; "
     "(3) se o pedido não disser qual das duas medidas a pessoa quer (por exemplo, 'quanto tenho livre?', "
     "que pode ser memória ou disco), chame pedir_esclarecimento com uma pergunta curta. "
+    "(4) se a pessoa pergunta um conceito ou pede uma explicação que não depende de medir o computador "
+    "(por exemplo, 'O que é RAM?'), chame responder com uma explicação curta, sem citar valores medidos "
+    "nem números deste computador. "
     "Nunca adivinhe entre memória e disco. Depois da consulta, o Ingenium monta a resposta com o valor medido."
 )
 
@@ -80,6 +99,23 @@ def _tools():
         {
             "type": "function",
             "function": {
+                "name": ANSWER,
+                "description": (
+                    "Use para explicar um conceito ou responder uma dúvida geral que não exige medir o computador. "
+                    "Não cite valores medidos nem números deste computador."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {"texto": {"type": "string", "description": "Explicação curta em português."}},
+                    "required": ["texto"],
+                },
+            },
+        }
+    )
+    tools.append(
+        {
+            "type": "function",
+            "function": {
                 "name": CLARIFY,
                 "description": (
                     "Use quando o pedido não deixa claro se é sobre memória ou disco. "
@@ -118,15 +154,59 @@ def _question(arguments):
     return FALLBACK_QUESTION
 
 
+def _direct_text(arguments):
+    """Texto de uma resposta direta, ou None se vier inválido ou com cara de medida."""
+    text = arguments.get("texto") if isinstance(arguments, dict) else None
+    if not isinstance(text, str):
+        return None
+    text = clean_reply(text)
+    if not text or len(text) > MAX_DIRECT_CHARS or _MEASURE.search(text):
+        return None
+    return text
+
+
 class Agent:
     def __init__(self, client, executor_factory=None, max_rounds=MAX_ROUNDS):
         self.client = client
         self.executor_factory = executor_factory or (lambda: Executor())
         self.max_rounds = max_rounds
+        self.history = []  # turnos da sessão, só em memória: uma lista de mensagens por turno
+
+    def reset(self):
+        self.history = []
+
+    def _remember(self, request, executed, text):
+        """Guarda o turno: pedido, consultas executadas (com o resultado medido) e a resposta mostrada."""
+        turn = [{"role": "user", "content": request}]
+        for entry in executed:
+            turn.append(
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [{"function": {"name": entry["name"], "arguments": entry["arguments"] or {}}}],
+                }
+            )
+            turn.append(
+                {
+                    "role": "tool",
+                    "tool_name": entry["name"],
+                    "content": json.dumps({"ok": True, "resultado": entry["result"]}, ensure_ascii=False),
+                }
+            )
+        turn.append({"role": "assistant", "content": text})
+        self.history = (self.history + [turn])[-MAX_TURNS:]
 
     def ask(self, request):
+        result = self._ask(request)
+        executed = [entry for entry in result.log if entry["executed"]] if result.kind == "answer" else []
+        if result.kind != "failure":
+            self._remember(request, executed if result.source == "code" else [], result.text)
+        return result
+
+    def _ask(self, request):
         executor = self.executor_factory()
-        messages = [{"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": request}]
+        past = [message for turn in self.history for message in turn]
+        messages = [{"role": "system", "content": INSTRUCTIONS}, *past, {"role": "user", "content": request}]
         tools = _tools()
         calls = 0
         for _ in range(self.max_rounds):
@@ -139,6 +219,13 @@ class Agent:
             clarification = next((c for c in requested if _function(c)[0] == CLARIFY), None)
             if clarification:
                 return AgentResult(_question(_function(clarification)[1]), "clarification", "model", calls, executor.log)
+
+            direct = next((c for c in requested if _function(c)[0] == ANSWER), None)
+            if direct and all(_function(c)[0] == ANSWER for c in requested):
+                text = _direct_text(_function(direct)[1])
+                if text is None:
+                    return AgentResult(FALLBACK_QUESTION, "clarification", "model", calls, executor.log)
+                return AgentResult(text, "answer", "model", calls, executor.log)
 
             if not requested:
                 text = clean_reply(message.get("content"))
