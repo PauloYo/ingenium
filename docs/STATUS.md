@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0 complete (D-010 accepted); S1 implemented and validated on Windows, pending merge.**
+**Genesis — complete (G0 to G4). Synesis — S0 complete (D-010 accepted); S1 complete; S2 implemented and validated on Windows, pending merge.**
 
 ## What works
 
@@ -67,6 +67,31 @@ Validated on the Windows reference environment (Ollama 0.40.22, RTX 4050 Laptop)
 - Lessons: the first Windows run answered only `188,97 GB`, with no label, so after a successful query the answer is now built by code from the measured value (`usada_gb` or `livre_gb`, with label and GB), without a second model call. Malformed model output (invalid clarification arguments, malformed tool calls) falls back to the default question and never reaches a capability. The model comparison found an argument-name mismatch (`caminho` vs `path`) that unit tests with fake capabilities had missed; there is now a test with the real capability.
 - Out of scope: context between turns (S2) and delegation between agents (S3). `ask` prints a decimal comma while `status` prints a point (candidate for Incrementum).
 
+## S2 — Conversation context
+
+`ask` now keeps a session in memory (one `Agent` per CLI run; nothing is written to disk and a new run starts empty). The agent sees the last 6 turns: the request, the queries that ran with their measured result, and the answer shown. It alternates between four options: answer directly (`responder`, concepts only), query memory or disk, repeat the last query (`repetir_ultima_consulta`), or ask for clarification. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
+Validated on the Windows reference environment (Ollama 0.40.22, RTX 4050 Laptop) with the default model `qwen3:4b-instruct-2507-q4_K_M` (D-011), at commit `5955388`, using `experiments/s2_conversa/validar.py` (3 repetitions per scenario, each in a fresh session) and the real CLI through a pipe:
+
+| Scenario | Result | Median time |
+| --- | --- | --- |
+| `O que é RAM?` | 3/3, explanation, no query | 1.2 s |
+| Three concept questions in one session | 3/3, three explanations, no query | 3.6 s |
+| Concept, then `e quanto estou usando agora?` | 3/3, queried memory (`Memória usada: 15,30 GB ...`) | 1.5 s |
+| Disk, then `mede de novo` | 3/3, new disk reading | 0.4 s |
+| Disk, then `de novo` | 3/3, new disk reading | 0.3 s |
+| `Como está minha memória agora?` (no prior query) | 3/3, queried memory, no invented value | 0.4 s |
+| Memory, disk, then `mede de novo` | 3/3, repeated the disk (the last query) | 0.7 s |
+| `Quanto ainda tenho livre?`, then `disco` | 3/3, asked, then queried the disk | 1.0 s |
+| New session: `mede de novo` | 3/3, asked which one, nothing executed | 0.0 s |
+
+The CLI runs (concept questions, then `e quanto estou usando agora?` and `mede de novo`; also `de novo` and `mede de novo` in a new session) behaved the same way. Tests: 107 passed on Windows (1 skipped), including scripted-model tests where the model proposes `consultar_memoria` for "mede de novo", where `responder` or plain text claims "A memória está usando quatro gigabytes" without a query, and where concepts come back as plain text. The real model does not produce the invented-measurement case on demand, so only the tests cover it.
+
+- Review adjustments: repetition requests (`mede de novo`, `de novo`, `novamente`, ...) are recognized by code before the model is called; the code re-runs `last_query` with its original arguments, or asks what to measure in a new session. Other phrasings still reach the model, which can signal `repetir_ultima_consulta`. A direct answer is refused if it looks like a measurement (digits with a unit, decimals, spelled-out numbers with a unit) or if the request is about the current state of this computer ("agora", "estou", "tenho", "meu"); the default question is shown instead. Conceptual questions stay direct, and measured values still come only from the S1 renderer.
+- Windows findings after the review: the real model often explains a concept as plain text without calling `responder`; the agent discarded it and showed the default question (even "O que é RAM?" after other questions). Plain model text now follows the same rules as `responder`, and the validation script has a scenario with three concepts in a row. The first draft of the current-state filter also matched "tem", which was removed.
+- Lessons: the first Windows run failed two criteria. In a new session the model queried memory for `mede de novo`, and after a memory query followed by a disk query it repeated the memory. Both came from leaving the choice of what to repeat to the model, so the model now only recognizes "repeat the last measurement" and the code picks the query from the session (or asks, if none ran). The first validation scenario for repetition had no earlier memory query, so it passed while the bug existed; the script now includes that scenario.
+- Out of scope: persisting conversations between runs, and delegation between agents (S3). A direct answer is plain model text: it is only blocked if it looks like a measurement.
+
 ## Next step
 
-Start S2: conversation context, so that "measure again" after a disk-space request triggers a new disk check and a new session requires clarification. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Start S3 once a second use case with a distinct responsibility is chosen. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
