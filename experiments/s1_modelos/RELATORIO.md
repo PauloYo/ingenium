@@ -21,6 +21,10 @@ As 2 falhas do `qwen3:8b` foram um `TypeError`: a ferramenta anunciava `caminho`
 
 Sem falhas. O `qwen3:4b` não foi repetido: o código mudou só na consulta de disco.
 
+## Validação final (commit `815c7aa`)
+
+Modelo padrão, CLI real, um comando por vez: memória `Memória usada: 14.35 GB` (5,1 s com o modelo carregando), disco `Espaço livre no disco: 192.6 GB` (0,8 s), ambíguo → pergunta sem executar (0,5 s); `status` e `help` normais. 80 testes passaram no Windows.
+
 ## Observações
 
 - No S0 o `qwen3:4b` pedia esclarecimento em 1 de 5 tentativas só pelo prompt; com o esclarecimento como opção explícita foi 6/6 (e 6/6 nos outros dois modelos).
