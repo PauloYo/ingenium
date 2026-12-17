@@ -17,6 +17,8 @@ O modelo só vê o que está aqui e o executor só roda o que está aqui. Cada e
   quando o modelo quer responder sem consultá-lo (a existência nunca é inferida do nome).
 - `services` (opcional): recursos que o agente fornece pelo executor (o cliente do modelo e a memória de
   acompanhamento da sessão); o modelo nunca os passa como argumento.
+- `reads_content` (opcional): a capacidade lê o conteúdo de arquivos. Se um pedido cita um arquivo e só
+  rodaram capacidades de arquivos sem essa marca, o agente faz a verificação de completude.
 - `max_per_request` e `limit_message` (opcionais): quantas vezes a capacidade roda por pedido.
 - `followup` (opcional): versão compacta do resultado repassada só à próxima execução da mesma capacidade
   (nunca ao modelo orquestrador).
@@ -257,6 +259,7 @@ CAPABILITIES = {
         "read_only": True,
         "validate": fs.check_file,
         "grounded": ("caminho",),
+        "reads_content": True,
         "function": fs.read_file,
         "render": _render_read,
         "summarize": _summarize_read,
@@ -290,6 +293,7 @@ CAPABILITIES = {
         "read_only": True,
         "validate": knowledge.check_request,
         "grounded": ("documentos",),
+        "reads_content": True,
         "services": ("modelo", "memoria"),
         "max_per_request": 1,
         "limit_message": (

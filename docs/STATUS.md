@@ -172,10 +172,10 @@ Limits (initial; the definitive values depend on the real-model calibration belo
 | Document content sent to the model | 12,000 characters per request, shared among documents | `knowledge.CONTENT_BUDGET_CHARS` |
 | Guard before sending | prompt at a pessimistic 2.5 characters per token + 1,024 output tokens + 512-token margin must fit `num_ctx` 8,192 | `knowledge._budget` |
 | Output of the interpretation | 1,024 tokens, at most 8 facts and 4 inferences | `knowledge.OUTPUT_TOKENS`, `MAX_FACTS`, `MAX_INFERENCES` |
-| Model calls per Knowledge request | orchestrator (1, up to 4 rounds as before) + interpretation (1) + completeness check (0 or 1, unchanged from A) | |
+| Model calls per Knowledge request | orchestrator (1, up to 4 rounds as before) + interpretation (1) + completeness check (0 or 1: as in A, or when a named file was only located) | |
 | Session context | Knowledge turns keep references only; the previous Knowledge answer (1,200 characters) goes only to the next interpretation | `summarize`, `followup` |
 
-Automated tests: 242 passed, 2 skipped on Linux (44 in `tests/test_knowledge.py`; no existing test changed).
+Automated tests: 247 passed, 2 skipped on Linux (49 in `tests/test_knowledge.py`; no existing test changed).
 
 ### Real-model validation on Windows
 
@@ -224,7 +224,29 @@ Findings and changes for round 2:
 
 Comparison with delivery A: an orchestrator call now carries about 2,025 input tokens (A: about 1,800 with 7 capabilities, so about 225 more with the eighth capability). A Knowledge request adds one call of 500 to 800 input tokens for short documents (up to about 4,000 for a long one) and 3 to 15 s, depending mostly on the output length.
 
-**Round 2:** pending (selection measurement, B scenarios, regression of A and S2).
+**Round 2** (2026-12-17, commit `007015b`, same environment; tests on Windows: 240 passed, 4 skipped).
+
+Orchestrator choice (`selecao.py`, 18 requests, first call only):
+
+| Variant | Interpret (10) | Show (5) | Composite (3) | Total | Input tokens |
+| --- | --- | --- | --- | --- | --- |
+| V0: round 1 descriptions | 4 | 5 | 1 | 10/18 | 2,026 |
+| V1: new descriptions (kept) | 9 | 5 | 2 | 16/18 | 2,055 |
+| V2: V1 + domain labels | 8 | 5 | 2 | 15/18 | 2,057 |
+| V3: V2 + `ler_arquivo` renamed `mostrar_arquivo` | 7 | 5 | 1 | 13/18 | 2,058 |
+
+The contract wording alone moved interpretation requests from 4/10 to 9/10 without hurting display requests (5/5 in every variant). Domain labels and the rename made it worse: with them, "Resuma o README.md" became a file search. V1 stays. Its two misses are "Explique o propósito do documento notas_estudo.txt" (`info_arquivo`) and "Encontre o README.md e explique o propósito do projeto" (only `buscar_arquivos`, in every variant).
+
+B scenarios: 19 of 24 at 3/3 (B01, B11 and B12 now pass). Failures: B02 0/3 (`info_arquivo`), B13 0/3 (search only), B13b 1/3 (`info_arquivo` only), B17 0/3 (the second analysis discarded 4 quotes and could not confirm an answer), B05 2/3 (partial). B04 now says "not found" 3/3. No discarded quote in B03, B05 or B06 after the word-level matching.
+
+Regression: delivery A 16 of 17 (A07 0/3: after reading README.md, "Qual é o tamanho deste arquivo?" ended in the default question with no size query); S2 9 of 9.
+
+Changes for round 3:
+
+- **Composite requests that only locate a named document (B02, B13, B13b).** The selection data show the model stops at the first, deterministic part. Delivery A's completeness check now also runs when the request names a file and only file capabilities that do not read content ran (`reads_content` marks `ler_arquivo` and `interpretar_documentos` in the registry). It is the same short call, without history, offering the capabilities plus `concluir`. Cost: one extra call (about 2,000 input tokens) on requests that name a file and only search for it or ask for its metadata. Requests that read or interpret it, and requests that name no file, cost nothing extra.
+- **A07.** With the larger tool list, the model answered the size from the history summary of the earlier read. A value written without a query never reaches the person, so the default question was shown. Now, if the model answers with a value in a session that already ran queries, it gets one message saying that values come only from a query run now. Then the completeness check of delivery A runs as before. A request without earlier queries behaves as before.
+- **B17:** under analysis with the round 2 JSON.
+
 
 ### Known limitations
 
@@ -235,4 +257,4 @@ Comparison with delivery A: an orchestrator call now carries about 2,025 input t
 
 ## Next step
 
-Run round 2 of the delivery B validation on Windows (selection measurement, B scenarios), plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Run round 3 of the delivery B validation on Windows, plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).

@@ -126,6 +126,12 @@ CHECK = (
     "Alguma parte deste pedido ainda não foi atendida por essas consultas? Se sim, chame só as ferramentas que "
     "faltam. Se o pedido já foi atendido, chame concluir."
 )
+# Resposta direta com um valor, numa sessão que já consultou algo: o modelo repete um resultado guardado no
+# histórico (A07, "Qual é o tamanho deste arquivo?" depois de ler o arquivo). Valor só vem de consulta nova.
+MEASURE_NUDGE = (
+    "Você respondeu com um valor sem consultar agora. Valores só podem vir de uma consulta executada neste pedido: "
+    "chame a ferramenta adequada (use os nomes que já apareceram na conversa) ou pedir_esclarecimento."
+)
 _EXTENSION = re.compile(r"\.[a-z][a-z0-9]{0,7}$", re.I)
 
 
@@ -439,13 +445,31 @@ class Agent:
             NO_ANSWER, "failure", "code", calls, executor.log
         )
 
-    def _may_be_incomplete(self, log):
-        """True se a sessão já executou capacidades que o modelo não chamou agora (pode tê-las dado por respondidas)."""
+    def _repeats_a_value(self, text, request, executor):
+        """True se o modelo quer responder com um valor sem consultar, numa sessão que já executou consultas."""
+        if executor.log or not isinstance(text, str) or _CURRENT_STATE.search(request):
+            return False
+        ran_before = any(message.get("tool_calls") for turn in self.history for message in turn)
+        return ran_before and bool(_MEASURE.search(clean_reply(text)))
+
+    def _may_be_incomplete(self, log, request):
+        """True se o pedido pode ter ficado pela metade (uma verificação curta, sem histórico, confere).
+
+        - A sessão já executou capacidades que o modelo não chamou agora: ele pode tê-las dado por
+          respondidas (A10b).
+        - O pedido cita um arquivo pelo nome e o que rodou só localizou ou descreveu arquivos, sem que nenhuma
+          capacidade que lê o conteúdo (`reads_content` no registro) rodasse: o modelo pode ter atendido só
+          "encontre" em "encontre o README.md e explique" (B13, B13b, B02).
+        """
         before = {
             call["function"]["name"] for turn in self.history for message in turn for call in message.get("tool_calls") or []
         }
         now = {entry["name"] for entry in log if entry["executed"]}
-        return bool(before - now)
+        if before - now:
+            return True
+        domains = {CAPABILITIES.get(name, {}).get("domain") for name in now}
+        located_only = now and domains <= {"arquivos"} and not any(CAPABILITIES[n].get("reads_content") for n in now)
+        return bool(located_only and file_references(request))
 
     def _complete(self, request, executor):
         """Uma chamada curta, sem histórico: o modelo diz se falta alguma parte do pedido atual."""
@@ -491,7 +515,7 @@ class Agent:
         messages = [{"role": "system", "content": instructions()}, *past, {"role": "user", "content": request}]
         tools = _tools()
         calls = 0
-        nudged = checked = False
+        nudged = checked = measure_nudged = False
         if is_repeat_request(request):
             # o código decide, sem o modelo: repete a última consulta com os argumentos originais, ou pergunta
             return self._repeat(executor, calls)
@@ -523,6 +547,12 @@ class Agent:
                     continue
                 return self._verify(reference, executor, calls)
 
+            raw = _function(direct)[1].get("texto") if answers_directly and isinstance(_function(direct)[1], dict) else text
+            if (answers_directly or (not requested and not asks)) and not measure_nudged and self._repeats_a_value(raw, request, executor):
+                measure_nudged = True
+                messages.append({"role": "user", "content": MEASURE_NUDGE})
+                continue
+
             if answers_directly:
                 text = _direct_text(_function(direct)[1], request)
                 if text is None:
@@ -551,7 +581,7 @@ class Agent:
                     {"role": "tool", "tool_name": str(name), "content": json.dumps(output, ensure_ascii=False)}
                 )
             answer = self._consolidate(executor.log[before:], calls, executor.log)
-            if answer and not checked and self._may_be_incomplete(executor.log):
+            if answer and not checked and self._may_be_incomplete(executor.log, request):
                 checked = True
                 calls += 1
                 self._complete(request, executor)

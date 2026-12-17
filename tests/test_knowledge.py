@@ -514,3 +514,49 @@ def test_discarded_claims_are_kept_for_diagnosis_only(docs):
     result = agent.ask("Resuma o ROADMAP.md")
     assert result.log[0]["result"]["descartes"][0]["trecho"] == "frase que não existe no documento"
     assert "Inventado." not in result.text and "frase que não existe" not in json.dumps(agent.history, ensure_ascii=False)
+
+
+# ---------- ajustes após a 2ª rodada com o modelo real ----------
+
+def test_b13_locating_a_named_document_triggers_one_completeness_check(docs):
+    client = Client(
+        tool_message(call("buscar_arquivos", {"padrao": "*.md"})),
+        tool_message(call("interpretar_documentos", {"documentos": ["ROADMAP.md"], "pergunta": "Explique o propósito"})),
+        interpretation("encontrado", fact(1, "Criar a CLI e os testes", "Começa pela CLI.")),
+    )
+    result = Agent(client).ask("Encontre o ROADMAP.md e explique o propósito do projeto.")
+    assert executed(result) == ["buscar_arquivos", "interpretar_documentos"]
+    assert result.calls_by_role == {"orquestrador": 1, "verificacao": 1, "conhecimento": 1}
+    check = client.calls[1]
+    assert [m["role"] for m in check["messages"]] == ["system", "user"] and "buscar_arquivos" in check["messages"][1]["content"]
+
+
+def test_metadata_only_request_costs_one_check_that_concludes(docs):
+    client = Client(tool_message(call("info_arquivo", {"caminho": "ROADMAP.md"})), tool_message(call("concluir")))
+    result = Agent(client).ask("Qual é o tamanho do ROADMAP.md?")
+    assert executed(result) == ["info_arquivo"] and result.calls_by_role == {"orquestrador": 1, "verificacao": 1}
+
+
+def test_reading_or_interpreting_a_named_document_needs_no_check(docs):
+    client = Client(tool_message(call("ler_arquivo", {"caminho": "ROADMAP.md"})))
+    assert Agent(client).ask("Leia o ROADMAP.md").calls_by_role == {"orquestrador": 1}
+
+
+def test_a07_value_repeated_from_history_gets_one_nudge_to_query(docs):
+    client = Client(
+        tool_message(call("ler_arquivo", {"caminho": "README.md"})),
+        tool_message(call("responder", {"texto": "O arquivo tem 23 bytes."})),
+        tool_message(call("info_arquivo", {"caminho": "README.md"})),
+        tool_message(call("concluir")),  # verificação da Entrega A: a sessão já rodou ler_arquivo
+    )
+    agent = Agent(client)
+    agent.ask("Leia o README.md desta pasta.")
+    result = agent.ask("Qual é o tamanho deste arquivo?")
+    assert executed(result) == ["info_arquivo"] and "README.md: arquivo de texto" in result.text
+    assert client.calls[2]["messages"][-1]["content"] == agent_module.MEASURE_NUDGE
+
+
+def test_value_without_any_earlier_query_is_still_a_clarification(docs):
+    client = Client(text_message("Você tem 10 GB livres."))
+    result = Agent(client).ask("Quanto ainda tenho livre?")
+    assert result.kind == "clarification" and len(client.calls) == 1
