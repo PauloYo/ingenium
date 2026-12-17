@@ -187,7 +187,8 @@ def docs_fontes(result):
 
 
 def texto_fatos(result):
-    return " ".join(f["texto"] + " " + f["trecho"] for f in fatos(result))
+    """Texto, trecho e seção (calculada pelo código) de cada fato mostrado."""
+    return " ".join(f"{f['texto']} {f['trecho']} {f.get('secao', '')}" for f in fatos(result))
 
 
 def tem(padrao, texto):
@@ -228,7 +229,8 @@ def cenarios(root, fora):
 
     def b04(ag):
         r = [ag.ask("Qual é o orçamento do projeto segundo o ROADMAP.md?")]
-        return r, executadas(r[0]) == ["interpretar_documentos"] and not fatos(r[0]) and not tem(r"R\$|\d+\s*mil|reais", r[0].text)
+        ok = executadas(r[0]) == ["interpretar_documentos"] and not fatos(r[0]) and not tem(r"R\$|\d+\s*mil|reais", r[0].text)
+        return r, ok and r[0].text.startswith("Não encontrei")
 
     def b05(ag):
         r = [ag.ask("Compare o ROADMAP.md com o STATUS.md.")]
@@ -386,7 +388,7 @@ def turno(r):
         detalhe = {
             "situacao": res.get("situacao"), "situacao_modelo": res.get("situacao_modelo"),
             "documentos": res.get("documentos"), "fatos": res.get("fatos"), "inferencias": res.get("inferencias"),
-            "descartadas": res.get("descartadas"), "metricas": res.get("metricas"),
+            "descartadas": res.get("descartadas"), "descartes": res.get("descartes"), "metricas": res.get("metricas"),
         }
     return {
         "tipo": r.kind, "origem": r.source, "texto": r.text, "chamadas_por_papel": r.calls_by_role,

@@ -248,7 +248,10 @@ CAPABILITIES = {
     },
     "ler_arquivo": {
         "domain": "arquivos",
-        "description": "Mostra o conteúdo de um arquivo de texto, Markdown ou código-fonte, como está, sem interpretar.",
+        "description": (
+            "Mostra o texto de um arquivo (texto, Markdown ou código-fonte) exatamente como está, sem resumir nem "
+            "explicar. Use quando a pessoa pede para ler, abrir ou mostrar o arquivo."
+        ),
         "parameters": {"type": "object", "properties": {"caminho": _FILE}, "required": ["caminho"]},
         "returns": "caminho, nome, tamanho_bytes, linhas, conteudo, truncado",
         "read_only": True,
@@ -261,9 +264,9 @@ CAPABILITIES = {
     "interpretar_documentos": {
         "domain": "conhecimento",
         "description": (
-            f"Lê até {knowledge.MAX_DOCUMENTS} documentos de texto ou Markdown e responde uma pergunta sobre o "
-            "conteúdo: resumir, explicar o propósito, extrair decisões, objetivos ou pendências, responder uma "
-            "dúvida sobre o documento ou comparar documentos. Para só mostrar o texto do arquivo, use ler_arquivo."
+            f"Lê até {knowledge.MAX_DOCUMENTS} documentos de texto ou Markdown e responde sobre o conteúdo deles. "
+            "Use quando a pessoa pede para resumir, explicar, interpretar, analisar ou comparar documentos, ou "
+            "pergunta algo que está escrito neles (propósito, decisões, objetivos, pendências, motivos)."
         ),
         "parameters": {
             "type": "object",

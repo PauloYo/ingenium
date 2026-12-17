@@ -470,3 +470,47 @@ def test_executor_does_not_run_knowledge_without_the_model_service(docs):
 def test_model_cannot_pass_services_as_arguments(docs):
     with pytest.raises(RejectedCall, match="argumentos não previstos"):
         Executor().execute("interpretar_documentos", {"documentos": ["ROADMAP.md"], "pergunta": "x", "modelo": "y"})
+
+
+# ---------- ajustes após a 1ª rodada com o modelo real ----------
+
+def test_not_found_from_the_model_hides_the_context_it_listed(docs):
+    client = Client(
+        interpret(["ROADMAP.md"], "Qual é o orçamento?"),
+        interpretation("nao_encontrado", fact(1, "Criar a CLI e os testes", "Objetivo da Etapa 1.")),
+    )
+    result = Agent(client).ask("Qual é o orçamento segundo o ROADMAP.md?")
+    assert result.text == "Não encontrei essa informação nos trechos consultados de ROADMAP.md."
+
+
+def test_source_names_the_section_computed_by_code(docs):
+    client = Client(interpret(["ROADMAP.md"]), interpretation("encontrado", fact(1, "Situação: pendente.", "Situação: pendente.")))
+    result = Agent(client).ask("Resuma o ROADMAP.md")
+    assert "Fonte: ROADMAP.md, linha 10 (seção «Etapa 3 — Documentos»)" in result.text
+
+
+def test_truncated_json_keeps_the_complete_claims(docs):
+    full = interpretation(
+        "encontrado",
+        fact(1, "Criar a CLI e os testes", "A Etapa 1 cria a CLI."),
+        fact(1, "O agente interpreta documentos locais", "A Etapa 3 trata de documentos."),
+    )["content"]
+    cut = full[: full.rindex("O agente interpreta") + 5]  # cortado no meio da segunda afirmação
+    client = Client(interpret(["ROADMAP.md"]), {"role": "assistant", "content": cut})
+    result = Agent(client).ask("Resuma o ROADMAP.md")
+    assert "A Etapa 1 cria a CLI." in result.text and "Etapa 3 trata" not in result.text
+    assert "cortada no limite de saída" in result.text
+
+
+def test_quote_with_a_dropped_word_is_found_but_a_paraphrase_is_not():
+    sent = knowledge._Sent(DECISIONS.split("\n"), [(1, 6)])
+    assert sent.find("Decisão: não adotar o Agno; manter integração direta com o Ollama") == (5, 5)
+    assert sent.find("O Ingenium decidiu dispensar frameworks e usar o Ollama diretamente") is None
+
+
+def test_discarded_claims_are_kept_for_diagnosis_only(docs):
+    client = Client(interpret(["ROADMAP.md"]), interpretation("encontrado", fact(1, "frase que não existe no documento", "Inventado.")))
+    agent = Agent(client)
+    result = agent.ask("Resuma o ROADMAP.md")
+    assert result.log[0]["result"]["descartes"][0]["trecho"] == "frase que não existe no documento"
+    assert "Inventado." not in result.text and "frase que não existe" not in json.dumps(agent.history, ensure_ascii=False)

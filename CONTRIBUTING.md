@@ -78,6 +78,7 @@ uv run --locked python experiments/s2_conversa/validar.py --repeticoes 3
 uv run --locked python experiments/s3_filesystem/validar.py --repeticoes 3
 uv run --locked python experiments/s3_knowledge/validar.py --repeticoes 3
 uv run --locked python experiments/s3_knowledge/validar.py --calibrar
+uv run --locked python experiments/s3_knowledge/selecao.py
 ```
 
 Cada script imprime uma tabela em Markdown, grava o JSON bruto em `resultados/` (fora do controle de versão) e sai com código 1 se algum cenário de aceite falhar. Cenários marcados como observação medem limites conhecidos e não contam para o aceite.

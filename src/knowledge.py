@@ -57,13 +57,14 @@ SCHEMA = {
         "situacao": {"type": "string", "enum": list(STATUSES)},
         "afirmacoes": {
             "type": "array",
+            "maxItems": MAX_FACTS + MAX_INFERENCES,
             "items": {
                 "type": "object",
                 "properties": {
                     "tipo": {"type": "string", "enum": ["fato", "inferencia"]},
                     "documento": {"type": "integer"},
-                    "trecho": {"type": "string"},
-                    "texto": {"type": "string"},
+                    "trecho": {"type": "string", "maxLength": MAX_QUOTE_CHARS},
+                    "texto": {"type": "string", "maxLength": MAX_CLAIM_CHARS},
                 },
                 "required": ["tipo", "documento", "trecho", "texto"],
             },
@@ -279,8 +280,28 @@ def _document_block(index, label, lines, ranges, total, partial, nonce):
     return "\n".join(out)
 
 
+def _salvage(text):
+    """JSON cortado no limite de saída: a situação e as afirmações completas antes do corte."""
+    status = re.search(r'"situacao"\s*:\s*"([a-z_]+)"', text)
+    start = text.find("[", text.find('"afirmacoes"'))
+    if not status or status.group(1) not in STATUSES or '"afirmacoes"' not in text or start < 0:
+        return None
+    decoder, claims, position = json.JSONDecoder(), [], start + 1
+    while True:
+        while position < len(text) and text[position] in " \t\r\n,":
+            position += 1
+        try:
+            claim, position = decoder.raw_decode(text, position)
+        except json.JSONDecodeError:
+            break
+        claims.append(claim)
+    return {"situacao": status.group(1), "afirmacoes": claims}
+
+
 def _parse(content):
+    """(situação, afirmações, truncada) ou None se a resposta não puder ser lida."""
     text = (content or "").strip()
+    truncated = False
     try:
         data = json.loads(text)
     except json.JSONDecodeError:
@@ -289,10 +310,12 @@ def _parse(content):
             data = json.loads(match.group()) if match else None
         except json.JSONDecodeError:
             data = None
+        if data is None:
+            data, truncated = _salvage(text), True
     if not isinstance(data, dict) or data.get("situacao") not in STATUSES:
         return None
     claims = data.get("afirmacoes")
-    return data["situacao"], [c for c in claims if isinstance(c, dict)] if isinstance(claims, list) else []
+    return data["situacao"], [c for c in claims if isinstance(c, dict)] if isinstance(claims, list) else [], truncated
 
 
 class _Sent:
@@ -314,6 +337,34 @@ class _Sent:
     def line_at(self, offset):
         return self.numbers[max(0, bisect.bisect_right(self.offsets, offset) - 1)]
 
+    def _words(self, part):
+        """Alinhamento por palavras: tolera poucas palavras trocadas ou omitidas (artigos, conectivos).
+
+        Exige que FUZZY_RATIO das palavras do trecho apareçam na ordem, numa janela de no máximo uma vez e
+        meia o tamanho do trecho. Devolve (início, fim) no texto normalizado, ou None.
+        """
+        quote = part.split()
+        if len(quote) < 4:
+            return None
+        if not hasattr(self, "_tokens"):
+            self._tokens = [(m.start(), m.end(), m.group()) for m in re.finditer(r"\S+", self.text)]
+        words = [t[2] for t in self._tokens]
+        blocks = difflib.SequenceMatcher(None, words, quote, autojunk=False).get_matching_blocks()
+        blocks = [b for b in blocks if b.size]
+        best = None
+        for i in range(len(blocks)):  # janelas de blocos consecutivos
+            matched = 0
+            for j in range(i, len(blocks)):
+                matched += blocks[j].size
+                first, last = blocks[i].a, blocks[j].a + blocks[j].size - 1
+                if last - first + 1 > 1.5 * len(quote):
+                    break
+                if matched >= FUZZY_RATIO * len(quote) and (best is None or matched > best[0]):
+                    best = (matched, first, last)
+        if best is None:
+            return None
+        return self._tokens[best[1]][0], self._tokens[best[2]][1] - 1
+
     def find(self, quote):
         """(primeira, última) linha onde o trecho aparece, ou None. Aceita '...' entre partes do trecho."""
         parts = [normalize(p) for p in re.split(r"\.\.\.|…", quote)]
@@ -330,6 +381,8 @@ class _Sent:
                 )
                 if match.size >= FUZZY_RATIO * len(part):
                     at, size = match.a, match.size
+                elif (span := self._words(part)) is not None:
+                    at, size = span[0], span[1] - span[0] + 1
             if at < 0:
                 return None
             first = at if first is None else first
@@ -355,7 +408,7 @@ def interpret(documentos, pergunta, modelo, memoria=None):
     budget = _budget()
     shares = _shares([len(document["texto"]) for _, document in read], budget)
     nonce = secrets.token_hex(4)
-    blocks, sent, consulted = [], [], []
+    blocks, sent, consulted, outlines = [], [], [], []
     for index, ((label, document), share) in enumerate(zip(read, shares), 1):
         text = document["texto"]
         lines = text.split("\n")[: document["linhas"]] if document["linhas"] else []
@@ -364,6 +417,7 @@ def interpret(documentos, pergunta, modelo, memoria=None):
             lines = [lines[0][:share]] + lines[1:]  # uma única linha gigante: vai cortada
         blocks.append(_document_block(index, label, lines, ranges, document["linhas"], partial, nonce))
         sent.append(_Sent(lines, ranges))
+        outlines.append(sections(lines))
         consulted.append(
             {
                 "rotulo": label,
@@ -400,9 +454,10 @@ def interpret(documentos, pergunta, modelo, memoria=None):
     parsed = _parse(message.get("content") if isinstance(message, dict) else None)
     result = {"documentos": consulted, "pergunta": pergunta.strip(), "metricas": metrics}
     if parsed is None:
-        return {**result, "situacao": "falha", "fatos": [], "inferencias": [], "descartadas": 0}
-    status, claims = parsed
-    facts, inferences, discarded = [], [], 0
+        return {**result, "situacao": "falha", "fatos": [], "inferencias": [], "descartadas": 0, "descartes": []}
+    status, claims, truncated = parsed
+    metrics["resposta_truncada"] = truncated
+    facts, inferences, discards = [], [], []
     for claim in claims:
         statement = _clip(claim.get("texto"), MAX_CLAIM_CHARS)
         if not statement:
@@ -418,18 +473,28 @@ def interpret(documentos, pergunta, modelo, memoria=None):
             order.remove(claimed - 1)
             order.insert(0, claimed - 1)
         source = next(((i, found) for i in order if (found := sent[i].find(quote))), None)
-        if source is None or len(facts) >= MAX_FACTS:
-            discarded += source is None
+        if source is None:
+            # guardado só para diagnóstico (validação): não aparece na resposta nem no histórico
+            discards.append({"documento": claimed, "trecho": quote, "texto": statement})
+            continue
+        if len(facts) >= MAX_FACTS:
             continue
         index, (first, last) = source
-        facts.append({"texto": statement, "documento": consulted[index]["rotulo"], "linhas": [first, last], "trecho": quote})
-    if facts:
-        final = status if status in ("encontrado", "contraditorio", "parcial") else "parcial"
-    elif status == "nao_encontrado" and not discarded:
-        final = "nao_encontrado"
+        section = next((title for a, b, title in outlines[index] if a <= first <= b), "")
+        facts.append(
+            {"texto": statement, "documento": consulted[index]["rotulo"], "linhas": [first, last], "secao": section, "trecho": quote}
+        )
+    if status == "nao_encontrado":
+        # o modelo disse que o texto não responde: fatos que ele listou são contexto, não resposta
+        final, facts = "nao_encontrado", []
+    elif facts:
+        final = status
     else:
         final = "nao_verificado"  # o modelo respondeu, mas nada foi conferido no texto enviado
-    return {**result, "situacao": final, "situacao_modelo": status, "fatos": facts, "inferencias": inferences, "descartadas": discarded}
+    return {
+        **result, "situacao": final, "situacao_modelo": status, "fatos": facts, "inferencias": inferences,
+        "descartadas": len(discards), "descartes": discards,
+    }
 
 
 # ---------- apresentação ----------
@@ -437,6 +502,11 @@ def interpret(documentos, pergunta, modelo, memoria=None):
 def _lines(pair):
     first, last = pair
     return f"linha {first}" if first == last else f"linhas {first}–{last}"
+
+
+def _source(fact):
+    section = f" (seção «{fact['secao']}»)" if fact.get("secao") else ""
+    return f"{fact['documento']}, {_lines(fact['linhas'])}{section}"
 
 
 def _coverage_notes(result, missing):
@@ -474,7 +544,7 @@ def render(result):
         }[status]
         out.append(header)
         for fact in result["fatos"]:
-            out.append(f"- {fact['texto']}\n  Fonte: {fact['documento']}, {_lines(fact['linhas'])}")
+            out.append(f"- {fact['texto']}\n  Fonte: {_source(fact)}")
     if result.get("inferencias"):
         out.append("Inferências do modelo (não estão escritas nos documentos):")
         out.extend(f"- {item}" for item in result["inferencias"])
@@ -486,6 +556,8 @@ def render(result):
             if count == 1
             else f"({count} afirmações do modelo foram descartadas: os trechos citados não aparecem no texto consultado.)"
         )
+    if result["metricas"].get("resposta_truncada"):
+        out.append("(A resposta do modelo foi cortada no limite de saída; mostrei só as afirmações completas.)")
     if result["metricas"].get("contexto_excedido"):
         out.append("(Aviso: a consulta chegou ao limite de contexto do modelo; a resposta pode estar incompleta.)")
     return "\n".join(out)
@@ -507,7 +579,7 @@ def followup(result):
     """Resposta anterior, compacta, repassada só à próxima interpretação (que não tem ferramentas)."""
     if "fatos" not in result:
         return None
-    facts = "; ".join(f"{f['texto']} ({f['documento']}, {_lines(f['linhas'])})" for f in result["fatos"])
+    facts = "; ".join(f"{f['texto']} ({_source(f)})" for f in result["fatos"])
     inferences = "; ".join(result.get("inferencias") or [])
     text = f"Pergunta anterior: {result['pergunta']}. Documentos: {', '.join(d['rotulo'] for d in result['documentos'])}."
     if facts:

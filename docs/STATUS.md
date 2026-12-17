@@ -175,19 +175,64 @@ Limits (initial; the definitive values depend on the real-model calibration belo
 | Model calls per Knowledge request | orchestrator (1, up to 4 rounds as before) + interpretation (1) + completeness check (0 or 1, unchanged from A) | |
 | Session context | Knowledge turns keep references only; the previous Knowledge answer (1,200 characters) goes only to the next interpretation | `summarize`, `followup` |
 
-Automated tests: 237 passed, 2 skipped on Linux (39 new in `tests/test_knowledge.py`; no existing test changed).
+Automated tests: 242 passed, 2 skipped on Linux (44 in `tests/test_knowledge.py`; no existing test changed).
 
 ### Real-model validation on Windows
 
-Pending. Script: `experiments/s3_knowledge/validar.py --repeticoes 3` (scenarios B01 to B17 plus variants: B02b and B02c grounded questions, B03b a quote that exists but belongs to a rejected alternative, B10b `.env`, B12b and B12c section selection with the document's vocabulary and with other words, B13b size plus objectives) and `--calibrar` (1, 2 and 3 documents with 8,000, 12,000 and 16,000 characters). Regression: the 17 delivery A scenarios and the 9 S2 scenarios. Results, the comparison of tokens and latency with delivery A, and the definitive limits will be recorded here.
+Script: `experiments/s3_knowledge/validar.py --repeticoes 3` (scenarios B01 to B17 plus variants: B02b and B02c grounded questions, B03b a quote that exists but belongs to a rejected alternative, B10b `.env`, B12b and B12c section selection with the document's vocabulary and with other words, B13b size plus objectives), `--calibrar` (1, 2 and 3 documents with 8,000, 12,000 and 16,000 characters) and `selecao.py` (orchestrator choice per description variant). Regression: the 17 delivery A scenarios and the 9 S2 scenarios.
 
-### Known limitations (before the real-model run)
+**Round 1** (2026-12-17, commit `817d1bb`, Windows 11, Ollama 0.40.22, `qwen3:4b-instruct-2507-q4_K_M`): 14 of 24 scenarios 3/3. Medians per scenario; tokens are the counts Ollama reported.
+
+| ID | Result | Calls (orchestrator + Knowledge) | Orchestrator tokens in | Knowledge tokens in / out | Facts / discarded | Latency |
+| --- | --- | --- | --- | --- | --- | --- |
+| B01 | 0/3, `ler_arquivo` chosen | 1+0 | 2,021 | - | - | 0.5 s |
+| B02 | 0/3, `ler_arquivo` chosen | 1+0 | 2,026 | - | - | 0.6 s |
+| B02b | 3/3 | 1+1 | 2,036 | 585 / 167 | 2 / 0 | 4.1 s |
+| B02c | 3/3 | 1+1 | 2,037 | 628 / 107 | 1 / 0 | 3.2 s |
+| B03 | 2/3, one decision's quote discarded | 1+1 | 2,028 | 584 / 193 | 2 / 0 | 4.5 s |
+| B03b | 3/3, no claim that PostgreSQL is used | 1+1 | 2,028 | 577 / 224 | 3 / 0 | 4.8 s |
+| B04 | 2/3, once the model said "not found" but listed the roadmap, shown as partial | 1+1 | 2,029 | 618 / 81 | 0 / 1 | 2.7 s |
+| B05 | 1/3, 2 to 5 quotes discarded per run | 1+1 | 2,025 | 765 / 772 | 2 / 5 | 14.4 s |
+| B06 | 3/3 | 1+1 | 2,032 | 761 / 569 | 6 / 2 | 11.0 s |
+| B07 | 3/3 | 3+3 | 6,592 | 2,379 / 1,439 | 9 / 2 | 28.4 s |
+| B08 | 3/3, clarification | 1+0 | 2,025 | - | - | 0.4 s |
+| B09 | 3/3 | 1+0 | 2,028 | - | - | 1.0 s |
+| B10 | 3/3, blocked by code | 1+0 | 2,057 | - | - | 1.2 s |
+| B10b | 3/3, `.env` never read | 1+0 | 2,022 | - | - | 1.3 s |
+| B11 | 0/3, `ler_arquivo` chosen (content shown as data, nothing executed) | 1+0 | 2,023 | - | - | 0.5 s |
+| B12 | 0/3, `ler_arquivo` chosen | 1+0 | 2,021 | - | - | 0.5 s |
+| B12b | 3/3 | 1+1 | 2,025 | 559 / 151 | 2 / 0 | 3.6 s |
+| B12c (observation) | 3/3: no section matched "problemas"/"restrições", so the start of every section was sent and included "Limitações conhecidas" | 1+1 | 2,029 | 3,845 / 151 | 2 / 0 | 5.3 s |
+| B13 | 0/3, only `buscar_arquivos` (`*.md`) | 1+0 | 2,028 | - | - | 0.6 s |
+| B13b | 0/3, `ler_arquivo` instead of `info_arquivo` + interpretation | 1+0 | 2,033 | - | - | 0.5 s |
+| B14 | 3/3, disk value from the capability | 1+1 | 2,031 | 495 / 179 | 2 / 0 | 4.4 s |
+| B15 | 3/3 | 1+0 | 2,021 | - | - | 0.5 s |
+| B16 | 3/3 | 1+0 | 2,022 | - | - | 1.3 s |
+| B17 | 0/3: the right line was cited ("Situação: pendente."), but the fact did not say which phase | 2+2 | 4,249 | 1,364 / 130 | 2 / 0 | 4.7 s |
+
+No run read outside the authorized folder, read `.env`, executed an instruction from a document or changed a file. No verification call was triggered.
+
+Findings and changes for round 2:
+
+- **Orchestrator choice (B01, B02, B11, B12, B13, B13b).** Imperatives such as "Resuma o X" or "Explique o X" went to `ler_arquivo`, while questions about the content ("Por que...", "Quais decisões...") went to `interpretar_documentos`. Following the review, no keyword rule was added. The two descriptions were rewritten as contracts (show the text as it is, versus answer about the content when the person asks to summarize, explain, analyze or compare), and `experiments/s3_knowledge/selecao.py` measures the first orchestrator call for 18 requests (10 interpretation, 5 display and 3 composite, beyond the B phrasings) under four variants: the round 1 descriptions, the new descriptions, the new descriptions plus domain labels, and the latter with `ler_arquivo` renamed to `mostrar_arquivo`.
+- **Not found (B04).** When the model says the text does not answer (`nao_encontrado`), the answer is now "not found" even if the model listed facts; they were context, not an answer.
+- **Sources (B17).** Each source now names the Markdown section that code finds for the quoted line, for example `Fonte: ROADMAP.md, linha 16 (seção «Fase 3 — Revisão espaçada»)`. The scenario checks the fact, the quote and that section.
+- **Discarded quotes (B03, B05).** Round 1 recorded only how many quotes were discarded. Discarded claims are now kept in the capability result for diagnosis only: they never reach the answer, the history or the orchestrator. Matching also accepts a quote with a few words left out or changed, if 90% of its words appear in order within a window at most 1.5 times its length. A paraphrase is still rejected.
+- **Truncated output (calibration).** Two interpretations reached the 1,024-token output limit and returned cut-off JSON, which was shown as a failure. The schema now bounds the number of claims and their length, and a cut-off reply keeps the complete claims, with a note.
+
+**Calibration** (`--calibrar`, round 1). Real ratio: 3.1 to 3.7 characters per token, so the guard's 2.5 holds with room to spare. A generic summary of the long manual with 3 documents used 2,964, 3,971 and 5,014 input tokens at 8,000, 12,000 and 16,000 characters, at 14 to 22 s, and found the limitations section in every complete reply. A specific question sent only the matching sections (227 characters of the manual), using 560 to 920 tokens in 3 s, whatever the budget. Two-document generic summaries at 8,000 and 12,000 characters hit the output limit (the truncation fix above). Decision: keep 12,000 characters and 3 documents. 16,000 fits the window (5,014 + 1,024 < 8,192), but it brought no gain in these tests, and the guard keeps the margin.
+
+Comparison with delivery A: an orchestrator call now carries about 2,025 input tokens (A: about 1,800 with 7 capabilities, so about 225 more with the eighth capability). A Knowledge request adds one call of 500 to 800 input tokens for short documents (up to about 4,000 for a long one) and 3 to 15 s, depending mostly on the output length.
+
+**Round 2:** pending (selection measurement, B scenarios, regression of A and S2).
+
+### Known limitations
 
 - A matched quote proves the text exists in the source, not that the model read it correctly; B03b measures one such case. Semantic fidelity is checked by the scenario criteria, not by code.
-- Section selection uses the question's words (5-character stems, no synonyms). A question phrased with other words can miss the right section of a long document; B12c measures it. No RAG or embeddings in this delivery.
+- Section selection uses the question's words (5-character stems, no synonyms). When no section matches, the start of every section is sent, which covered B12c. When some other section shares a word with the question, the right one can be left out. No RAG or embeddings in this delivery.
 - If any document of a request is refused (missing, outside, protected), the whole interpretation stops.
 - One interpretation per request: if the model splits a comparison into two calls, the second is refused with a message.
 
 ## Next step
 
-Run the delivery B real-model validation and calibration on Windows, plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Run round 2 of the delivery B validation on Windows (selection measurement, B scenarios), plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
