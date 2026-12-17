@@ -1,18 +1,158 @@
-"""Capacidades que o agente pode pedir: só leitura de memória e de disco.
+"""Registro de capacidades do agente: a lista de permissões, com o contrato de cada capacidade.
 
-Esta é a lista de permissões do agente. O modelo só vê o que está aqui e o
-executor só roda o que está aqui.
+O modelo só vê o que está aqui e o executor só roda o que está aqui. Cada entrada declara:
+
+- `domain`: domínio de atuação (chave de `DOMAINS`).
+- `description`: o que a capacidade faz (vai para o modelo).
+- `parameters`: contrato de entrada (esquema JSON validado pelo executor).
+- `returns`: contrato de saída (campos do dict devolvido pela função).
+- `read_only`: restrição de execução; o executor só roda capacidades somente leitura.
+- `validate` (opcional): regra de domínio verificada pelo executor antes de executar.
+- `grounded` (opcional): argumentos cujo valor precisa ter aparecido na conversa (o agente pede
+  esclarecimento em vez de aceitar um nome inventado pelo modelo).
+- `function`: a coleta, que devolve dados estruturados.
+- `render`: o texto mostrado à pessoa, montado pelo código a partir do resultado.
+- `summarize` (opcional): a versão compacta do resultado que fica no histórico da sessão.
+- `checks_references` (opcional): a capacidade que o agente usa para conferir um arquivo citado no pedido
+  quando o modelo quer responder sem consultá-lo (a existência nunca é inferida do nome).
+
+Adicionar uma capacidade é adicionar uma entrada aqui; o agente e o executor não mudam.
 """
 
+import os
+
+import filesystem as fs
 from diagnostics import disk_info, memory_info
+from execution import RejectedCall
+
+DOMAINS = {
+    "diagnostico": "diagnóstico do computador (memória RAM e espaço em disco)",
+    "arquivos": "arquivos e pastas, somente leitura, dentro das pastas autorizadas",
+}
+
+
+def _number(value, decimals=2):
+    return f"{value:.{decimals}f}".replace(".", ",")
+
+
+def human_size(size):
+    """Tamanho legível em unidades decimais (como o disco), com vírgula."""
+    for unit, factor in (("GB", 1000**3), ("MB", 1000**2), ("KB", 1000)):
+        if size >= factor:
+            return f"{_number(size / factor, 1)} {unit}"
+    return f"{size} bytes"
+
+
+# ---------- diagnóstico ----------
+
+def _check_disk_path(arguments):
+    path = arguments.get("caminho")
+    if path and not os.path.isdir(path):
+        raise RejectedCall(f"consultar_disco: caminho inexistente ou não é pasta: {path!r}")
+
+
+def _render_memory(result):
+    return f"Memória usada: {_number(result['usada_gb'])} GB (de {_number(result['total_gb'])} GB no total)."
+
+
+def _render_disk(result):
+    return (
+        f"Espaço livre em {result['caminho']}: {_number(result['livre_gb'])} GB "
+        f"(de {_number(result['total_gb'])} GB no total)."
+    )
+
+
+# ---------- arquivos ----------
+
+MAX_SHOWN = 50  # linhas mostradas por listagem
+MAX_REMEMBERED = 30  # itens de uma listagem que ficam no histórico
+
+
+def _render_list(result):
+    items = result["itens"]
+    lines = [f"Pasta {result['pasta']} ({result['total']} itens):"]
+    for item in items[:MAX_SHOWN]:
+        if item["tipo"] == "pasta":
+            lines.append(f"  {item['nome']}/")
+        elif "tamanho_bytes" in item:
+            lines.append(f"  {item['nome']} ({human_size(item['tamanho_bytes'])})")
+        else:
+            lines.append(f"  {item['nome']} ({item['tipo']})")
+    shown = min(len(items), MAX_SHOWN)
+    if result["total"] > shown:
+        lines.append(f"  ... e mais {result['total'] - shown} itens.")
+    if result.get("ocultos"):
+        hidden = result["ocultos"]
+        lines.append(f"  ({hidden} item protegido não listado.)" if hidden == 1 else f"  ({hidden} itens protegidos não listados.)")
+    return "\n".join(lines)
+
+
+def _summarize_list(result):
+    return {**result, "itens": result["itens"][:MAX_REMEMBERED], "truncado": result["total"] > MAX_REMEMBERED}
+
+
+def _limit_note(result):
+    if result.get("limite_atingido"):
+        return "\n  (Varredura interrompida no limite de itens ou de profundidade; o resultado pode estar incompleto.)"
+    return ""
+
+
+def _render_search(result):
+    if not result["total"]:
+        return f"Nenhum arquivo com '{result['padrao']}' em {result['pasta']}." + _limit_note(result)
+    lines = [f"Encontrei {result['total']} arquivo(s) com '{result['padrao']}' em {result['pasta']}:"]
+    lines += [f"  {item['caminho']} ({human_size(item['tamanho_bytes'])})" for item in result["encontrados"]]
+    if result["truncado"]:
+        lines.append(f"  ... e mais {result['total'] - len(result['encontrados'])}.")
+    return "\n".join(lines) + _limit_note(result)
+
+
+def _render_largest(result):
+    if not result["arquivos"]:
+        return f"Não encontrei arquivos em {result['pasta']}." + _limit_note(result)
+    lines = [f"Maiores arquivos em {result['pasta']}:"]
+    lines += [
+        f"  {position}. {item['caminho']} ({human_size(item['tamanho_bytes'])})"
+        for position, item in enumerate(result["arquivos"], 1)
+    ]
+    return "\n".join(lines) + _limit_note(result)
+
+
+def _render_info(result):
+    if result["tipo"] == "pasta":
+        return f"{result['nome']}: pasta com {result['itens']} itens, modificada em {result['modificado_em']}."
+    kind = "arquivo de texto" if result["texto"] else "arquivo"
+    return f"{result['nome']}: {kind}, {human_size(result['tamanho_bytes'])}, modificado em {result['modificado_em']}."
+
+
+def _render_read(result):
+    summary = f"{result['nome']} ({result['linhas']} linhas, {human_size(result['tamanho_bytes'])})"
+    if "conteudo" not in result:  # versão do histórico, sem o conteúdo
+        return f"Mostrei o conteúdo de {summary}."
+    note = f"\n[Mostrando os primeiros {len(result['conteudo'])} caracteres.]" if result["truncado"] else ""
+    return f"Conteúdo de {summary}:\n-----\n{result['conteudo']}\n-----{note}"
+
+
+def _summarize_read(result):
+    # o conteúdo não volta ao modelo: economiza contexto e impede que instruções do arquivo cheguem a ele
+    return {key: value for key, value in result.items() if key != "conteudo"}
+
+
+_FOLDER = {"type": "string", "description": "Pasta, como a pessoa disse ou como apareceu na conversa. Omita para a pasta atual."}
+_FILE = {"type": "string", "description": "Nome ou caminho do arquivo, como a pessoa disse ou como apareceu na conversa."}
 
 CAPABILITIES = {
     "consultar_memoria": {
+        "domain": "diagnostico",
         "description": "Consulta o uso atual de memória RAM do computador (total, usada, disponível, percentual).",
         "parameters": {"type": "object", "properties": {}, "required": []},
+        "returns": "total_gb, usada_gb, disponivel_gb, percentual_usado",
+        "read_only": True,
         "function": memory_info,
+        "render": _render_memory,
     },
     "consultar_disco": {
+        "domain": "diagnostico",
         "description": (
             "Consulta o espaço em disco (total, usado, livre, percentual) de uma unidade ou pasta. "
             "Sem argumento, consulta o disco do sistema."
@@ -27,6 +167,88 @@ CAPABILITIES = {
             },
             "required": [],
         },
+        "returns": "caminho, total_gb, usado_gb, livre_gb, percentual_usado",
+        "read_only": True,
+        "validate": _check_disk_path,
         "function": disk_info,
+        "render": _render_disk,
+    },
+    "listar_pasta": {
+        "domain": "arquivos",
+        "description": "Lista os arquivos e subpastas de uma pasta (sem caminho: a pasta atual).",
+        "parameters": {"type": "object", "properties": {"caminho": _FOLDER}, "required": []},
+        "returns": "pasta, itens[nome, tipo, tamanho_bytes], total, ocultos, truncado",
+        "read_only": True,
+        "validate": fs.check_folder,
+        "grounded": ("caminho",),
+        "function": fs.list_folder,
+        "render": _render_list,
+        "summarize": _summarize_list,
+    },
+    "buscar_arquivos": {
+        "domain": "arquivos",
+        "description": (
+            "Procura arquivos pelo nome na pasta atual (ou na pasta indicada) e nas subpastas. "
+            "padrao é parte do nome ou um curinga, por exemplo *.py para arquivos Python."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "padrao": {"type": "string", "description": "Parte do nome ou curinga, por exemplo *.md."},
+                "caminho": _FOLDER,
+            },
+            "required": ["padrao"],
+        },
+        "returns": "pasta, padrao, encontrados[caminho, tamanho_bytes], total, truncado, limite_atingido",
+        "read_only": True,
+        "validate": fs.check_search,
+        "grounded": ("caminho",),
+        "function": fs.search_files,
+        "render": _render_search,
+    },
+    "maiores_arquivos": {
+        "domain": "arquivos",
+        "description": "Lista os maiores arquivos da pasta atual (ou da pasta indicada), incluindo subpastas.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "caminho": _FOLDER,
+                "quantidade": {
+                    "type": "integer",
+                    "description": f"Quantos arquivos (1 a {fs.MAX_TOP}). Padrão {fs.DEFAULT_TOP}.",
+                },
+            },
+            "required": [],
+        },
+        "returns": "pasta, arquivos[caminho, tamanho_bytes], analisados, limite_atingido",
+        "read_only": True,
+        "validate": fs.check_top,
+        "grounded": ("caminho",),
+        "function": fs.largest_files,
+        "render": _render_largest,
+    },
+    "info_arquivo": {
+        "domain": "arquivos",
+        "description": "Consulta tamanho, tipo e data de modificação de um arquivo ou pasta.",
+        "parameters": {"type": "object", "properties": {"caminho": _FILE}, "required": ["caminho"]},
+        "returns": "caminho, nome, tipo, modificado_em, tamanho_bytes, extensao, texto (ou itens, para pasta)",
+        "read_only": True,
+        "validate": fs.check_any,
+        "grounded": ("caminho",),
+        "checks_references": True,
+        "function": fs.file_info,
+        "render": _render_info,
+    },
+    "ler_arquivo": {
+        "domain": "arquivos",
+        "description": "Mostra o conteúdo de um arquivo de texto, Markdown ou código-fonte.",
+        "parameters": {"type": "object", "properties": {"caminho": _FILE}, "required": ["caminho"]},
+        "returns": "caminho, nome, tamanho_bytes, linhas, conteudo, truncado",
+        "read_only": True,
+        "validate": fs.check_file,
+        "grounded": ("caminho",),
+        "function": fs.read_file,
+        "render": _render_read,
+        "summarize": _summarize_read,
     },
 }

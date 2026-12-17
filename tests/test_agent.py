@@ -180,11 +180,13 @@ def test_clean_reply_handles_balanced_and_unbalanced_tags():
     assert clean_reply(None) == ""
 
 
-def test_agent_only_offers_memory_disk_answer_and_clarification(spy_capabilities):
+def test_agent_only_offers_registered_capabilities_answer_repeat_and_clarification(spy_capabilities):
+    # S3: o agente oferece o registro inteiro (diagnóstico e arquivos) e as três opções de controle, nada mais
     client = ScriptedClient(tool_message(call(CLARIFY, {"pergunta": "?"})))
     Agent(client).ask("oi")
     offered = {tool["function"]["name"] for tool in client.calls[0][1]}
-    assert offered == {"consultar_memoria", "consultar_disco", "responder", "repetir_ultima_consulta", CLARIFY}
+    assert offered == set(CAPABILITIES) | {"responder", "repetir_ultima_consulta", CLARIFY}
+    assert {"consultar_memoria", "consultar_disco"} <= offered
 
 
 # ---------- capacidades reais (sem espiões) ----------

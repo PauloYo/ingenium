@@ -37,6 +37,7 @@ class OllamaClient:
         self.host = (host or DEFAULT_HOST).rstrip("/")
         # Variantes "instruct" não raciocinam e recusam o parâmetro; as demais recebem think=false.
         self.think = (False if "instruct" not in self.model else None) if think == "auto" else think
+        self.usage = []  # uma entrada por chamada: tokens de entrada e saída e duração informados pelo Ollama
 
     def chat(self, messages, tools):
         """Uma chamada ao /api/chat. Devolve a mensagem do assistente (dict)."""
@@ -56,9 +57,17 @@ class OllamaClient:
         )
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
-                return json.load(response)["message"]
+                data = json.load(response)
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", "replace")[:200]
             raise ModelUnavailable(f"Ollama respondeu {error.code}: {detail}") from error
         except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
             raise ModelUnavailable(f"Não consegui falar com o Ollama em {self.host}: {error}") from error
+        self.usage.append(
+            {
+                "tokens_entrada": data.get("prompt_eval_count"),
+                "tokens_saida": data.get("eval_count"),
+                "duracao_s": (data.get("total_duration") or 0) / 1e9,
+            }
+        )
+        return data["message"]

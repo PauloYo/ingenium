@@ -1,18 +1,22 @@
 """Executor do Ingenium (módulo `execution`, para não colidir com o executor do experimento S0): toda ação proposta pelo modelo passa por aqui.
 
-Só roda capacidades da lista autorizada e valida os argumentos contra o
-esquema declarado *antes* de chamar a função. Não depende do cliente do modelo.
+Só roda capacidades do registro autorizado, marcadas como somente leitura, e valida os
+argumentos contra o esquema declarado e a regra `validate` da capacidade *antes* de chamar
+a função. Não depende do cliente do modelo nem conhece capacidades específicas.
 """
-
-import os
-
-from capabilities import CAPABILITIES
 
 JSON_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "object": dict}
 
 
 class RejectedCall(Exception):
-    """A chamada foi barrada antes de executar qualquer ação."""
+    """A chamada foi barrada antes de executar qualquer ação (chamada inválida: o modelo pode tentar de novo)."""
+
+
+class Refused(RejectedCall):
+    """Recusa definitiva por política (fora das pastas autorizadas, inexistente, binário...).
+
+    A mensagem é escrita para a pessoa: o agente a mostra sem pedir outra tentativa ao modelo.
+    """
 
 
 def _validate_arguments(name, schema, arguments):
@@ -34,32 +38,41 @@ def _validate_arguments(name, schema, arguments):
     return arguments
 
 
-def _validate_rules(name, arguments):
-    """Regras de domínio que o esquema JSON não expressa."""
-    if name == "consultar_disco" and arguments.get("caminho"):
-        path = arguments["caminho"]
-        if not os.path.isdir(path):
-            raise RejectedCall(f"consultar_disco: caminho inexistente ou não é pasta: {path!r}")
-
-
 class Executor:
     def __init__(self, allowed=None, capabilities=None):
-        self.capabilities = capabilities if capabilities is not None else CAPABILITIES
+        if capabilities is None:
+            from capabilities import CAPABILITIES as capabilities  # import tardio: as capacidades usam Refused
+        self.capabilities = capabilities
         self.allowed = set(allowed if allowed is not None else self.capabilities)
         self.log = []  # uma entrada por pedido de chamada, aceita ou recusada
 
     def execute(self, name, arguments=None):
+        capability = {}
         try:
             if not isinstance(name, str) or name not in self.allowed or name not in self.capabilities:
                 raise RejectedCall(f"capacidade não autorizada: {name!r}")
             capability = self.capabilities[name]
+            if capability.get("read_only") is not True:
+                raise RejectedCall(f"{name}: só capacidades somente leitura podem rodar")
             arguments = _validate_arguments(name, capability["parameters"], arguments)
-            _validate_rules(name, arguments)
+            if capability.get("validate"):
+                capability["validate"](arguments)  # regra de domínio que o esquema JSON não expressa
+            result = capability["function"](**arguments)  # a função repete as verificações de segurança
         except RejectedCall as error:
-            self.log.append({"name": name, "arguments": arguments, "executed": False, "error": str(error)})
+            self.log.append(
+                {
+                    "name": name,
+                    "domain": capability.get("domain"),
+                    "arguments": arguments,
+                    "executed": False,
+                    "refused": isinstance(error, Refused),
+                    "error": str(error),
+                }
+            )
             raise
-        result = capability["function"](**arguments)
-        self.log.append({"name": name, "arguments": arguments, "executed": True, "result": result})
+        self.log.append(
+            {"name": name, "domain": capability.get("domain"), "arguments": arguments, "executed": True, "result": result}
+        )
         return result
 
     def execute_for_model(self, name, arguments=None):
