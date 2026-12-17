@@ -42,6 +42,8 @@ Comandos recebem só o nome digitado, a não ser que sejam registrados com `@com
 
 O agente do `ask` só pede o que está no registro de capacidades, `src/capabilities.py` (diferente do registro de comandos da CLI). Para uma capacidade nova, escreva a função que devolve um dict (por exemplo em `src/diagnostics.py` ou `src/filesystem.py`) e adicione uma entrada em `CAPABILITIES` com `domain`, `description`, `parameters` (esquema JSON da entrada), `returns`, `read_only: True`, `function` e `render` (o texto mostrado à pessoa). Use `validate` para regras que o esquema não expressa, `grounded` para argumentos que nomeiam arquivos ou pastas e `summarize` quando o resultado for grande para o histórico. O agente e o executor não mudam. Inclua testes com modelo simulado, como em `tests/test_orchestration.py`.
 
+Campos opcionais para capacidades que dependem do modelo (como `interpretar_documentos`, da Knowledge): `services` (recursos que o agente fornece pelo executor, por exemplo `modelo`; o modelo orquestrador nunca os passa como argumento), `max_per_request` e `limit_message` (quantas vezes roda por pedido) e `followup` (resumo repassado só à próxima execução da mesma capacidade). Uma capacidade que lê arquivos usa a interface do Filesystem (`read_text`, `check_file`), nunca `open` direto. Se ela chama o modelo, a chamada é isolada (sem ferramentas e sem o histórico) e o `summarize` não pode levar conteúdo de documento nem texto do modelo ao histórico.
+
 As capacidades de arquivos só leem dentro das pastas autorizadas: a pasta onde o Ingenium foi iniciado ou as definidas em `INGENIUM_FS_ROOTS` (separadas por `;` no Windows). Veja a D-013 em [DECISIONS.md](docs/DECISIONS.md).
 
 ## Roteiro de validação (instalar, executar e estender)
@@ -66,6 +68,19 @@ Resultado esperado:
 - O `pytest` termina com todos os testes passando.
 
 `PYTHONUTF8=1` evita erro de acentuação quando a entrada vem por pipe no PowerShell. Para o modo interativo, rode `uv run --locked python src/main.py` e digite os comandos no prompt.
+
+### Validação com o modelo real (Synesis)
+
+Os scripts em `experiments/` rodam o agente de produção contra o Ollama local, com o modelo da D-011, numa pasta temporária controlada. Use um clone limpo em `%TEMP%`:
+
+```powershell
+uv run --locked python experiments/s2_conversa/validar.py --repeticoes 3
+uv run --locked python experiments/s3_filesystem/validar.py --repeticoes 3
+uv run --locked python experiments/s3_knowledge/validar.py --repeticoes 3
+uv run --locked python experiments/s3_knowledge/validar.py --calibrar
+```
+
+Cada script imprime uma tabela em Markdown, grava o JSON bruto em `resultados/` (fora do controle de versão) e sai com código 1 se algum cenário de aceite falhar. Cenários marcados como observação medem limites conhecidos e não contam para o aceite.
 
 Para testar a extensão sem poluir a `main`, crie a branch `git switch -c validacao-ping`, aplique os dois passos de "Adicionar um comando" e repita a sessão com `"help`nping`nstatus`nexit`n"`. Esperado: `ping` aparece em `help` com a descrição e imprime `pong`.
 

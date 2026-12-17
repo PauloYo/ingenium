@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) implemented and validated on Windows (all 17 scenarios 3/3 after the review fixes), awaiting review.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) complete and merged (PR #12, 2026-12-17); delivery B (Knowledge) implemented and tested with a scripted model, real-model validation on Windows pending, awaiting review. Delivery C not started.**
 
 ## What works
 
@@ -94,7 +94,7 @@ The CLI runs (concept questions, then `e quanto estou usando agora?` and `mede d
 
 ## S3 — Delivery A: Filesystem and orchestration
 
-S3 is split in three deliveries (see [ROADMAP.md](ROADMAP.md)): A (contracts, Filesystem, orchestration), B (Knowledge) and C (Developer and integrated validation). Only A is implemented. S3 and Synesis are not complete.
+S3 is split in three deliveries (see [ROADMAP.md](ROADMAP.md)): A (contracts, Filesystem, orchestration), B (Knowledge) and C (Developer and integrated validation). Delivery A is complete: reviewed, merged in PR #12 on 2026-12-17, with D-012 and D-013 accepted. S3 and Synesis are not complete.
 
 What delivery A adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decisions D-012 and D-013 in [DECISIONS.md](DECISIONS.md)):
 
@@ -151,6 +151,43 @@ Compared with S2: a single-domain request still costs one model call, but each c
 - "Esta pasta" is the folder where the CLI was started; there is no command to change it during a session.
 - Only UTF-8 text is read; the sensitive-name list is a denylist.
 
+## S3 — Delivery B: Knowledge
+
+What delivery B adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decision D-014, proposed, in [DECISIONS.md](DECISIONS.md)):
+
+- A capability in the registry, `interpretar_documentos(documentos, pergunta)`, domain `conhecimento`, in `src/knowledge.py`: summarize, explain, extract, answer a question about, or compare up to three local text or Markdown documents. It is not an agent: the orchestrator chooses it in the same call as the other capabilities.
+- Access only through the Filesystem: `filesystem.read_text` applies the delivery A policy and returns the whole text; `ler_arquivo` now uses it too and keeps its 8,000-character display limit.
+- Deterministic context preparation (whole document, or sections chosen by the question's terms, or the start of each section for generic questions) and one isolated model call per request, with no tools, no orchestrator history and JSON output.
+- Traceability by code: each fact must quote the document; code finds the quote in the text sent and computes the lines. Unmatched facts are discarded and the answer says so. Facts, model inferences, "not found in the excerpts", "could not verify", contradictions and partial access are shown apart.
+- Isolation: neither document text nor Knowledge output enters the orchestrator's messages or history (only documents, question, status and lines sent). Tool calls returned by the interpretation call are ignored.
+- Executor: array arguments, services passed only to capabilities that declare them (the model cannot supply them), and a per-request limit.
+- Metrics: every model call is tagged with its role (`orquestrador`, `verificacao`, `conhecimento`) next to the token counts Ollama reports.
+
+Limits (initial; the definitive values depend on the real-model calibration below):
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| Documents per request | 3 | `knowledge.MAX_DOCUMENTS` |
+| Interpretations per request | 1 | `max_per_request` in the registry |
+| Document content sent to the model | 12,000 characters per request, shared among documents | `knowledge.CONTENT_BUDGET_CHARS` |
+| Guard before sending | prompt at a pessimistic 2.5 characters per token + 1,024 output tokens + 512-token margin must fit `num_ctx` 8,192 | `knowledge._budget` |
+| Output of the interpretation | 1,024 tokens, at most 8 facts and 4 inferences | `knowledge.OUTPUT_TOKENS`, `MAX_FACTS`, `MAX_INFERENCES` |
+| Model calls per Knowledge request | orchestrator (1, up to 4 rounds as before) + interpretation (1) + completeness check (0 or 1, unchanged from A) | |
+| Session context | Knowledge turns keep references only; the previous Knowledge answer (1,200 characters) goes only to the next interpretation | `summarize`, `followup` |
+
+Automated tests: 237 passed, 2 skipped on Linux (39 new in `tests/test_knowledge.py`; no existing test changed).
+
+### Real-model validation on Windows
+
+Pending. Script: `experiments/s3_knowledge/validar.py --repeticoes 3` (scenarios B01 to B17 plus variants: B02b and B02c grounded questions, B03b a quote that exists but belongs to a rejected alternative, B10b `.env`, B12b and B12c section selection with the document's vocabulary and with other words, B13b size plus objectives) and `--calibrar` (1, 2 and 3 documents with 8,000, 12,000 and 16,000 characters). Regression: the 17 delivery A scenarios and the 9 S2 scenarios. Results, the comparison of tokens and latency with delivery A, and the definitive limits will be recorded here.
+
+### Known limitations (before the real-model run)
+
+- A matched quote proves the text exists in the source, not that the model read it correctly; B03b measures one such case. Semantic fidelity is checked by the scenario criteria, not by code.
+- Section selection uses the question's words (5-character stems, no synonyms). A question phrased with other words can miss the right section of a long document; B12c measures it. No RAG or embeddings in this delivery.
+- If any document of a request is refused (missing, outside, protected), the whole interpretation stops.
+- One interpretation per request: if the model splits a comparison into two calls, the second is refused with a message.
+
 ## Next step
 
-Review S3 delivery A again after the A10b and A13 fixes. Knowledge (delivery B) starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Run the delivery B real-model validation and calibration on Windows, plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).

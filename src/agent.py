@@ -28,6 +28,13 @@ final é montado pelo código com o `render` de cada capacidade, e recusas por p
 ao modelo. Uma operação de outro domínio não custa chamada extra ao modelo: é uma ferramenta a
 mais na mesma escolha. Argumentos marcados como `grounded` (nomes de arquivo e pasta) só são
 aceitos se o nome apareceu no pedido ou na sessão; senão o agente pede esclarecimento.
+
+Knowledge (S3, Entrega B): `interpretar_documentos` é mais uma capacidade do registro. Ela recebe do
+agente, pelo executor, um cliente do modelo marcado com o papel "conhecimento" e a memória de
+acompanhamento da sessão (`followup`), e faz sua própria chamada isolada, sem ferramentas. O orquestrador
+nunca vê conteúdo de documento nem texto produzido pela Knowledge: as mensagens de ferramenta e o histórico
+guardam só o `summarize` de cada resultado. Cada chamada ao modelo é registrada com o papel
+(orquestrador, verificacao, conhecimento) em `Agent.call_roles`, na mesma ordem de `client.usage`.
 """
 
 import json
@@ -166,6 +173,34 @@ def file_references(request):
     return references
 
 
+def _grounded_values(value):
+    """Valores de um argumento `grounded`: um texto ou uma lista de textos."""
+    if isinstance(value, str):
+        return [value]
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+def _for_model(name, output):
+    """Saída de ferramenta que volta ao orquestrador: a versão resumida, sem conteúdo nem texto da Knowledge."""
+    if output.get("ok"):
+        return {"ok": True, "resultado": _summary(name, output["resultado"])}
+    return output
+
+
+class _RoleClient:
+    """O cliente do modelo visto por uma capacidade: registra o papel de cada chamada no agente."""
+
+    def __init__(self, agent, role):
+        self._agent, self._role = agent, role
+
+    @property
+    def usage(self):
+        return getattr(self._agent.client, "usage", None)
+
+    def chat(self, messages, tools, **kwargs):
+        return self._agent._chat(messages, tools, self._role, **kwargs)
+
+
 def _mentioned(value, haystack):
     """True se o nome (último trecho do caminho) apareceu no pedido ou na sessão, ou se é a pasta atual."""
     text = value.strip().replace("\\", "/").rstrip("/")
@@ -181,6 +216,7 @@ class AgentResult:
     source: str = "model"  # "code" quando a resposta foi montada pelo código a partir do resultado
     model_calls: int = 0
     log: list = field(default_factory=list)  # registro do executor: ações aceitas e recusadas
+    calls_by_role: dict = field(default_factory=dict)  # chamadas ao modelo por papel, neste pedido
 
 
 def _capability_tools():
@@ -309,10 +345,25 @@ class Agent:
         self.max_rounds = max_rounds
         self.last_query = None  # (nome, argumentos) da última consulta executada na sessão
         self.history = []  # turnos da sessão, só em memória: uma lista de mensagens por turno
+        self.followups = {}  # por capacidade: resultado compacto repassado só à próxima execução dela
+        self.call_roles = []  # papel de cada chamada ao modelo na sessão, na ordem
 
     def reset(self):
         self.history = []
         self.last_query = None
+        self.followups = {}
+
+    def _chat(self, messages, tools, role, **kwargs):
+        self.call_roles.append(role)
+        return self.client.chat(messages, tools, **kwargs)
+
+    def _executor(self):
+        executor = self.executor_factory()
+        services = getattr(executor, "services", None)
+        if isinstance(services, dict):
+            services.setdefault("modelo", _RoleClient(self, "conhecimento"))
+            services.setdefault("memoria", self.followups)
+        return executor
 
     def _remember(self, request, executed, text):
         """Guarda o turno: pedido, consultas executadas (com o resultado medido) e a resposta mostrada."""
@@ -333,6 +384,10 @@ class Agent:
                     "content": json.dumps({"ok": True, "resultado": entry["result"]}, ensure_ascii=False),
                 }
             )
+        for entry in executed:
+            followup = CAPABILITIES.get(entry["name"], {}).get("followup")
+            if followup:
+                self.followups[entry["name"]] = followup(entry["result"])
         if executed:
             self.last_query = (executed[-1]["name"], executed[-1]["arguments"])
             text = answer_from(compact)  # o texto lembrado também é o compacto (sem conteúdo de arquivo)
@@ -340,7 +395,11 @@ class Agent:
         self.history = (self.history + [turn])[-MAX_TURNS:]
 
     def ask(self, request):
+        start = len(self.call_roles)
         result = self._ask(request)
+        roles = self.call_roles[start:]
+        result.model_calls = len(roles)
+        result.calls_by_role = {role: roles.count(role) for role in dict.fromkeys(roles)}
         executed = [entry for entry in result.log if entry["executed"]] if result.kind == "answer" else []
         if result.kind != "failure":
             self._remember(request, executed if result.source == "code" else [], result.text)
@@ -396,7 +455,7 @@ class Agent:
             {"role": "system", "content": instructions()},
             {"role": "user", "content": CHECK.format(pedido=request, feito=done)},
         ]
-        message = self.client.chat(messages, _check_tools())
+        message = self._chat(messages, _check_tools(), "verificacao")
         requested = message.get("tool_calls") if isinstance(message, dict) else None
         seen = {(e["name"], json.dumps(e["arguments"] or {}, sort_keys=True)) for e in ran}
         for call in requested if isinstance(requested, list) else []:
@@ -406,6 +465,9 @@ class Agent:
             key = (name, json.dumps(arguments or {}, sort_keys=True, default=str))
             if key in seen or self._ungrounded([call], request) is not None:
                 continue  # não repete o que já rodou neste pedido nem aceita nome inventado
+            limit = CAPABILITIES[name].get("max_per_request")
+            if limit is not None and sum(e["name"] == name for e in ran) >= limit:
+                continue  # a verificação não completa o pedido com uma execução além do limite
             seen.add(key)
             executor.execute_for_model(name, arguments)
 
@@ -418,13 +480,13 @@ class Agent:
             if not capability or not isinstance(arguments, dict):
                 continue
             for key in capability.get("grounded", ()):
-                value = arguments.get(key)
-                if isinstance(value, str) and not _mentioned(value, haystack):
-                    return value
+                for value in _grounded_values(arguments.get(key)):
+                    if not _mentioned(value, haystack):
+                        return value
         return None
 
     def _ask(self, request):
-        executor = self.executor_factory()
+        executor = self._executor()
         past = [message for turn in self.history for message in turn]
         messages = [{"role": "system", "content": instructions()}, *past, {"role": "user", "content": request}]
         tools = _tools()
@@ -434,7 +496,7 @@ class Agent:
             # o código decide, sem o modelo: repete a última consulta com os argumentos originais, ou pergunta
             return self._repeat(executor, calls)
         for _ in range(self.max_rounds):
-            message = self.client.chat(messages, tools)
+            message = self._chat(messages, tools, "orquestrador")
             calls += 1
             messages.append(message)
             requested = message.get("tool_calls") or []
@@ -484,7 +546,7 @@ class Agent:
             before = len(executor.log)
             for call in requested:
                 name, arguments = _function(call)
-                output = executor.execute_for_model(name, arguments)
+                output = _for_model(name, executor.execute_for_model(name, arguments))
                 messages.append(
                     {"role": "tool", "tool_name": str(name), "content": json.dumps(output, ensure_ascii=False)}
                 )
