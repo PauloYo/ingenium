@@ -41,6 +41,7 @@ from model_client import clean_reply
 CLARIFY = "pedir_esclarecimento"
 ANSWER = "responder"
 REPEAT = "repetir_ultima_consulta"
+CONCLUDE = "concluir"
 MAX_ROUNDS = 4
 MAX_TURNS = 6  # turnos anteriores que o modelo vê na mesma sessão
 MAX_DIRECT_CHARS = 600
@@ -108,6 +109,20 @@ NOTHING_TO_REPEAT = "Ainda não consultei nada nesta conversa. O que você quer 
 FALLBACK_QUESTION = "Não entendi o que você quer consultar: a memória, o disco ou arquivos desta pasta?"
 WHICH_FILE = "Qual arquivo ou pasta? Diga o nome, ou peça para eu listar a pasta atual."
 NO_ANSWER = "Não consegui concluir a consulta. Tente reformular o pedido."
+# Arquivo citado sem consulta: o modelo não pode afirmar nada sobre ele (existe, não existe, não pode ser lido).
+NUDGE = (
+    "Você respondeu sem consultar, mas o pedido cita {nomes}. Só o Ingenium sabe se esse arquivo existe e se pode "
+    "ser lido: chame a ferramenta de arquivos adequada para o pedido."
+)
+# Pedido composto numa sessão com histórico: o modelo às vezes trata uma consulta anterior como se respondesse
+# parte do pedido atual (cenário A10b). Uma verificação curta, sem histórico, confere o que faltou.
+CHECK = (
+    "Pedido atual da pessoa: «{pedido}»\n"
+    "Consultas que o Ingenium já executou agora para este pedido: {feito}.\n"
+    "Alguma parte deste pedido ainda não foi atendida por essas consultas? Se sim, chame só as ferramentas que "
+    "faltam. Se o pedido já foi atendido, chame concluir."
+)
+_EXTENSION = re.compile(r"\.[a-z][a-z0-9]{0,7}$", re.I)
 
 
 def instructions():
@@ -140,6 +155,20 @@ def answer_from(entries):
     return "\n".join(render(entry["name"], entry["result"]) for entry in latest.values())
 
 
+def file_references(request):
+    """Nomes com extensão citados no pedido (README.md, C:\\Windows\\win.ini). Não interpreta a intenção do pedido."""
+    references = []
+    for raw in request.split():
+        token = raw.strip("'\"“”‘’()[]{}<>,;!?").rstrip(".:")
+        if not token or "://" in token or "@" in token:
+            continue
+        name = token.replace("\\", "/").rsplit("/", 1)[-1]
+        match = _EXTENSION.search(name)
+        if match and len(name) > len(match.group()):
+            references.append(token)
+    return references
+
+
 def _mentioned(value, haystack):
     """True se o nome (último trecho do caminho) apareceu no pedido ou na sessão, ou se é a pasta atual."""
     text = value.strip().replace("\\", "/").rstrip("/")
@@ -157,14 +186,30 @@ class AgentResult:
     log: list = field(default_factory=list)  # registro do executor: ações aceitas e recusadas
 
 
-def _tools():
-    tools = [
+def _capability_tools():
+    return [
         {
             "type": "function",
             "function": {"name": name, "description": cap["description"], "parameters": cap["parameters"]},
         }
         for name, cap in sorted(CAPABILITIES.items())
     ]
+
+
+def _check_tools():
+    conclude = {
+        "type": "function",
+        "function": {
+            "name": CONCLUDE,
+            "description": "Use quando as consultas já executadas atendem todo o pedido.",
+            "parameters": {"type": "object", "properties": {}, "required": []},
+        },
+    }
+    return [*_capability_tools(), conclude]
+
+
+def _tools():
+    tools = _capability_tools()
     tools.append(
         {
             "type": "function",
@@ -323,6 +368,50 @@ class Agent:
         parts = ([answer_from(done)] if done else []) + refused
         return AgentResult("\n".join(parts), "answer", "code", calls, log)
 
+    def _unverified_reference(self, request, executor):
+        """Arquivo citado no pedido quando o modelo quer responder sem ter consultado nada neste turno."""
+        if executor.log or not any(c.get("checks_references") for c in CAPABILITIES.values()):
+            return None
+        references = file_references(request)
+        return references[0] if references else None
+
+    def _verify(self, reference, executor, calls):
+        """O Filesystem confere o arquivo citado; a resposta vem do resultado ou da recusa, nunca do modelo."""
+        checker = next(name for name, c in CAPABILITIES.items() if c.get("checks_references"))
+        executor.execute_for_model(checker, {"caminho": reference})
+        return self._consolidate(executor.log, calls, executor.log) or AgentResult(
+            NO_ANSWER, "failure", "code", calls, executor.log
+        )
+
+    def _may_be_incomplete(self, log):
+        """True se a sessão já executou capacidades que o modelo não chamou agora (pode tê-las dado por respondidas)."""
+        before = {
+            call["function"]["name"] for turn in self.history for message in turn for call in message.get("tool_calls") or []
+        }
+        now = {entry["name"] for entry in log if entry["executed"]}
+        return bool(before - now)
+
+    def _complete(self, request, executor):
+        """Uma chamada curta, sem histórico: o modelo diz se falta alguma parte do pedido atual."""
+        ran = [entry for entry in executor.log if entry["executed"]]
+        done = "; ".join(f"{e['name']} {json.dumps(e['arguments'] or {}, ensure_ascii=False)}" for e in ran)
+        messages = [
+            {"role": "system", "content": instructions()},
+            {"role": "user", "content": CHECK.format(pedido=request, feito=done)},
+        ]
+        message = self.client.chat(messages, _check_tools())
+        requested = message.get("tool_calls") if isinstance(message, dict) else None
+        seen = {(e["name"], json.dumps(e["arguments"] or {}, sort_keys=True)) for e in ran}
+        for call in requested if isinstance(requested, list) else []:
+            name, arguments = _function(call)
+            if not isinstance(name, str) or name not in CAPABILITIES:
+                continue  # `concluir` e qualquer outra coisa encerram sem executar
+            key = (name, json.dumps(arguments or {}, sort_keys=True, default=str))
+            if key in seen or self._ungrounded([call], request) is not None:
+                continue  # não repete o que já rodou neste pedido nem aceita nome inventado
+            seen.add(key)
+            executor.execute_for_model(name, arguments)
+
     def _ungrounded(self, requested, request):
         """Primeiro nome de arquivo/pasta pedido pelo modelo que não apareceu no pedido nem na sessão."""
         haystack = (request + "\n" + json.dumps(self.history, ensure_ascii=False)).lower().replace("\\\\", "/")
@@ -343,6 +432,7 @@ class Agent:
         messages = [{"role": "system", "content": instructions()}, *past, {"role": "user", "content": request}]
         tools = _tools()
         calls = 0
+        nudged = checked = False
         if is_repeat_request(request):
             # o código decide, sem o modelo: repete a última consulta com os argumentos originais, ou pergunta
             return self._repeat(executor, calls)
@@ -361,14 +451,26 @@ class Agent:
                 return self._repeat(executor, calls)  # outras formas de pedir para repetir
 
             direct = next((c for c in requested if _function(c)[0] == ANSWER), None)
-            if direct and all(_function(c)[0] == ANSWER for c in requested):
+            answers_directly = direct and all(_function(c)[0] == ANSWER for c in requested)
+            text = clean_reply(message.get("content")) if not requested else ""
+            asks = not requested and text.endswith("?") and not any(c.isdigit() for c in text)
+            reference = self._unverified_reference(request, executor) if answers_directly or (not requested and not asks) else None
+            if reference is not None:
+                # o modelo quer responder sobre um arquivo citado sem consultá-lo: uma chance de consultar,
+                # depois o próprio Filesystem confere (a existência nunca é inferida do nome)
+                if not nudged:
+                    nudged = True
+                    messages.append({"role": "user", "content": NUDGE.format(nomes=", ".join(file_references(request)))})
+                    continue
+                return self._verify(reference, executor, calls)
+
+            if answers_directly:
                 text = _direct_text(_function(direct)[1], request)
                 if text is None:
                     return AgentResult(FALLBACK_QUESTION, "clarification", "model", calls, executor.log)
                 return AgentResult(text, "answer", "model", calls, executor.log)
 
             if not requested:
-                text = clean_reply(message.get("content"))
                 # Texto sem consulta executada nunca leva dados: pergunta sem números ou explicação
                 # conceitual (as mesmas regras do `responder`); o resto vira a pergunta padrão.
                 if text.endswith("?") and not any(c.isdigit() for c in text):
@@ -390,6 +492,11 @@ class Agent:
                     {"role": "tool", "tool_name": str(name), "content": json.dumps(output, ensure_ascii=False)}
                 )
             answer = self._consolidate(executor.log[before:], calls, executor.log)
+            if answer and not checked and self._may_be_incomplete(executor.log):
+                checked = True
+                calls += 1
+                self._complete(request, executor)
+                answer = self._consolidate(executor.log, calls, executor.log)
             if answer:
                 return answer
         return AgentResult(NO_ANSWER, "failure", "model", calls, executor.log)

@@ -13,6 +13,8 @@ O modelo só vê o que está aqui e o executor só roda o que está aqui. Cada e
 - `function`: a coleta, que devolve dados estruturados.
 - `render`: o texto mostrado à pessoa, montado pelo código a partir do resultado.
 - `summarize` (opcional): a versão compacta do resultado que fica no histórico da sessão.
+- `checks_references` (opcional): a capacidade que o agente usa para conferir um arquivo citado no pedido
+  quando o modelo quer responder sem consultá-lo (a existência nunca é inferida do nome).
 
 Adicionar uma capacidade é adicionar uma entrada aqui; o agente e o executor não mudam.
 """
@@ -233,6 +235,7 @@ CAPABILITIES = {
         "read_only": True,
         "validate": fs.check_any,
         "grounded": ("caminho",),
+        "checks_references": True,
         "function": fs.file_info,
         "render": _render_info,
     },

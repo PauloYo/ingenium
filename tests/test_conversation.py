@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent import ANSWER, CLARIFY, FALLBACK_QUESTION, NOTHING_TO_REPEAT, REPEAT, Agent
+from agent import ANSWER, CLARIFY, CONCLUDE, FALLBACK_QUESTION, NOTHING_TO_REPEAT, REPEAT, Agent
 from test_agent import ScriptedClient, call, text_message, tool_message, spy_capabilities  # noqa: F401
 
 
@@ -65,7 +65,10 @@ def test_short_reply_resolves_a_clarification(spy_capabilities):
 
 def test_repeat_runs_the_last_query_even_after_other_queries(spy_capabilities):
     client = ScriptedClient(
-        tool_message(call("consultar_memoria")), tool_message(call("consultar_disco")), tool_message(call(REPEAT))
+        tool_message(call("consultar_memoria")),
+        tool_message(call("consultar_disco")),
+        tool_message(call(CONCLUDE)),  # S3: verificação do pedido composto (o histórico tem a memória)
+        tool_message(call(REPEAT)),
     )
     agent = Agent(client)
     agent.ask("memória?")

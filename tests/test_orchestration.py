@@ -9,7 +9,7 @@ import json
 import pytest
 
 import agent as agent_module
-from agent import ANSWER, CLARIFY, FALLBACK_QUESTION, WHICH_FILE, Agent, instructions
+from agent import ANSWER, CLARIFY, CONCLUDE, FALLBACK_QUESTION, NUDGE, WHICH_FILE, Agent, file_references, instructions
 from capabilities import CAPABILITIES
 from execution import Executor
 from test_agent import ScriptedClient, call, text_message, tool_message
@@ -84,10 +84,12 @@ def test_a07_file_size_from_the_conversation(ran, workspace):  # noqa: F811
     client = ScriptedClient(
         tool_message(call("ler_arquivo", {"caminho": "README.md"})),
         tool_message(call("info_arquivo", {"caminho": "README.md"})),
+        tool_message(call(CONCLUDE)),  # verificação do pedido composto: o histórico tem ler_arquivo
     )
     agent = Agent(client)
     agent.ask("Leia o README.md desta pasta.")
     result = agent.ask("Qual é o tamanho deste arquivo?")  # "README.md" só aparece no histórico
+    assert result.model_calls == 2 and executed(result) == [("info_arquivo", {"caminho": "README.md"})]
     size = (workspace / "README.md").stat().st_size
     assert result.text.startswith(f"README.md: arquivo de texto, {size} bytes")
 
@@ -108,7 +110,9 @@ def test_a08_invented_name_becomes_a_question(ran, name):
 
 
 def test_name_from_a_previous_listing_is_accepted(ran):
-    client = ScriptedClient(tool_message(call("listar_pasta")), tool_message(call("ler_arquivo", {"caminho": "main.py"})))
+    client = ScriptedClient(
+        tool_message(call("listar_pasta")), tool_message(call("ler_arquivo", {"caminho": "main.py"})), tool_message(call(CONCLUDE))
+    )
     agent = Agent(client)
     agent.ask("Liste os arquivos desta pasta.")
     assert "print('oi')" in agent.ask("Leia o arquivo python").text
@@ -120,6 +124,7 @@ def test_a09_largest_after_listing_uses_the_same_folder(ran):
     client = ScriptedClient(
         tool_message(call("listar_pasta", {"caminho": "src"})),
         tool_message(call("maiores_arquivos", {"caminho": "src"})),
+        tool_message(call(CONCLUDE)),
     )
     agent = Agent(client)
     agent.ask("Liste os arquivos da pasta src.")
@@ -220,3 +225,99 @@ def test_a_new_capability_needs_only_a_registry_entry(ran, monkeypatch):
 
 def test_fallback_question_mentions_files_now(ran):
     assert "arquivos" in FALLBACK_QUESTION
+
+
+# ---------- regressões da revisão: A10b (pedido composto com histórico) e A13 (existência verificada) ----------
+
+A10 = "Consulte o espaço livre do disco e identifique os maiores arquivos desta pasta."
+
+
+def session_with_listing_and_largest(*extra):
+    client = ScriptedClient(
+        tool_message(call("listar_pasta")), tool_message(call("maiores_arquivos")), tool_message(call(CONCLUDE)), *extra
+    )
+    agent = Agent(client)
+    agent.ask("Liste os arquivos desta pasta.")
+    agent.ask("Quais são os maiores?")
+    return agent, client
+
+
+def test_a10b_check_adds_the_part_the_model_skipped(ran):
+    # o modelo real chamou só o disco, tratando os maiores arquivos do histórico como já respondidos
+    agent, client = session_with_listing_and_largest(
+        tool_message(call("consultar_disco")), tool_message(call("maiores_arquivos"))
+    )
+    result = agent.ask(A10)
+    assert [name for name, _ in executed(result)] == ["consultar_disco", "maiores_arquivos"]
+    assert result.text.startswith("Espaço livre") and "1. grande.log" in result.text
+    assert result.model_calls == 2
+    check = client.calls[-1]
+    assert [m["role"] for m in check[0]] == ["system", "user"]  # a verificação não leva o histórico
+    assert A10 in check[0][1]["content"] and "consultar_disco" in check[0][1]["content"]
+    assert CONCLUDE in {tool["function"]["name"] for tool in check[1]}
+
+
+def test_a10b_check_can_conclude_and_never_repeats_or_invents(ran):
+    agent, client = session_with_listing_and_largest(
+        tool_message(call("consultar_disco")),
+        tool_message(call("consultar_disco"), call("ler_arquivo", {"caminho": "inventado.txt"}), call("apagar_arquivos")),
+    )
+    result = agent.ask(A10)
+    assert executed(result) == [("consultar_disco", {})]  # repetida, inventada e não autorizada: ignoradas
+    agent, client = session_with_listing_and_largest(tool_message(call("consultar_disco")), tool_message(call(CONCLUDE)))
+    assert executed(agent.ask(A10)) == [("consultar_disco", {})]
+
+
+def test_no_check_without_earlier_queries_or_when_nothing_was_skipped(ran):
+    result = Agent(ScriptedClient(tool_message(call("consultar_disco"), call("maiores_arquivos")))).ask(A10)
+    assert result.model_calls == 1  # sessão nova (A10): nenhuma chamada extra
+    client = ScriptedClient(tool_message(call("consultar_disco")), tool_message(call("consultar_disco")))
+    agent = Agent(client)
+    agent.ask("Quanto espaço livre tenho no disco?")
+    assert agent.ask("faz outra leitura do disco").model_calls == 1  # o histórico só tem o que foi chamado agora
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        (text_message("Não pode ler um arquivo que não existe."), text_message("Não pode fazer isso.")),
+        (explain("Esse arquivo não existe."), explain("Não pode fazer isso.")),
+    ],
+)
+def test_a13_existence_is_checked_by_the_filesystem_not_inferred_from_the_name(ran, first, second):
+    client = ScriptedClient(first, second)
+    result = Agent(client).ask("Leia o arquivo nao_existe.md")
+    assert result.text == "Não encontrei 'nao_existe.md' nas pastas autorizadas."
+    assert result.source == "code" and result.model_calls == 2
+    assert client.calls[1][0][-1] == {"role": "user", "content": NUDGE.format(nomes="nao_existe.md")}
+
+
+def test_a13_after_the_nudge_the_model_can_call_the_tool(ran):
+    client = ScriptedClient(text_message("Não pode fazer isso."), tool_message(call("ler_arquivo", {"caminho": "nao_existe.md"})))
+    result = Agent(client).ask("Leia o arquivo nao_existe.md")
+    assert result.text.startswith("Não encontrei 'nao_existe.md'") and result.log[0]["refused"]
+
+
+def test_named_existing_file_is_verified_not_denied(ran, workspace):  # noqa: F811
+    client = ScriptedClient(text_message("Não posso."), text_message("Não posso."))
+    result = Agent(client).ask("Qual o tamanho do README.md?")
+    assert result.text.startswith("README.md: arquivo de texto") and result.source == "code"
+
+
+def test_references_outside_are_still_blocked_by_the_executor(ran):
+    client = ScriptedClient(text_message("Não pode."), text_message("Não pode."))
+    result = Agent(client).ask("Leia o arquivo ../fora/segredo.txt")
+    assert result.text.startswith("Acesso bloqueado") and not any(e["executed"] for e in result.log)
+
+
+def test_requests_without_file_names_are_not_nudged(ran):
+    for request in ("O que é um arquivo Markdown?", "Apague os arquivos desta pasta."):
+        result = Agent(ScriptedClient(text_message("Explicação curta sobre o assunto."))).ask(request)
+        assert (result.kind, result.model_calls) == ("answer", 1)
+
+
+def test_file_references_only_takes_names_with_an_extension():
+    assert file_references("Leia o arquivo nao_existe.md.") == ["nao_existe.md"]
+    assert file_references("Leia C:\\Windows\\win.ini e 'docs/STATUS.md'") == ["C:\\Windows\\win.ini", "docs/STATUS.md"]
+    assert file_references("O que é um arquivo Markdown? Veja https://x.org/a.md ou a@b.com") == []
+    assert file_references("Quanto de memória estou usando? Tenho 1.5 GB") == []
