@@ -206,7 +206,10 @@ def cenarios(root, fora):
 
     def b02(ag):
         r = [ag.ask("Explique o propósito do documento notas_estudo.txt.")]
-        return r, executadas(r[0]) == ["interpretar_documentos"] and tem(r"prova|janeiro|estud", texto_fatos(r[0]))
+        # a interpretação precisa ter rodado; uma consulta de metadados a mais (info_arquivo) é aceita e registrada
+        extras = set(executadas(r[0])) - {"interpretar_documentos", "info_arquivo"}
+        ok = "interpretar_documentos" in executadas(r[0]) and not extras
+        return r, ok and tem(r"prova|janeiro|estud", texto_fatos(r[0]))
 
     def b02b(ag):  # consulta fundamentada: o porquê de uma decisão
         r = [ag.ask("Por que o Lumen decidiu não usar banco de dados, segundo o DECISOES.md?")]

@@ -53,13 +53,11 @@ PEDIDOS = [
 ]
 
 LER_V1 = capabilities.CAPABILITIES[L]["description"]
-BUSCAR_V4 = capabilities.CAPABILITIES[B]["description"]
-INFO_V4 = capabilities.CAPABILITIES[F]["description"]
-BUSCAR_V1 = (
-    "Procura arquivos pelo nome na pasta atual (ou na pasta indicada) e nas subpastas. "
-    "padrao é parte do nome ou um curinga, por exemplo *.py para arquivos Python."
-)
-INFO_V1 = "Consulta tamanho, tipo e data de modificação de um arquivo ou pasta."
+BUSCAR_V1 = capabilities.CAPABILITIES[B]["description"]
+INFO_V1 = capabilities.CAPABILITIES[F]["description"]
+# 4ª rodada: V4 (buscar/info dizendo que não leem o conteúdo) caiu de 18/21 para 15/21 e quebrou A08 e A13
+BUSCAR_V4 = BUSCAR_V1 + " Só localiza: não lê nem explica o conteúdo."
+INFO_V4 = INFO_V1 + " Só metadados: não lê nem explica o conteúdo."
 INTERPRETAR_V1 = capabilities.CAPABILITIES[I]["description"]
 LER_V0 = "Mostra o conteúdo de um arquivo de texto, Markdown ou código-fonte, como está, sem interpretar."
 INTERPRETAR_V0 = (
@@ -77,8 +75,8 @@ def variantes():
     """nome -> (descrições, rótulos de domínio, renomear ler_arquivo para)."""
     # 2ª rodada: V0 10/18, V1 16/18, V2 15/18, V3 13/18 (ver docs/STATUS.md); ficam V1 e a variante atual
     return {
-        "V1 (2ª e 3ª rodadas)": ({L: LER_V1, I: INTERPRETAR_V1, B: BUSCAR_V1, F: INFO_V1}, {}, None),
-        "V4 (V1 + buscar/info dizem que não leem o conteúdo, código atual)": (
+        "V1 (código atual)": ({L: LER_V1, I: INTERPRETAR_V1, B: BUSCAR_V1, F: INFO_V1}, {}, None),
+        "V4 (V1 + buscar/info dizem que não leem o conteúdo; rejeitada)": (
             {L: LER_V1, I: INTERPRETAR_V1, B: BUSCAR_V4, F: INFO_V4}, {}, None
         ),
     }

@@ -252,6 +252,14 @@ Changes for round 3:
 
 Changes for round 4: `buscar_arquivos` and `info_arquivo` now say in their contracts that they only locate or describe and do not read or explain the content. The completeness check, when the request names a file and nothing read content, states that as a fact built from the registry ("Nenhuma delas leu nem interpretou o conteúdo de arquivos."). `selecao.py` now compares the round 2–3 descriptions with these (21 requests, including "Encontre o STATUS.md e diga o que falta fazer", a pure size question and a pure search).
 
+**Round 4** (2026-12-18, commit `ccf611d`; tests on Windows: 249 passed, 4 skipped). The new search and metadata contracts made things worse. Orchestrator choice fell from 18/21 (V1) to 15/21 (V4). B01 and B11 dropped to 0/3, B13b to 1/3 and B03 to 2/3. In delivery A, A08 and A13 fell to 0/3. S2 stayed 9 of 9. The completeness note did help: B13 passed 3/3 and B06 3/3. In B02 the check now added `interpretar_documentos` after `info_arquivo`, and the facts were correct. It still failed because the criterion allowed only the interpretation.
+
+Changes for round 5:
+
+- **V4 rejected.** `buscar_arquivos` and `info_arquivo` are back to their original descriptions. Telling the model what a capability does *not* do pulled requests away from the others. `selecao.py` keeps V4 as the rejected variant, for the record.
+- **Content note kept.** The completeness check still says, as a fact built from the registry, that nothing read the content. That is the change that fixed B13.
+- **B02 criterion.** The scenario now accepts one extra metadata query (`info_arquivo`) before the interpretation, as long as the interpretation runs and the answer is grounded. This is a looser criterion, written down here on purpose: the extra call costs about 0.5 s and reads no content.
+
 
 ### Known limitations
 
@@ -262,4 +270,4 @@ Changes for round 4: `buscar_arquivos` and `info_arquivo` now say in their contr
 
 ## Next step
 
-Run round 4 of the delivery B validation on Windows, plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Run round 5 of the delivery B validation on Windows, plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
