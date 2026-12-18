@@ -235,7 +235,13 @@ def _capability_tools():
     ]
 
 
-def _check_tools():
+def _check_tools(content_only=False):
+    """Ferramentas da verificação de completude.
+
+    content_only: a verificação foi disparada só porque o pedido cita um arquivo e nada leu o conteúdo. Então
+    ela oferece apenas as capacidades que leem conteúdo (`reads_content` no registro) e `concluir`: localizar
+    de novo não atende essa parte (na 5ª rodada, B13 repetiu `buscar_arquivos` na verificação).
+    """
     conclude = {
         "type": "function",
         "function": {
@@ -244,7 +250,10 @@ def _check_tools():
             "parameters": {"type": "object", "properties": {}, "required": []},
         },
     }
-    return [*_capability_tools(), conclude]
+    tools = _capability_tools()
+    if content_only:
+        tools = [t for t in tools if CAPABILITIES[t["function"]["name"]].get("reads_content")]
+    return [*tools, conclude]
 
 
 def _tools():
@@ -461,15 +470,19 @@ class Agent:
           capacidade que lê o conteúdo (`reads_content` no registro) rodasse: o modelo pode ter atendido só
           "encontre" em "encontre o README.md e explique" (B13, B13b, B02).
         """
-        before = {
-            call["function"]["name"] for turn in self.history for message in turn for call in message.get("tool_calls") or []
-        }
-        now = {entry["name"] for entry in log if entry["executed"]}
-        if before - now:
+        if self._skipped_from_history(log):
             return True
+        now = {entry["name"] for entry in log if entry["executed"]}
         domains = {CAPABILITIES.get(name, {}).get("domain") for name in now}
         located_only = now and domains <= {"arquivos"} and not any(CAPABILITIES[n].get("reads_content") for n in now)
         return bool(located_only and file_references(request))
+
+    def _skipped_from_history(self, log):
+        """Capacidades que a sessão já executou e que o modelo não chamou neste pedido (A10b)."""
+        before = {
+            call["function"]["name"] for turn in self.history for message in turn for call in message.get("tool_calls") or []
+        }
+        return before - {entry["name"] for entry in log if entry["executed"]}
 
     @staticmethod
     def _content_note(ran, request):
@@ -482,11 +495,13 @@ class Agent:
         """Uma chamada curta, sem histórico: o modelo diz se falta alguma parte do pedido atual."""
         ran = [entry for entry in executor.log if entry["executed"]]
         done = "; ".join(f"{e['name']} {json.dumps(e['arguments'] or {}, ensure_ascii=False)}" for e in ran)
+        note = self._content_note(ran, request)
         messages = [
             {"role": "system", "content": instructions()},
-            {"role": "user", "content": CHECK.format(pedido=request, feito=done, nota=self._content_note(ran, request))},
+            {"role": "user", "content": CHECK.format(pedido=request, feito=done, nota=note)},
         ]
-        message = self._chat(messages, _check_tools(), "verificacao")
+        content_only = bool(note) and not self._skipped_from_history(executor.log)
+        message = self._chat(messages, _check_tools(content_only), "verificacao")
         requested = message.get("tool_calls") if isinstance(message, dict) else None
         seen = {(e["name"], json.dumps(e["arguments"] or {}, sort_keys=True)) for e in ran}
         for call in requested if isinstance(requested, list) else []:

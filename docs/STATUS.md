@@ -260,6 +260,13 @@ Changes for round 5:
 - **Content note kept.** The completeness check still says, as a fact built from the registry, that nothing read the content. That is the change that fixed B13.
 - **B02 criterion.** The scenario now accepts one extra metadata query (`info_arquivo`) before the interpretation, as long as the interpretation runs and the answer is grounded. This is a looser criterion, written down here on purpose: the extra call costs about 0.5 s and reads no content.
 
+**Round 5** (2026-12-18, commit `231f858`; tests on Windows: 249 passed, 4 skipped): B 22 of 24 at 3/3, delivery A 17 of 17, S2 9 of 9. Going back to V1 restored B01, B11, B13b, A08 and A13. B02 passes 3/3 under the criterion above. Two scenarios still fail:
+
+- B13 0/3. The orchestrator searched for `*.md`, and then the completeness check searched again for `README.md`, so the interpretation never ran. With the V4 contracts it had passed 3/3. The registry note alone does not stop the model from choosing to locate the file a second time.
+- B03 2/3. In one run the claim about DEC-2 quoted `llama3.2:3.2`, which is not in the text. The code discarded the claim, so only DEC-1 was shown. The quote check worked as designed. The miss is a model hallucination, which no code can prevent, so it is recorded here.
+
+Change for round 6: when the check runs only because the request names a file and nothing read its content, it offers only the capabilities marked `reads_content` (`ler_arquivo`, `interpretar_documentos`) plus `concluir`. A check triggered by the session history (A10b) still offers every capability. This is a structural rule built from the registry. It uses no keywords. Its cost is the same call as before.
+
 
 ### Known limitations
 
@@ -270,4 +277,4 @@ Changes for round 5:
 
 ## Next step
 
-Run round 5 of the delivery B validation on Windows, plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Run round 6 of the delivery B validation on Windows, plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).

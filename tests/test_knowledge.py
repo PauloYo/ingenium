@@ -603,3 +603,25 @@ def test_check_after_locating_a_named_file_says_no_content_was_read(docs):
     client = Client(tool_message(call("info_arquivo", {"caminho": "ROADMAP.md"})), tool_message(call("concluir")))
     Agent(client).ask("Qual é o tamanho do ROADMAP.md?")
     assert "Nenhuma delas leu nem interpretou o conteúdo de arquivos." in client.calls[1]["messages"][1]["content"]
+
+
+# ---------- ajustes após a 5ª rodada com o modelo real ----------
+
+def test_content_check_offers_only_capabilities_that_read_content(docs):
+    client = Client(tool_message(call("buscar_arquivos", {"padrao": "README.md"})), tool_message(call("concluir")))
+    Agent(client).ask("Encontre o README.md e explique o propósito do projeto.")
+    offered = {t["function"]["name"] for t in client.calls[1]["tools"]}
+    assert offered == {"ler_arquivo", "interpretar_documentos", "concluir"}
+
+
+def test_history_check_still_offers_every_capability(docs):
+    client = Client(
+        tool_message(call("consultar_disco")),
+        tool_message(call("info_arquivo", {"caminho": "ROADMAP.md"})),
+        tool_message(call("concluir")),
+    )
+    agent = Agent(client)
+    agent.ask("Quanto espaço livre tenho no disco?")
+    agent.ask("E qual é o tamanho do ROADMAP.md?")
+    offered = {t["function"]["name"] for t in client.calls[2]["tools"]}
+    assert "consultar_disco" in offered and "buscar_arquivos" in offered
