@@ -39,15 +39,21 @@ class OllamaClient:
         self.think = (False if "instruct" not in self.model else None) if think == "auto" else think
         self.usage = []  # uma entrada por chamada: tokens de entrada e saída e duração informados pelo Ollama
 
-    def chat(self, messages, tools):
-        """Uma chamada ao /api/chat. Devolve a mensagem do assistente (dict)."""
+    def chat(self, messages, tools, format=None, options=None):
+        """Uma chamada ao /api/chat. Devolve a mensagem do assistente (dict).
+
+        `format`: esquema JSON para saída estruturada (Knowledge). `options`: ajustes somados a `OPTIONS`
+        (por exemplo, `num_predict`).
+        """
         body = {
             "model": self.model,
             "messages": messages,
             "tools": tools,
-            "options": OPTIONS,
+            "options": {**OPTIONS, **(options or {})},
             "stream": False,
         }
+        if format is not None:
+            body["format"] = format
         if self.think is not None:
             body["think"] = self.think
         request = urllib.request.Request(

@@ -28,6 +28,13 @@ final é montado pelo código com o `render` de cada capacidade, e recusas por p
 ao modelo. Uma operação de outro domínio não custa chamada extra ao modelo: é uma ferramenta a
 mais na mesma escolha. Argumentos marcados como `grounded` (nomes de arquivo e pasta) só são
 aceitos se o nome apareceu no pedido ou na sessão; senão o agente pede esclarecimento.
+
+Knowledge (S3, Entrega B): `interpretar_documentos` é mais uma capacidade do registro. Ela recebe do
+agente, pelo executor, um cliente do modelo marcado com o papel "conhecimento" e a memória de
+acompanhamento da sessão (`followup`), e faz sua própria chamada isolada, sem ferramentas. O orquestrador
+nunca vê conteúdo de documento nem texto produzido pela Knowledge: as mensagens de ferramenta e o histórico
+guardam só o `summarize` de cada resultado. Cada chamada ao modelo é registrada com o papel
+(orquestrador, verificacao, conhecimento) em `Agent.call_roles`, na mesma ordem de `client.usage`.
 """
 
 import json
@@ -115,9 +122,15 @@ NUDGE = (
 # parte do pedido atual (cenário A10b). Uma verificação curta, sem histórico, confere o que faltou.
 CHECK = (
     "Pedido atual da pessoa: «{pedido}»\n"
-    "Consultas que o Ingenium já executou agora para este pedido: {feito}.\n"
+    "Consultas que o Ingenium já executou agora para este pedido: {feito}.{nota}\n"
     "Alguma parte deste pedido ainda não foi atendida por essas consultas? Se sim, chame só as ferramentas que "
     "faltam. Se o pedido já foi atendido, chame concluir."
+)
+# Resposta direta com um valor, numa sessão que já consultou algo: o modelo repete um resultado guardado no
+# histórico (A07, "Qual é o tamanho deste arquivo?" depois de ler o arquivo). Valor só vem de consulta nova.
+MEASURE_NUDGE = (
+    "Você respondeu com um valor sem consultar agora. Valores só podem vir de uma consulta executada neste pedido: "
+    "chame a ferramenta adequada (use os nomes que já apareceram na conversa) ou pedir_esclarecimento."
 )
 _EXTENSION = re.compile(r"\.[a-z][a-z0-9]{0,7}$", re.I)
 
@@ -166,6 +179,34 @@ def file_references(request):
     return references
 
 
+def _grounded_values(value):
+    """Valores de um argumento `grounded`: um texto ou uma lista de textos."""
+    if isinstance(value, str):
+        return [value]
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+def _for_model(name, output):
+    """Saída de ferramenta que volta ao orquestrador: a versão resumida, sem conteúdo nem texto da Knowledge."""
+    if output.get("ok"):
+        return {"ok": True, "resultado": _summary(name, output["resultado"])}
+    return output
+
+
+class _RoleClient:
+    """O cliente do modelo visto por uma capacidade: registra o papel de cada chamada no agente."""
+
+    def __init__(self, agent, role):
+        self._agent, self._role = agent, role
+
+    @property
+    def usage(self):
+        return getattr(self._agent.client, "usage", None)
+
+    def chat(self, messages, tools, **kwargs):
+        return self._agent._chat(messages, tools, self._role, **kwargs)
+
+
 def _mentioned(value, haystack):
     """True se o nome (último trecho do caminho) apareceu no pedido ou na sessão, ou se é a pasta atual."""
     text = value.strip().replace("\\", "/").rstrip("/")
@@ -181,6 +222,7 @@ class AgentResult:
     source: str = "model"  # "code" quando a resposta foi montada pelo código a partir do resultado
     model_calls: int = 0
     log: list = field(default_factory=list)  # registro do executor: ações aceitas e recusadas
+    calls_by_role: dict = field(default_factory=dict)  # chamadas ao modelo por papel, neste pedido
 
 
 def _capability_tools():
@@ -193,7 +235,13 @@ def _capability_tools():
     ]
 
 
-def _check_tools():
+def _check_tools(content_only=False):
+    """Ferramentas da verificação de completude.
+
+    content_only: a verificação foi disparada só porque o pedido cita um arquivo e nada leu o conteúdo. Então
+    ela oferece apenas as capacidades que leem conteúdo (`reads_content` no registro) e `concluir`: localizar
+    de novo não atende essa parte (na 5ª rodada, B13 repetiu `buscar_arquivos` na verificação).
+    """
     conclude = {
         "type": "function",
         "function": {
@@ -202,7 +250,10 @@ def _check_tools():
             "parameters": {"type": "object", "properties": {}, "required": []},
         },
     }
-    return [*_capability_tools(), conclude]
+    tools = _capability_tools()
+    if content_only:
+        tools = [t for t in tools if CAPABILITIES[t["function"]["name"]].get("reads_content")]
+    return [*tools, conclude]
 
 
 def _tools():
@@ -309,10 +360,25 @@ class Agent:
         self.max_rounds = max_rounds
         self.last_query = None  # (nome, argumentos) da última consulta executada na sessão
         self.history = []  # turnos da sessão, só em memória: uma lista de mensagens por turno
+        self.followups = {}  # por capacidade: resultado compacto repassado só à próxima execução dela
+        self.call_roles = []  # papel de cada chamada ao modelo na sessão, na ordem
 
     def reset(self):
         self.history = []
         self.last_query = None
+        self.followups = {}
+
+    def _chat(self, messages, tools, role, **kwargs):
+        self.call_roles.append(role)
+        return self.client.chat(messages, tools, **kwargs)
+
+    def _executor(self):
+        executor = self.executor_factory()
+        services = getattr(executor, "services", None)
+        if isinstance(services, dict):
+            services.setdefault("modelo", _RoleClient(self, "conhecimento"))
+            services.setdefault("memoria", self.followups)
+        return executor
 
     def _remember(self, request, executed, text):
         """Guarda o turno: pedido, consultas executadas (com o resultado medido) e a resposta mostrada."""
@@ -333,6 +399,10 @@ class Agent:
                     "content": json.dumps({"ok": True, "resultado": entry["result"]}, ensure_ascii=False),
                 }
             )
+        for entry in executed:
+            followup = CAPABILITIES.get(entry["name"], {}).get("followup")
+            if followup:
+                self.followups[entry["name"]] = followup(entry["result"])
         if executed:
             self.last_query = (executed[-1]["name"], executed[-1]["arguments"])
             text = answer_from(compact)  # o texto lembrado também é o compacto (sem conteúdo de arquivo)
@@ -340,7 +410,11 @@ class Agent:
         self.history = (self.history + [turn])[-MAX_TURNS:]
 
     def ask(self, request):
+        start = len(self.call_roles)
         result = self._ask(request)
+        roles = self.call_roles[start:]
+        result.model_calls = len(roles)
+        result.calls_by_role = {role: roles.count(role) for role in dict.fromkeys(roles)}
         executed = [entry for entry in result.log if entry["executed"]] if result.kind == "answer" else []
         if result.kind != "failure":
             self._remember(request, executed if result.source == "code" else [], result.text)
@@ -380,23 +454,54 @@ class Agent:
             NO_ANSWER, "failure", "code", calls, executor.log
         )
 
-    def _may_be_incomplete(self, log):
-        """True se a sessão já executou capacidades que o modelo não chamou agora (pode tê-las dado por respondidas)."""
+    def _repeats_a_value(self, text, request, executor):
+        """True se o modelo quer responder com um valor sem consultar, numa sessão que já executou consultas."""
+        if executor.log or not isinstance(text, str) or _CURRENT_STATE.search(request):
+            return False
+        ran_before = any(message.get("tool_calls") for turn in self.history for message in turn)
+        return ran_before and bool(_MEASURE.search(clean_reply(text)))
+
+    def _may_be_incomplete(self, log, request):
+        """True se o pedido pode ter ficado pela metade (uma verificação curta, sem histórico, confere).
+
+        - A sessão já executou capacidades que o modelo não chamou agora: ele pode tê-las dado por
+          respondidas (A10b).
+        - O pedido cita um arquivo pelo nome e o que rodou só localizou ou descreveu arquivos, sem que nenhuma
+          capacidade que lê o conteúdo (`reads_content` no registro) rodasse: o modelo pode ter atendido só
+          "encontre" em "encontre o README.md e explique" (B13, B13b, B02).
+        """
+        if self._skipped_from_history(log):
+            return True
+        now = {entry["name"] for entry in log if entry["executed"]}
+        domains = {CAPABILITIES.get(name, {}).get("domain") for name in now}
+        located_only = now and domains <= {"arquivos"} and not any(CAPABILITIES[n].get("reads_content") for n in now)
+        return bool(located_only and file_references(request))
+
+    def _skipped_from_history(self, log):
+        """Capacidades que a sessão já executou e que o modelo não chamou neste pedido (A10b)."""
         before = {
             call["function"]["name"] for turn in self.history for message in turn for call in message.get("tool_calls") or []
         }
-        now = {entry["name"] for entry in log if entry["executed"]}
-        return bool(before - now)
+        return before - {entry["name"] for entry in log if entry["executed"]}
+
+    @staticmethod
+    def _content_note(ran, request):
+        """Fato montado pelo registro: o pedido cita um arquivo e nenhuma consulta executada leu o conteúdo (B02, B13)."""
+        if not file_references(request) or any(CAPABILITIES.get(e["name"], {}).get("reads_content") for e in ran):
+            return ""
+        return " Nenhuma delas leu nem interpretou o conteúdo de arquivos."
 
     def _complete(self, request, executor):
         """Uma chamada curta, sem histórico: o modelo diz se falta alguma parte do pedido atual."""
         ran = [entry for entry in executor.log if entry["executed"]]
         done = "; ".join(f"{e['name']} {json.dumps(e['arguments'] or {}, ensure_ascii=False)}" for e in ran)
+        note = self._content_note(ran, request)
         messages = [
             {"role": "system", "content": instructions()},
-            {"role": "user", "content": CHECK.format(pedido=request, feito=done)},
+            {"role": "user", "content": CHECK.format(pedido=request, feito=done, nota=note)},
         ]
-        message = self.client.chat(messages, _check_tools())
+        content_only = bool(note) and not self._skipped_from_history(executor.log)
+        message = self._chat(messages, _check_tools(content_only), "verificacao")
         requested = message.get("tool_calls") if isinstance(message, dict) else None
         seen = {(e["name"], json.dumps(e["arguments"] or {}, sort_keys=True)) for e in ran}
         for call in requested if isinstance(requested, list) else []:
@@ -406,6 +511,9 @@ class Agent:
             key = (name, json.dumps(arguments or {}, sort_keys=True, default=str))
             if key in seen or self._ungrounded([call], request) is not None:
                 continue  # não repete o que já rodou neste pedido nem aceita nome inventado
+            limit = CAPABILITIES[name].get("max_per_request")
+            if limit is not None and sum(e["name"] == name for e in ran) >= limit:
+                continue  # a verificação não completa o pedido com uma execução além do limite
             seen.add(key)
             executor.execute_for_model(name, arguments)
 
@@ -418,23 +526,23 @@ class Agent:
             if not capability or not isinstance(arguments, dict):
                 continue
             for key in capability.get("grounded", ()):
-                value = arguments.get(key)
-                if isinstance(value, str) and not _mentioned(value, haystack):
-                    return value
+                for value in _grounded_values(arguments.get(key)):
+                    if not _mentioned(value, haystack):
+                        return value
         return None
 
     def _ask(self, request):
-        executor = self.executor_factory()
+        executor = self._executor()
         past = [message for turn in self.history for message in turn]
         messages = [{"role": "system", "content": instructions()}, *past, {"role": "user", "content": request}]
         tools = _tools()
         calls = 0
-        nudged = checked = False
+        nudged = checked = measure_nudged = False
         if is_repeat_request(request):
             # o código decide, sem o modelo: repete a última consulta com os argumentos originais, ou pergunta
             return self._repeat(executor, calls)
         for _ in range(self.max_rounds):
-            message = self.client.chat(messages, tools)
+            message = self._chat(messages, tools, "orquestrador")
             calls += 1
             messages.append(message)
             requested = message.get("tool_calls") or []
@@ -461,6 +569,12 @@ class Agent:
                     continue
                 return self._verify(reference, executor, calls)
 
+            raw = _function(direct)[1].get("texto") if answers_directly and isinstance(_function(direct)[1], dict) else text
+            if (answers_directly or (not requested and not asks)) and not measure_nudged and self._repeats_a_value(raw, request, executor):
+                measure_nudged = True
+                messages.append({"role": "user", "content": MEASURE_NUDGE})
+                continue
+
             if answers_directly:
                 text = _direct_text(_function(direct)[1], request)
                 if text is None:
@@ -484,12 +598,12 @@ class Agent:
             before = len(executor.log)
             for call in requested:
                 name, arguments = _function(call)
-                output = executor.execute_for_model(name, arguments)
+                output = _for_model(name, executor.execute_for_model(name, arguments))
                 messages.append(
                     {"role": "tool", "tool_name": str(name), "content": json.dumps(output, ensure_ascii=False)}
                 )
             answer = self._consolidate(executor.log[before:], calls, executor.log)
-            if answer and not checked and self._may_be_incomplete(executor.log):
+            if answer and not checked and self._may_be_incomplete(executor.log, request):
                 checked = True
                 calls += 1
                 self._complete(request, executor)

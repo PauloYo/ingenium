@@ -15,6 +15,13 @@ O modelo só vê o que está aqui e o executor só roda o que está aqui. Cada e
 - `summarize` (opcional): a versão compacta do resultado que fica no histórico da sessão.
 - `checks_references` (opcional): a capacidade que o agente usa para conferir um arquivo citado no pedido
   quando o modelo quer responder sem consultá-lo (a existência nunca é inferida do nome).
+- `services` (opcional): recursos que o agente fornece pelo executor (o cliente do modelo e a memória de
+  acompanhamento da sessão); o modelo nunca os passa como argumento.
+- `reads_content` (opcional): a capacidade lê o conteúdo de arquivos. Se um pedido cita um arquivo e só
+  rodaram capacidades de arquivos sem essa marca, o agente faz a verificação de completude.
+- `max_per_request` e `limit_message` (opcionais): quantas vezes a capacidade roda por pedido.
+- `followup` (opcional): versão compacta do resultado repassada só à próxima execução da mesma capacidade
+  (nunca ao modelo orquestrador).
 
 Adicionar uma capacidade é adicionar uma entrada aqui; o agente e o executor não mudam.
 """
@@ -22,12 +29,14 @@ Adicionar uma capacidade é adicionar uma entrada aqui; o agente e o executor n�
 import os
 
 import filesystem as fs
+import knowledge
 from diagnostics import disk_info, memory_info
 from execution import RejectedCall
 
 DOMAINS = {
     "diagnostico": "diagnóstico do computador (memória RAM e espaço em disco)",
     "arquivos": "arquivos e pastas, somente leitura, dentro das pastas autorizadas",
+    "conhecimento": "interpretação do conteúdo de documentos de texto e Markdown (resumir, explicar, comparar)",
 }
 
 
@@ -241,14 +250,59 @@ CAPABILITIES = {
     },
     "ler_arquivo": {
         "domain": "arquivos",
-        "description": "Mostra o conteúdo de um arquivo de texto, Markdown ou código-fonte.",
+        "description": (
+            "Mostra o texto de um arquivo (texto, Markdown ou código-fonte) exatamente como está, sem resumir nem "
+            "explicar. Use quando a pessoa pede para ler, abrir ou mostrar o arquivo."
+        ),
         "parameters": {"type": "object", "properties": {"caminho": _FILE}, "required": ["caminho"]},
         "returns": "caminho, nome, tamanho_bytes, linhas, conteudo, truncado",
         "read_only": True,
         "validate": fs.check_file,
         "grounded": ("caminho",),
+        "reads_content": True,
         "function": fs.read_file,
         "render": _render_read,
         "summarize": _summarize_read,
+    },
+    "interpretar_documentos": {
+        "domain": "conhecimento",
+        "description": (
+            f"Lê até {knowledge.MAX_DOCUMENTS} documentos de texto ou Markdown e responde sobre o conteúdo deles. "
+            "Use quando a pessoa pede para resumir, explicar, interpretar, analisar ou comparar documentos, ou "
+            "pergunta algo que está escrito neles (propósito, decisões, objetivos, pendências, motivos)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "documentos": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        f"Nomes ou caminhos dos documentos (1 a {knowledge.MAX_DOCUMENTS}), como a pessoa disse "
+                        "ou como apareceram na conversa."
+                    ),
+                },
+                "pergunta": {"type": "string", "description": "O que a pessoa quer saber dos documentos, nas palavras dela."},
+            },
+            "required": ["documentos", "pergunta"],
+        },
+        "returns": (
+            "documentos[rotulo, linhas_total, enviadas, parcial], pergunta, situacao, "
+            "fatos[texto, documento, linhas, trecho], inferencias, descartadas, metricas"
+        ),
+        "read_only": True,
+        "validate": knowledge.check_request,
+        "grounded": ("documentos",),
+        "reads_content": True,
+        "services": ("modelo", "memoria"),
+        "max_per_request": 1,
+        "limit_message": (
+            f"Interpreto um conjunto de até {knowledge.MAX_DOCUMENTS} documentos por pedido; "
+            "peça a outra análise em seguida."
+        ),
+        "function": knowledge.interpret,
+        "render": knowledge.render,
+        "summarize": knowledge.summarize,
+        "followup": knowledge.followup,
     },
 }
