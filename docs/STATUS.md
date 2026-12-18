@@ -267,12 +267,18 @@ Changes for round 5:
 
 Change for round 6: when the check runs only because the request names a file and nothing read its content, it offers only the capabilities marked `reads_content` (`ler_arquivo`, `interpretar_documentos`) plus `concluir`. A check triggered by the session history (A10b) still offers every capability. This is a structural rule built from the registry. It uses no keywords. Its cost is the same call as before.
 
+**Round 6** (2026-12-18, commit `3d70a5e`; tests on Windows: 251 passed, 4 skipped): B 22 of 24 at 3/3, delivery A 17 of 17, S2 9 of 9, the same totals as round 5. In B13 the check now reads content, but it chooses `ler_arquivo("README.md")` instead of `interpretar_documentos`, so the person gets the search result and the raw README, not an explanation (0/3). The reduced tool list also made the check cheaper: B02 went from 4,480 to 3,843 input tokens, and B13b from 4,000 to 3,974. B03 2/3 again: one run quoted `llama3.2:3_3` (the document says `3b`), and the code discarded the claim.
+
+Choosing between showing and interpreting a file is left to the model. Picking `interpretar_documentos` from the verb in "explique" would be exactly the kind of keyword rule the review ruled out, so B13 is recorded as a limitation (below).
+
 
 ### Known limitations
 
 - A matched quote proves the text exists in the source, not that the model read it correctly; B03b measures one such case. Semantic fidelity is checked by the scenario criteria, not by code.
 - Section selection uses the question's words (5-character stems, no synonyms). When no section matches, the start of every section is sent, which covered B12c. When some other section shares a word with the question, the right one can be left out. No RAG or embeddings in this delivery.
 - If any document of a request is refused (missing, outside, protected), the whole interpretation stops.
+- Composite requests that first locate a file and then ask about it ("Encontre o README.md e explique o propósito", B13) are not completed by `qwen3:4b-instruct-2507`. The orchestrator stops after the search. The completeness check reads the file, but it shows the raw text instead of interpreting it. The person sees the file and can ask again. "Explique o README.md" alone works (B01, B13b).
+- The model sometimes alters a quote, for example `3b` became `3.2` or `3_3` in B03, 1 run in 3 in rounds 5 and 6. The code discards the claim, so the answer misses that fact but states nothing false.
 - One interpretation per request: if the model splits a comparison into two calls, the second is refused with a message.
 
 ## Next step
