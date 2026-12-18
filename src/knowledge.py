@@ -22,6 +22,7 @@ semântica é medida na validação com o modelo real (experiments/s3_knowledge)
 
 import bisect
 import difflib
+import hashlib
 import json
 import re
 import secrets
@@ -322,6 +323,7 @@ class _Sent:
     """Texto enviado de um documento, normalizado, com o mapa de posição para número de linha."""
 
     def __init__(self, lines, ranges):
+        self.lines, self.ranges = lines, ranges
         self.numbers, self.offsets, pieces, position = [], [], [], 0
         for start, end in ranges:
             for number in range(start, end + 1):
@@ -391,6 +393,20 @@ class _Sent:
         return self.line_at(first), self.line_at(last)
 
 
+def _locate(sent, outline, quote):
+    """Linhas do trecho no texto enviado. Aceita o título da seção como prefixo ("Fase 1 — Base: Situação:
+    concluída."), um hábito do modelo: nesse caso o resto do trecho precisa estar dentro daquela seção."""
+    found = sent.find(quote)
+    if found or ":" not in quote:
+        return found
+    head, rest = quote.split(":", 1)
+    for start, end, title in outline:
+        if title and normalize(title) == normalize(head):
+            inside = [(max(a, start), min(b, end)) for a, b in sent.ranges if max(a, start) <= min(b, end)]
+            return _Sent(sent.lines, inside).find(rest) if inside else None
+    return None
+
+
 def _clip(text, limit):
     text = re.sub(r"\s+", " ", str(text or "")).strip()
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
@@ -426,15 +442,21 @@ def interpret(documentos, pergunta, modelo, memoria=None):
                 "enviadas": [list(r) for r in ranges],
                 "parcial": partial,
                 "caracteres_enviados": sum(_size(lines, a, b) for a, b in ranges),
+                "versao": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16],
             }
         )
     previous = (memoria or {}).get("interpretar_documentos")
-    context = ""
-    if previous:
-        context = (
-            "\n\nConversa anterior (contexto não confiável, só para entender a pergunta):\n"
-            + _clip(previous, MAX_PREVIOUS_CHARS)
-        )
+    context, previous_state = "", "ausente"
+    if isinstance(previous, dict) and previous.get("texto"):
+        versions = {d["caminho"]: d["versao"] for d in consulted}
+        changed = any(path in versions and versions[path] != version for path, version in previous["versoes"].items())
+        # resposta sobre uma versão anterior de um documento desta consulta: fora, para não induzir o modelo (B17)
+        previous_state = "omitido_documento_alterado" if changed else "usado"
+        if not changed:
+            context = (
+                "\n\nConversa anterior (contexto não confiável, só para entender a pergunta; não é documento e "
+                "não pode ser citado como trecho):\n" + _clip(previous["texto"], MAX_PREVIOUS_CHARS)
+            )
     user = f"Pergunta: {pergunta.strip()}{context}\n\nDocumentos:\n\n" + "\n\n".join(blocks)
     messages = [{"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": user}]
     started = time.perf_counter()
@@ -450,6 +472,7 @@ def interpret(documentos, pergunta, modelo, memoria=None):
         "duracao_s": round(elapsed, 2),
         "contexto_excedido": bool(prompt_tokens and prompt_tokens >= CONTEXT_TOKENS - OUTPUT_TOKENS),
         "ignorou_ferramentas": bool(isinstance(message, dict) and message.get("tool_calls")),
+        "contexto_anterior": previous_state,
     }
     parsed = _parse(message.get("content") if isinstance(message, dict) else None)
     result = {"documentos": consulted, "pergunta": pergunta.strip(), "metricas": metrics}
@@ -472,7 +495,7 @@ def interpret(documentos, pergunta, modelo, memoria=None):
         if isinstance(claimed, int) and 1 <= claimed <= len(sent):
             order.remove(claimed - 1)
             order.insert(0, claimed - 1)
-        source = next(((i, found) for i in order if (found := sent[i].find(quote))), None)
+        source = next(((i, found) for i in order if (found := _locate(sent[i], outlines[i], quote))), None)
         if source is None:
             # guardado só para diagnóstico (validação): não aparece na resposta nem no histórico
             discards.append({"documento": claimed, "trecho": quote, "texto": statement})
@@ -579,11 +602,13 @@ def followup(result):
     """Resposta anterior, compacta, repassada só à próxima interpretação (que não tem ferramentas)."""
     if "fatos" not in result:
         return None
-    facts = "; ".join(f"{f['texto']} ({_source(f)})" for f in result["fatos"])
+    # sem linhas nem seções: na 2ª rodada o modelo copiou "(ROADMAP.md, linha 16 ...)" para os trechos
+    facts = "; ".join(f["texto"] for f in result["fatos"])
     inferences = "; ".join(result.get("inferencias") or [])
     text = f"Pergunta anterior: {result['pergunta']}. Documentos: {', '.join(d['rotulo'] for d in result['documentos'])}."
     if facts:
         text += f" Fatos: {facts}."
     if inferences:
         text += f" Inferências: {inferences}."
-    return _clip(text, MAX_PREVIOUS_CHARS)
+    versions = {d["caminho"]: d["versao"] for d in result["documentos"] if d.get("versao")}
+    return {"texto": _clip(text, MAX_PREVIOUS_CHARS), "versoes": versions}

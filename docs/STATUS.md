@@ -175,7 +175,7 @@ Limits (initial; the definitive values depend on the real-model calibration belo
 | Model calls per Knowledge request | orchestrator (1, up to 4 rounds as before) + interpretation (1) + completeness check (0 or 1: as in A, or when a named file was only located) | |
 | Session context | Knowledge turns keep references only; the previous Knowledge answer (1,200 characters) goes only to the next interpretation | `summarize`, `followup` |
 
-Automated tests: 247 passed, 2 skipped on Linux (49 in `tests/test_knowledge.py`; no existing test changed).
+Automated tests: 250 passed, 2 skipped on Linux (52 in `tests/test_knowledge.py`; no existing test changed).
 
 ### Real-model validation on Windows
 
@@ -239,13 +239,14 @@ The contract wording alone moved interpretation requests from 4/10 to 9/10 witho
 
 B scenarios: 19 of 24 at 3/3 (B01, B11 and B12 now pass). Failures: B02 0/3 (`info_arquivo`), B13 0/3 (search only), B13b 1/3 (`info_arquivo` only), B17 0/3 (the second analysis discarded 4 quotes and could not confirm an answer), B05 2/3 (partial). B04 now says "not found" 3/3. No discarded quote in B03, B05 or B06 after the word-level matching.
 
-Regression: delivery A 16 of 17 (A07 0/3: after reading README.md, "Qual é o tamanho deste arquivo?" ended in the default question with no size query); S2 9 of 9.
+Regression: delivery A 16 of 17 (A07 0/3, already 0/3 in round 1 at `817d1bb`, so it came with the eighth capability: after reading README.md, "Qual é o tamanho deste arquivo?" ended in the default question with no size query); S2 9 of 9.
 
 Changes for round 3:
 
 - **Composite requests that only locate a named document (B02, B13, B13b).** The selection data show the model stops at the first, deterministic part. Delivery A's completeness check now also runs when the request names a file and only file capabilities that do not read content ran (`reads_content` marks `ler_arquivo` and `interpretar_documentos` in the registry). It is the same short call, without history, offering the capabilities plus `concluir`. Cost: one extra call (about 2,000 input tokens) on requests that name a file and only search for it or ask for its metadata. Requests that read or interpret it, and requests that name no file, cost nothing extra.
 - **A07.** With the larger tool list, the model answered the size from the history summary of the earlier read. A value written without a query never reaches the person, so the default question was shown. Now, if the model answers with a value in a session that already ran queries, it gets one message saying that values come only from a query run now. Then the completeness check of delivery A runs as before. A request without earlier queries behaves as before.
-- **B17:** under analysis with the round 2 JSON.
+- **B17 (stale context).** In the second analysis the interpretation call still received the previous Knowledge answer ("Fase 3 pendente") about the old version of the document. The model treated it as contradicting the new text and copied its source notes ("(ROADMAP.md, linha 16 ...)") into the quotes, so all 4 quotes were discarded. Each consulted document now carries a content hash; the previous answer is sent only if none of the documents it covered has changed (`contexto_anterior`: `usado`, `omitido_documento_alterado` or `ausente` in the metrics), and it no longer carries line or section references.
+- **B05 (quotes prefixed by the section title).** One run discarded "Fase 1 — Base: Situação: concluída.": the model glued the section title to a line further down. A quote whose prefix before `:` equals a section title is now looked up only inside that section, so the same line in another section does not count.
 
 
 ### Known limitations

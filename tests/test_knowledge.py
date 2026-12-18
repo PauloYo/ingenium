@@ -560,3 +560,40 @@ def test_value_without_any_earlier_query_is_still_a_clarification(docs):
     client = Client(text_message("Você tem 10 GB livres."))
     result = Agent(client).ask("Quanto ainda tenho livre?")
     assert result.kind == "clarification" and len(client.calls) == 1
+
+
+def test_b17_previous_answer_about_an_older_version_is_not_sent(docs):
+    client = Client(
+        interpret(["ROADMAP.md"]),
+        interpretation("encontrado", fact(1, "O agente interpreta documentos locais. Situação: pendente.", "A Etapa 3 está pendente.")),
+        interpret(["ROADMAP.md"]),
+        interpretation("nao_encontrado"),
+    )
+    agent = Agent(client)
+    agent.ask("Quais etapas estão pendentes segundo o ROADMAP.md?")
+    (docs / "ROADMAP.md").write_text(ROADMAP.replace("Situação: pendente.", "Situação: concluída."), encoding="utf-8")
+    result = agent.ask("Analise o ROADMAP.md novamente")
+    sent = knowledge_calls(client)[1]["messages"][1]["content"]
+    assert "Conversa anterior" not in sent and "A Etapa 3 está pendente." not in sent
+    assert result.log[0]["result"]["metricas"]["contexto_anterior"] == "omitido_documento_alterado"
+
+
+def test_previous_answer_carries_no_line_references(docs):
+    client = Client(
+        interpret(["ROADMAP.md"]),
+        interpretation("encontrado", fact(1, "O agente interpreta documentos locais", "A Etapa 3 trata de documentos.")),
+        interpret(["ROADMAP.md"]),
+        interpretation("nao_encontrado"),
+    )
+    agent = Agent(client)
+    agent.ask("Resuma o ROADMAP.md")
+    agent.ask("E o que falta no ROADMAP.md?")
+    sent = knowledge_calls(client)[1]["messages"][1]["content"]
+    assert "A Etapa 3 trata de documentos." in sent and "linha 10" not in sent
+
+
+def test_quote_prefixed_by_its_section_title_is_found_inside_that_section():
+    lines = ROADMAP.split("\n")
+    sent, outline = knowledge._Sent(lines, [(1, 10)]), knowledge.sections(lines)
+    assert knowledge._locate(sent, outline, "Etapa 2 — Conversa: Situação: concluída.") == (7, 7)
+    assert knowledge._locate(sent, outline, "Etapa 3 — Documentos: Criar a CLI e os testes") is None  # outra seção
