@@ -283,4 +283,4 @@ Choosing between showing and interpreting a file is left to the model. Picking `
 
 ## Next step
 
-Run round 6 of the delivery B validation on Windows, plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Review delivery B (PR #14). Validation is closed after round 6: B 22 of 24 at 3/3, delivery A 17 of 17, S2 9 of 9, with B13 and B03 recorded as limitations. D-014 can be accepted at the review. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
