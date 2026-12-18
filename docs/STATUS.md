@@ -175,7 +175,7 @@ Limits (initial; the definitive values depend on the real-model calibration belo
 | Model calls per Knowledge request | orchestrator (1, up to 4 rounds as before) + interpretation (1) + completeness check (0 or 1: as in A, or when a named file was only located) | |
 | Session context | Knowledge turns keep references only; the previous Knowledge answer (1,200 characters) goes only to the next interpretation | `summarize`, `followup` |
 
-Automated tests: 250 passed, 2 skipped on Linux (52 in `tests/test_knowledge.py`; no existing test changed).
+Automated tests: 251 passed, 2 skipped on Linux (53 in `tests/test_knowledge.py`; no existing test changed).
 
 ### Real-model validation on Windows
 
@@ -248,6 +248,10 @@ Changes for round 3:
 - **B17 (stale context).** In the second analysis the interpretation call still received the previous Knowledge answer ("Fase 3 pendente") about the old version of the document. The model treated it as contradicting the new text and copied its source notes ("(ROADMAP.md, linha 16 ...)") into the quotes, so all 4 quotes were discarded. Each consulted document now carries a content hash; the previous answer is sent only if none of the documents it covered has changed (`contexto_anterior`: `usado`, `omitido_documento_alterado` or `ausente` in the metrics), and it no longer carries line or section references.
 - **B05 (quotes prefixed by the section title).** One run discarded "Fase 1 — Base: Situação: concluída.": the model glued the section title to a line further down. A quote whose prefix before `:` equals a section title is now looked up only inside that section, so the same line in another section does not count.
 
+**Round 3** (2026-12-18, commit `c5ba7d2`; tests on Windows: 248 passed, 4 skipped): B 21 of 24 at 3/3, delivery A 17 of 17 (A07 fixed, 4 calls), S2 9 of 9. B17, B05 and B13b now pass. Remaining: B02 0/3 (the completeness check ran but added `ler_arquivo`, so the raw text was shown instead of an explanation), B13 0/3 (the check ran another `buscar_arquivos`), B06 2/3 (to analyze). Orchestrator input stayed at about 2,050 tokens; the check, where it runs, costs about 1,900 more.
+
+Changes for round 4: `buscar_arquivos` and `info_arquivo` now say in their contracts that they only locate or describe and do not read or explain the content. The completeness check, when the request names a file and nothing read content, states that as a fact built from the registry ("Nenhuma delas leu nem interpretou o conteúdo de arquivos."). `selecao.py` now compares the round 2–3 descriptions with these (21 requests, including "Encontre o STATUS.md e diga o que falta fazer", a pure size question and a pure search).
+
 
 ### Known limitations
 
@@ -258,4 +262,4 @@ Changes for round 3:
 
 ## Next step
 
-Run round 3 of the delivery B validation on Windows, plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Run round 4 of the delivery B validation on Windows, plus the regression of delivery A and S2, then review delivery B. Delivery C starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).

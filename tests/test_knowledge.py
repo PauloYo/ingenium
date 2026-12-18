@@ -597,3 +597,9 @@ def test_quote_prefixed_by_its_section_title_is_found_inside_that_section():
     sent, outline = knowledge._Sent(lines, [(1, 10)]), knowledge.sections(lines)
     assert knowledge._locate(sent, outline, "Etapa 2 — Conversa: Situação: concluída.") == (7, 7)
     assert knowledge._locate(sent, outline, "Etapa 3 — Documentos: Criar a CLI e os testes") is None  # outra seção
+
+
+def test_check_after_locating_a_named_file_says_no_content_was_read(docs):
+    client = Client(tool_message(call("info_arquivo", {"caminho": "ROADMAP.md"})), tool_message(call("concluir")))
+    Agent(client).ask("Qual é o tamanho do ROADMAP.md?")
+    assert "Nenhuma delas leu nem interpretou o conteúdo de arquivos." in client.calls[1]["messages"][1]["content"]

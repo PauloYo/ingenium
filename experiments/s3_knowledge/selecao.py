@@ -47,9 +47,19 @@ PEDIDOS = [
     ("Encontre o README.md e explique o propósito do projeto.", {B, I}, "composto"),
     ("Qual é o tamanho do ROADMAP.md e quais são seus principais objetivos?", {F, I}, "composto"),
     ("Resuma o README.md e informe quanto espaço livre tenho no disco.", {D, I}, "composto"),
+    ("Encontre o STATUS.md e diga o que falta fazer.", {B, I}, "composto"),
+    ("Qual é o tamanho do README.md?", {F}, "mostrar"),
+    ("Encontre os arquivos Markdown desta pasta.", {B}, "mostrar"),
 ]
 
 LER_V1 = capabilities.CAPABILITIES[L]["description"]
+BUSCAR_V4 = capabilities.CAPABILITIES[B]["description"]
+INFO_V4 = capabilities.CAPABILITIES[F]["description"]
+BUSCAR_V1 = (
+    "Procura arquivos pelo nome na pasta atual (ou na pasta indicada) e nas subpastas. "
+    "padrao é parte do nome ou um curinga, por exemplo *.py para arquivos Python."
+)
+INFO_V1 = "Consulta tamanho, tipo e data de modificação de um arquivo ou pasta."
 INTERPRETAR_V1 = capabilities.CAPABILITIES[I]["description"]
 LER_V0 = "Mostra o conteúdo de um arquivo de texto, Markdown ou código-fonte, como está, sem interpretar."
 INTERPRETAR_V0 = (
@@ -65,11 +75,12 @@ DOMINIOS_V2 = {
 
 def variantes():
     """nome -> (descrições, rótulos de domínio, renomear ler_arquivo para)."""
+    # 2ª rodada: V0 10/18, V1 16/18, V2 15/18, V3 13/18 (ver docs/STATUS.md); ficam V1 e a variante atual
     return {
-        "V0 (PR 14, 1ª rodada)": ({L: LER_V0, I: INTERPRETAR_V0}, {}, None),
-        "V1 (descrições novas, código atual)": ({L: LER_V1, I: INTERPRETAR_V1}, {}, None),
-        "V2 (V1 + rótulos de domínio)": ({L: LER_V1, I: INTERPRETAR_V1}, DOMINIOS_V2, None),
-        "V3 (V2 + ler_arquivo renomeada para mostrar_arquivo)": ({L: LER_V1, I: INTERPRETAR_V1}, DOMINIOS_V2, "mostrar_arquivo"),
+        "V1 (2ª e 3ª rodadas)": ({L: LER_V1, I: INTERPRETAR_V1, B: BUSCAR_V1, F: INFO_V1}, {}, None),
+        "V4 (V1 + buscar/info dizem que não leem o conteúdo, código atual)": (
+            {L: LER_V1, I: INTERPRETAR_V1, B: BUSCAR_V4, F: INFO_V4}, {}, None
+        ),
     }
 
 

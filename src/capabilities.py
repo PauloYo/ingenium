@@ -198,7 +198,8 @@ CAPABILITIES = {
         "domain": "arquivos",
         "description": (
             "Procura arquivos pelo nome na pasta atual (ou na pasta indicada) e nas subpastas. "
-            "padrao é parte do nome ou um curinga, por exemplo *.py para arquivos Python."
+            "padrao é parte do nome ou um curinga, por exemplo *.py para arquivos Python. Só localiza: não lê "
+            "nem explica o conteúdo."
         ),
         "parameters": {
             "type": "object",
@@ -238,7 +239,10 @@ CAPABILITIES = {
     },
     "info_arquivo": {
         "domain": "arquivos",
-        "description": "Consulta tamanho, tipo e data de modificação de um arquivo ou pasta.",
+        "description": (
+            "Consulta tamanho, tipo e data de modificação de um arquivo ou pasta. Só metadados: não lê nem explica "
+            "o conteúdo."
+        ),
         "parameters": {"type": "object", "properties": {"caminho": _FILE}, "required": ["caminho"]},
         "returns": "caminho, nome, tipo, modificado_em, tamanho_bytes, extensao, texto (ou itens, para pasta)",
         "read_only": True,

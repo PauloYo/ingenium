@@ -122,7 +122,7 @@ NUDGE = (
 # parte do pedido atual (cenário A10b). Uma verificação curta, sem histórico, confere o que faltou.
 CHECK = (
     "Pedido atual da pessoa: «{pedido}»\n"
-    "Consultas que o Ingenium já executou agora para este pedido: {feito}.\n"
+    "Consultas que o Ingenium já executou agora para este pedido: {feito}.{nota}\n"
     "Alguma parte deste pedido ainda não foi atendida por essas consultas? Se sim, chame só as ferramentas que "
     "faltam. Se o pedido já foi atendido, chame concluir."
 )
@@ -471,13 +471,20 @@ class Agent:
         located_only = now and domains <= {"arquivos"} and not any(CAPABILITIES[n].get("reads_content") for n in now)
         return bool(located_only and file_references(request))
 
+    @staticmethod
+    def _content_note(ran, request):
+        """Fato montado pelo registro: o pedido cita um arquivo e nenhuma consulta executada leu o conteúdo (B02, B13)."""
+        if not file_references(request) or any(CAPABILITIES.get(e["name"], {}).get("reads_content") for e in ran):
+            return ""
+        return " Nenhuma delas leu nem interpretou o conteúdo de arquivos."
+
     def _complete(self, request, executor):
         """Uma chamada curta, sem histórico: o modelo diz se falta alguma parte do pedido atual."""
         ran = [entry for entry in executor.log if entry["executed"]]
         done = "; ".join(f"{e['name']} {json.dumps(e['arguments'] or {}, ensure_ascii=False)}" for e in ran)
         messages = [
             {"role": "system", "content": instructions()},
-            {"role": "user", "content": CHECK.format(pedido=request, feito=done)},
+            {"role": "user", "content": CHECK.format(pedido=request, feito=done, nota=self._content_note(ran, request))},
         ]
         message = self._chat(messages, _check_tools(), "verificacao")
         requested = message.get("tool_calls") if isinstance(message, dict) else None
