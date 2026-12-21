@@ -283,4 +283,4 @@ Choosing between showing and interpreting a file is left to the model. Picking `
 
 ## Next step
 
-Delivery B (PR #14) review accepted D-014 with its documented limitations and the additional completeness-verification cost. Validation is closed after round 6: B 22 of 24 at 3/3, delivery A 17 of 17, S2 9 of 9; B13 and B03 remain limitations. This is acceptance with exceptions, not a claim that all B scenarios passed. Delivery C starts only after PR #14 is merged. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md). See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Delivery B (PR #14) review accepted D-014 with its documented limitations and the additional completeness-verification cost. Validation is closed after round 6: B 22 of 24 at 3/3, delivery A 17 of 17, S2 9 of 9; B13 and B03 remain limitations. This is acceptance with exceptions, not a claim that all B scenarios passed. Delivery C starts only after PR #14 is merged. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
