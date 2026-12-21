@@ -32,6 +32,7 @@ Adicionar uma capacidade é adicionar uma entrada aqui; o agente e o executor n�
 import os
 
 import filesystem as fs
+import code_nav
 import git_local
 import knowledge
 import project
@@ -361,5 +362,28 @@ CAPABILITIES = {
         "function": git_local.query,
         "render": git_local.render,
         "summarize": git_local.summarize,
+    },
+    "localizar_codigo": {
+        "domain": "desenvolvimento",
+        "description": (
+            "Procura um nome no código-fonte da pasta atual (ou indicada): onde a função, classe, constante ou módulo "
+            "é definido, quais arquivos o importam e onde ele é usado, com arquivo e linha. Não explica o código."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "simbolo": {"type": "string", "description": "Nome da função, classe, constante ou módulo, como a pessoa disse."},
+                "caminho": _FOLDER,
+            },
+            "required": ["simbolo"],
+        },
+        "returns": "pasta, simbolo, definicoes, importacoes, usos, ocorrencias_textuais[arquivo, linha], totais, truncado",
+        "read_only": True,
+        "locates": True,
+        "validate": code_nav.check_symbol,
+        "grounded": ("simbolo", "caminho"),
+        "function": code_nav.locate,
+        "render": code_nav.render,
+        "summarize": code_nav.summarize,
     },
 }
