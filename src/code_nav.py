@@ -127,6 +127,22 @@ class _Visitor(ast.NodeVisitor):
         self.generic_visit(node)
 
 
+def definition_lines(text, simbolo):
+    """Linhas onde o símbolo é definido neste texto Python (AST). `Classe.metodo` exige a classe certa."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return []
+    name = simbolo.strip()
+    visitor = _Visitor(name, name.split(".")[-1])
+    visitor.visit(tree)
+    found = [item for item in visitor.found if item["tipo"] == "definicao"]
+    if "." in name:
+        owner = name.rsplit(".", 1)[0].split(".")[-1]
+        found = [item for item in found if (item["dentro_de"] or "").split(".")[-1] == owner]
+    return [item["linha"] for item in found]
+
+
 def definitions(simbolo, caminho=None):
     """Definições confirmadas pela AST (Python): o resultado da busca e a lista [{arquivo, linha, ...}]."""
     result = locate(simbolo, caminho)

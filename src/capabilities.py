@@ -278,9 +278,10 @@ CAPABILITIES = {
     "interpretar_documentos": {
         "domain": "conhecimento",
         "description": (
-            f"Lê até {knowledge.MAX_DOCUMENTS} documentos de texto ou Markdown e responde sobre o conteúdo deles. "
+            f"Lê até {knowledge.MAX_DOCUMENTS} documentos de texto, Markdown ou código e responde sobre o conteúdo deles. "
             "Use quando a pessoa pede para resumir, explicar, interpretar, analisar ou comparar documentos, ou "
-            "pergunta algo que está escrito neles (propósito, decisões, objetivos, pendências, motivos)."
+            "pergunta algo que está escrito neles (propósito, decisões, objetivos, pendências, motivos). Também "
+            "explica uma função ou classe (simbolo) e as alterações locais ainda não commitadas (alteracoes)."
         ),
         "parameters": {
             "type": "object",
@@ -289,21 +290,30 @@ CAPABILITIES = {
                     "type": "array",
                     "items": {"type": "string"},
                     "description": (
-                        f"Nomes ou caminhos dos documentos (1 a {knowledge.MAX_DOCUMENTS}), como a pessoa disse "
+                        f"Nomes ou caminhos dos documentos (até {knowledge.MAX_DOCUMENTS}), como a pessoa disse "
                         "ou como apareceram na conversa."
                     ),
                 },
-                "pergunta": {"type": "string", "description": "O que a pessoa quer saber dos documentos, nas palavras dela."},
+                "pergunta": {"type": "string", "description": "O que a pessoa quer saber, nas palavras dela."},
+                "simbolo": {
+                    "type": "string",
+                    "description": "Opcional: função ou classe a explicar; sem documentos, o Ingenium encontra o arquivo.",
+                },
+                "alteracoes": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Opcional: arquivos cujas alterações locais explicar; [\"*\"] para todas.",
+                },
             },
-            "required": ["documentos", "pergunta"],
+            "required": ["pergunta"],
         },
         "returns": (
-            "documentos[rotulo, linhas_total, enviadas, parcial], pergunta, situacao, "
-            "fatos[texto, documento, linhas, trecho], inferencias, descartadas, metricas"
+            "documentos[rotulo, tipo, linhas_total, enviadas, parcial], pergunta, situacao, "
+            "fatos[texto, documento, linhas, trecho, alteracao], inferencias, descartadas, metricas"
         ),
         "read_only": True,
         "validate": knowledge.check_request,
-        "grounded": ("documentos",),
+        "grounded": ("documentos", "simbolo", "alteracoes"),
         "reads_content": True,
         "services": ("modelo", "memoria"),
         "max_per_request": 1,

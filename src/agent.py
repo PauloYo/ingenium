@@ -210,7 +210,7 @@ class _RoleClient:
 def _mentioned(value, haystack):
     """True se o nome (último trecho do caminho) apareceu no pedido ou na sessão, ou se é a pasta atual."""
     text = value.strip().replace("\\", "/").rstrip("/")
-    if text in ("", "."):
+    if text in ("", ".", "*"):  # pasta atual; "*" = todas as alterações locais (não é um nome)
         return True
     return text.rsplit("/", 1)[-1].lower() in haystack
 
