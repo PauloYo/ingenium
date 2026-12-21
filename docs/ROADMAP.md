@@ -72,7 +72,7 @@ S3 is delivered in three parts, each reviewed before the next starts:
 | Delivery | Scope |
 | --- | --- |
 | A | Capability contracts in the registry, read-only Filesystem skills with authorized folders, and orchestration between diagnostics and files (one model choice, several capabilities per request, consolidated answer). |
-| B | Knowledge. |
+| B | Knowledge: interpret local text and Markdown documents (summarize, explain, answer questions, compare up to three) through the Filesystem, with sources checked by code and document content isolated from the orchestrator. No RAG, embeddings, indexes or persistent memory. |
 | C | Developer and integrated validation of the three domains. |
 
 Domains are added as skills first; a domain becomes an agent only when it needs its own instructions, reasoning or context (D-012).

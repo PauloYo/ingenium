@@ -13,7 +13,8 @@ Política (D-013), restritiva por padrão:
 - Varreduras recursivas não seguem links nem entram em pastas de dependências e caches (`.venv`,
   `node_modules`...), e têm profundidade e número de itens limitados.
 - Leitura só de texto: extensão ou nome conhecido, sem byte nulo, UTF-8, até `MAX_READ_BYTES`; o
-  conteúdo devolvido é cortado em `MAX_READ_CHARS`. O conteúdo é dado, nunca instrução.
+  conteúdo mostrado por `read_file` é cortado em `MAX_READ_CHARS`. O conteúdo é dado, nunca instrução.
+- Outros domínios (Knowledge, S3 Entrega B) leem pela interface `read_text`, com a mesma política.
 
 Nada neste módulo cria, altera, move ou apaga arquivos. Recusas são `Refused`, com uma mensagem
 que pode ser mostrada à pessoa.
@@ -284,7 +285,13 @@ def file_info(caminho):
     return result
 
 
-def read_file(caminho):
+def read_text(caminho):
+    """Interface de leitura de texto do Filesystem, para outros domínios (Knowledge).
+
+    Aplica a mesma política de `read_file` (pastas autorizadas, nomes protegidos, só texto UTF-8,
+    até `MAX_READ_BYTES`) e devolve o texto inteiro, sem o corte de `MAX_READ_CHARS`, que é um limite de
+    exibição. Devolve `caminho`, `nome`, `tamanho_bytes`, `linhas` e `texto` (quebras de linha normalizadas).
+    """
     path = resolve(caminho, "file")
     size = path.stat().st_size
     if size > MAX_READ_BYTES:
@@ -307,6 +314,11 @@ def read_file(caminho):
         "nome": path.name,
         "tamanho_bytes": size,
         "linhas": text.count("\n") + (1 if text and not text.endswith("\n") else 0),
-        "conteudo": text[:MAX_READ_CHARS],
-        "truncado": len(text) > MAX_READ_CHARS,
+        "texto": text,
     }
+
+
+def read_file(caminho):
+    document = read_text(caminho)
+    text = document.pop("texto")
+    return {**document, "conteudo": text[:MAX_READ_CHARS], "truncado": len(text) > MAX_READ_CHARS}

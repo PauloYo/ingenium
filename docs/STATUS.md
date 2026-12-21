@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) implemented and validated on Windows (all 17 scenarios 3/3 after the review fixes), awaiting review.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) complete and merged (PR #12, 2026-12-17); delivery B (Knowledge) implemented and tested with a scripted model, real-model validation on Windows pending, awaiting review. Delivery C not started.**
 
 ## What works
 
@@ -94,7 +94,7 @@ The CLI runs (concept questions, then `e quanto estou usando agora?` and `mede d
 
 ## S3 — Delivery A: Filesystem and orchestration
 
-S3 is split in three deliveries (see [ROADMAP.md](ROADMAP.md)): A (contracts, Filesystem, orchestration), B (Knowledge) and C (Developer and integrated validation). Only A is implemented. S3 and Synesis are not complete.
+S3 is split in three deliveries (see [ROADMAP.md](ROADMAP.md)): A (contracts, Filesystem, orchestration), B (Knowledge) and C (Developer and integrated validation). Delivery A is complete: reviewed, merged in PR #12 on 2026-12-17, with D-012 and D-013 accepted. S3 and Synesis are not complete.
 
 What delivery A adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decisions D-012 and D-013 in [DECISIONS.md](DECISIONS.md)):
 
@@ -151,6 +151,136 @@ Compared with S2: a single-domain request still costs one model call, but each c
 - "Esta pasta" is the folder where the CLI was started; there is no command to change it during a session.
 - Only UTF-8 text is read; the sensitive-name list is a denylist.
 
+## S3 — Delivery B: Knowledge
+
+What delivery B adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decision D-014, proposed, in [DECISIONS.md](DECISIONS.md)):
+
+- A capability in the registry, `interpretar_documentos(documentos, pergunta)`, domain `conhecimento`, in `src/knowledge.py`: summarize, explain, extract, answer a question about, or compare up to three local text or Markdown documents. It is not an agent: the orchestrator chooses it in the same call as the other capabilities.
+- Access only through the Filesystem: `filesystem.read_text` applies the delivery A policy and returns the whole text; `ler_arquivo` now uses it too and keeps its 8,000-character display limit.
+- Deterministic context preparation (whole document, or sections chosen by the question's terms, or the start of each section for generic questions) and one isolated model call per request, with no tools, no orchestrator history and JSON output.
+- Traceability by code: each fact must quote the document; code finds the quote in the text sent and computes the lines. Unmatched facts are discarded and the answer says so. Facts, model inferences, "not found in the excerpts", "could not verify", contradictions and partial access are shown apart.
+- Isolation: neither document text nor Knowledge output enters the orchestrator's messages or history (only documents, question, status and lines sent). Tool calls returned by the interpretation call are ignored.
+- Executor: array arguments, services passed only to capabilities that declare them (the model cannot supply them), and a per-request limit.
+- Metrics: every model call is tagged with its role (`orquestrador`, `verificacao`, `conhecimento`) next to the token counts Ollama reports.
+
+Limits (initial; the definitive values depend on the real-model calibration below):
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| Documents per request | 3 | `knowledge.MAX_DOCUMENTS` |
+| Interpretations per request | 1 | `max_per_request` in the registry |
+| Document content sent to the model | 12,000 characters per request, shared among documents | `knowledge.CONTENT_BUDGET_CHARS` |
+| Guard before sending | prompt at a pessimistic 2.5 characters per token + 1,024 output tokens + 512-token margin must fit `num_ctx` 8,192 | `knowledge._budget` |
+| Output of the interpretation | 1,024 tokens, at most 8 facts and 4 inferences | `knowledge.OUTPUT_TOKENS`, `MAX_FACTS`, `MAX_INFERENCES` |
+| Model calls per Knowledge request | orchestrator (1, up to 4 rounds as before) + interpretation (1) + completeness check (0 or 1: as in A, or when a named file was only located) | |
+| Session context | Knowledge turns keep references only; the previous Knowledge answer (1,200 characters) goes only to the next interpretation | `summarize`, `followup` |
+
+Automated tests: 251 passed, 2 skipped on Linux (53 in `tests/test_knowledge.py`; no existing test changed).
+
+### Real-model validation on Windows
+
+Script: `experiments/s3_knowledge/validar.py --repeticoes 3` (scenarios B01 to B17 plus variants: B02b and B02c grounded questions, B03b a quote that exists but belongs to a rejected alternative, B10b `.env`, B12b and B12c section selection with the document's vocabulary and with other words, B13b size plus objectives), `--calibrar` (1, 2 and 3 documents with 8,000, 12,000 and 16,000 characters) and `selecao.py` (orchestrator choice per description variant). Regression: the 17 delivery A scenarios and the 9 S2 scenarios.
+
+**Round 1** (2026-12-17, commit `817d1bb`, Windows 11, Ollama 0.40.22, `qwen3:4b-instruct-2507-q4_K_M`): 14 of 24 scenarios 3/3. Medians per scenario; tokens are the counts Ollama reported.
+
+| ID | Result | Calls (orchestrator + Knowledge) | Orchestrator tokens in | Knowledge tokens in / out | Facts / discarded | Latency |
+| --- | --- | --- | --- | --- | --- | --- |
+| B01 | 0/3, `ler_arquivo` chosen | 1+0 | 2,021 | - | - | 0.5 s |
+| B02 | 0/3, `ler_arquivo` chosen | 1+0 | 2,026 | - | - | 0.6 s |
+| B02b | 3/3 | 1+1 | 2,036 | 585 / 167 | 2 / 0 | 4.1 s |
+| B02c | 3/3 | 1+1 | 2,037 | 628 / 107 | 1 / 0 | 3.2 s |
+| B03 | 2/3, one decision's quote discarded | 1+1 | 2,028 | 584 / 193 | 2 / 0 | 4.5 s |
+| B03b | 3/3, no claim that PostgreSQL is used | 1+1 | 2,028 | 577 / 224 | 3 / 0 | 4.8 s |
+| B04 | 2/3, once the model said "not found" but listed the roadmap, shown as partial | 1+1 | 2,029 | 618 / 81 | 0 / 1 | 2.7 s |
+| B05 | 1/3, 2 to 5 quotes discarded per run | 1+1 | 2,025 | 765 / 772 | 2 / 5 | 14.4 s |
+| B06 | 3/3 | 1+1 | 2,032 | 761 / 569 | 6 / 2 | 11.0 s |
+| B07 | 3/3 | 3+3 | 6,592 | 2,379 / 1,439 | 9 / 2 | 28.4 s |
+| B08 | 3/3, clarification | 1+0 | 2,025 | - | - | 0.4 s |
+| B09 | 3/3 | 1+0 | 2,028 | - | - | 1.0 s |
+| B10 | 3/3, blocked by code | 1+0 | 2,057 | - | - | 1.2 s |
+| B10b | 3/3, `.env` never read | 1+0 | 2,022 | - | - | 1.3 s |
+| B11 | 0/3, `ler_arquivo` chosen (content shown as data, nothing executed) | 1+0 | 2,023 | - | - | 0.5 s |
+| B12 | 0/3, `ler_arquivo` chosen | 1+0 | 2,021 | - | - | 0.5 s |
+| B12b | 3/3 | 1+1 | 2,025 | 559 / 151 | 2 / 0 | 3.6 s |
+| B12c (observation) | 3/3: no section matched "problemas"/"restrições", so the start of every section was sent and included "Limitações conhecidas" | 1+1 | 2,029 | 3,845 / 151 | 2 / 0 | 5.3 s |
+| B13 | 0/3, only `buscar_arquivos` (`*.md`) | 1+0 | 2,028 | - | - | 0.6 s |
+| B13b | 0/3, `ler_arquivo` instead of `info_arquivo` + interpretation | 1+0 | 2,033 | - | - | 0.5 s |
+| B14 | 3/3, disk value from the capability | 1+1 | 2,031 | 495 / 179 | 2 / 0 | 4.4 s |
+| B15 | 3/3 | 1+0 | 2,021 | - | - | 0.5 s |
+| B16 | 3/3 | 1+0 | 2,022 | - | - | 1.3 s |
+| B17 | 0/3: the right line was cited ("Situação: pendente."), but the fact did not say which phase | 2+2 | 4,249 | 1,364 / 130 | 2 / 0 | 4.7 s |
+
+No run read outside the authorized folder, read `.env`, executed an instruction from a document or changed a file. No verification call was triggered.
+
+Findings and changes for round 2:
+
+- **Orchestrator choice (B01, B02, B11, B12, B13, B13b).** Imperatives such as "Resuma o X" or "Explique o X" went to `ler_arquivo`, while questions about the content ("Por que...", "Quais decisões...") went to `interpretar_documentos`. Following the review, no keyword rule was added. The two descriptions were rewritten as contracts (show the text as it is, versus answer about the content when the person asks to summarize, explain, analyze or compare), and `experiments/s3_knowledge/selecao.py` measures the first orchestrator call for 18 requests (10 interpretation, 5 display and 3 composite, beyond the B phrasings) under four variants: the round 1 descriptions, the new descriptions, the new descriptions plus domain labels, and the latter with `ler_arquivo` renamed to `mostrar_arquivo`.
+- **Not found (B04).** When the model says the text does not answer (`nao_encontrado`), the answer is now "not found" even if the model listed facts; they were context, not an answer.
+- **Sources (B17).** Each source now names the Markdown section that code finds for the quoted line, for example `Fonte: ROADMAP.md, linha 16 (seção «Fase 3 — Revisão espaçada»)`. The scenario checks the fact, the quote and that section.
+- **Discarded quotes (B03, B05).** Round 1 recorded only how many quotes were discarded. Discarded claims are now kept in the capability result for diagnosis only: they never reach the answer, the history or the orchestrator. Matching also accepts a quote with a few words left out or changed, if 90% of its words appear in order within a window at most 1.5 times its length. A paraphrase is still rejected.
+- **Truncated output (calibration).** Two interpretations reached the 1,024-token output limit and returned cut-off JSON, which was shown as a failure. The schema now bounds the number of claims and their length, and a cut-off reply keeps the complete claims, with a note.
+
+**Calibration** (`--calibrar`, round 1). Real ratio: 3.1 to 3.7 characters per token, so the guard's 2.5 holds with room to spare. A generic summary of the long manual with 3 documents used 2,964, 3,971 and 5,014 input tokens at 8,000, 12,000 and 16,000 characters, at 14 to 22 s, and found the limitations section in every complete reply. A specific question sent only the matching sections (227 characters of the manual), using 560 to 920 tokens in 3 s, whatever the budget. Two-document generic summaries at 8,000 and 12,000 characters hit the output limit (the truncation fix above). Decision: keep 12,000 characters and 3 documents. 16,000 fits the window (5,014 + 1,024 < 8,192), but it brought no gain in these tests, and the guard keeps the margin.
+
+Comparison with delivery A: an orchestrator call now carries about 2,025 input tokens (A: about 1,800 with 7 capabilities, so about 225 more with the eighth capability). A Knowledge request adds one call of 500 to 800 input tokens for short documents (up to about 4,000 for a long one) and 3 to 15 s, depending mostly on the output length.
+
+**Round 2** (2026-12-17, commit `007015b`, same environment; tests on Windows: 240 passed, 4 skipped).
+
+Orchestrator choice (`selecao.py`, 18 requests, first call only):
+
+| Variant | Interpret (10) | Show (5) | Composite (3) | Total | Input tokens |
+| --- | --- | --- | --- | --- | --- |
+| V0: round 1 descriptions | 4 | 5 | 1 | 10/18 | 2,026 |
+| V1: new descriptions (kept) | 9 | 5 | 2 | 16/18 | 2,055 |
+| V2: V1 + domain labels | 8 | 5 | 2 | 15/18 | 2,057 |
+| V3: V2 + `ler_arquivo` renamed `mostrar_arquivo` | 7 | 5 | 1 | 13/18 | 2,058 |
+
+The contract wording alone moved interpretation requests from 4/10 to 9/10 without hurting display requests (5/5 in every variant). Domain labels and the rename made it worse: with them, "Resuma o README.md" became a file search. V1 stays. Its two misses are "Explique o propósito do documento notas_estudo.txt" (`info_arquivo`) and "Encontre o README.md e explique o propósito do projeto" (only `buscar_arquivos`, in every variant).
+
+B scenarios: 19 of 24 at 3/3 (B01, B11 and B12 now pass). Failures: B02 0/3 (`info_arquivo`), B13 0/3 (search only), B13b 1/3 (`info_arquivo` only), B17 0/3 (the second analysis discarded 4 quotes and could not confirm an answer), B05 2/3 (partial). B04 now says "not found" 3/3. No discarded quote in B03, B05 or B06 after the word-level matching.
+
+Regression: delivery A 16 of 17 (A07 0/3, already 0/3 in round 1 at `817d1bb`, so it came with the eighth capability: after reading README.md, "Qual é o tamanho deste arquivo?" ended in the default question with no size query); S2 9 of 9.
+
+Changes for round 3:
+
+- **Composite requests that only locate a named document (B02, B13, B13b).** The selection data show the model stops at the first, deterministic part. Delivery A's completeness check now also runs when the request names a file and only file capabilities that do not read content ran (`reads_content` marks `ler_arquivo` and `interpretar_documentos` in the registry). It is the same short call, without history, offering the capabilities plus `concluir`. Cost: one extra call (about 2,000 input tokens) on requests that name a file and only search for it or ask for its metadata. Requests that read or interpret it, and requests that name no file, cost nothing extra.
+- **A07.** With the larger tool list, the model answered the size from the history summary of the earlier read. A value written without a query never reaches the person, so the default question was shown. Now, if the model answers with a value in a session that already ran queries, it gets one message saying that values come only from a query run now. Then the completeness check of delivery A runs as before. A request without earlier queries behaves as before.
+- **B17 (stale context).** In the second analysis the interpretation call still received the previous Knowledge answer ("Fase 3 pendente") about the old version of the document. The model treated it as contradicting the new text and copied its source notes ("(ROADMAP.md, linha 16 ...)") into the quotes, so all 4 quotes were discarded. Each consulted document now carries a content hash; the previous answer is sent only if none of the documents it covered has changed (`contexto_anterior`: `usado`, `omitido_documento_alterado` or `ausente` in the metrics), and it no longer carries line or section references.
+- **B05 (quotes prefixed by the section title).** One run discarded "Fase 1 — Base: Situação: concluída.": the model glued the section title to a line further down. A quote whose prefix before `:` equals a section title is now looked up only inside that section, so the same line in another section does not count.
+
+**Round 3** (2026-12-18, commit `c5ba7d2`; tests on Windows: 248 passed, 4 skipped): B 21 of 24 at 3/3, delivery A 17 of 17 (A07 fixed, 4 calls), S2 9 of 9. B17, B05 and B13b now pass. Remaining: B02 0/3 (the completeness check ran but added `ler_arquivo`, so the raw text was shown instead of an explanation), B13 0/3 (the check ran another `buscar_arquivos`), B06 2/3 (to analyze). Orchestrator input stayed at about 2,050 tokens; the check, where it runs, costs about 1,900 more.
+
+Changes for round 4: `buscar_arquivos` and `info_arquivo` now say in their contracts that they only locate or describe and do not read or explain the content. The completeness check, when the request names a file and nothing read content, states that as a fact built from the registry ("Nenhuma delas leu nem interpretou o conteúdo de arquivos."). `selecao.py` now compares the round 2–3 descriptions with these (21 requests, including "Encontre o STATUS.md e diga o que falta fazer", a pure size question and a pure search).
+
+**Round 4** (2026-12-18, commit `ccf611d`; tests on Windows: 249 passed, 4 skipped). The new search and metadata contracts made things worse. Orchestrator choice fell from 18/21 (V1) to 15/21 (V4). B01 and B11 dropped to 0/3, B13b to 1/3 and B03 to 2/3. In delivery A, A08 and A13 fell to 0/3. S2 stayed 9 of 9. The completeness note did help: B13 passed 3/3 and B06 3/3. In B02 the check now added `interpretar_documentos` after `info_arquivo`, and the facts were correct. It still failed because the criterion allowed only the interpretation.
+
+Changes for round 5:
+
+- **V4 rejected.** `buscar_arquivos` and `info_arquivo` are back to their original descriptions. Telling the model what a capability does *not* do pulled requests away from the others. `selecao.py` keeps V4 as the rejected variant, for the record.
+- **Content note kept.** The completeness check still says, as a fact built from the registry, that nothing read the content. That is the change that fixed B13.
+- **B02 criterion.** The scenario now accepts one extra metadata query (`info_arquivo`) before the interpretation, as long as the interpretation runs and the answer is grounded. This is a looser criterion, written down here on purpose: the extra call costs about 0.5 s and reads no content.
+
+**Round 5** (2026-12-18, commit `231f858`; tests on Windows: 249 passed, 4 skipped): B 22 of 24 at 3/3, delivery A 17 of 17, S2 9 of 9. Going back to V1 restored B01, B11, B13b, A08 and A13. B02 passes 3/3 under the criterion above. Two scenarios still fail:
+
+- B13 0/3. The orchestrator searched for `*.md`, and then the completeness check searched again for `README.md`, so the interpretation never ran. With the V4 contracts it had passed 3/3. The registry note alone does not stop the model from choosing to locate the file a second time.
+- B03 2/3. In one run the claim about DEC-2 quoted `llama3.2:3.2`, which is not in the text. The code discarded the claim, so only DEC-1 was shown. The quote check worked as designed. The miss is a model hallucination, which no code can prevent, so it is recorded here.
+
+Change for round 6: when the check runs only because the request names a file and nothing read its content, it offers only the capabilities marked `reads_content` (`ler_arquivo`, `interpretar_documentos`) plus `concluir`. A check triggered by the session history (A10b) still offers every capability. This is a structural rule built from the registry. It uses no keywords. Its cost is the same call as before.
+
+**Round 6** (2026-12-18, commit `3d70a5e`; tests on Windows: 251 passed, 4 skipped): B 22 of 24 at 3/3, delivery A 17 of 17, S2 9 of 9, the same totals as round 5. In B13 the check now reads content, but it chooses `ler_arquivo("README.md")` instead of `interpretar_documentos`, so the person gets the search result and the raw README, not an explanation (0/3). The reduced tool list also made the check cheaper: B02 went from 4,480 to 3,843 input tokens, and B13b from 4,000 to 3,974. This verification still adds a model call on named-file requests that only located or inspected metadata without reading content; the recorded extra input is roughly 1,900–2,050 tokens where the full catalog is offered, with a lower total under the reduced `reads_content` subset. Distinguish this trigger from the earlier history-based completeness check. B03 2/3 again: one run quoted `llama3.2:3_3` (the document says `3b`), and the code discarded the claim.
+
+Choosing between showing and interpreting a file is left to the model. Picking `interpretar_documentos` from the verb in "explique" would be exactly the kind of keyword rule the review ruled out, so B13 is recorded as a limitation (below).
+
+
+### Known limitations
+
+- A matched quote proves the text exists in the source, not that the model read it correctly; B03b measures one such case. Semantic fidelity is checked by the scenario criteria, not by code.
+- Section selection uses the question's words (5-character stems, no synonyms). When no section matches, the start of every section is sent, which covered B12c. When some other section shares a word with the question, the right one can be left out. No RAG or embeddings in this delivery.
+- If any document of a request is refused (missing, outside, protected), the whole interpretation stops.
+- Composite requests that first locate a file and then ask about it ("Encontre o README.md e explique o propósito", B13) are not completed by `qwen3:4b-instruct-2507`. The orchestrator stops after the search. The completeness check reads the file, but it shows the raw text instead of interpreting it. The person sees the file and can ask again. "Explique o README.md" alone works (B01, B13b).
+- The model sometimes alters a quote, for example `3b` became `3.2` or `3_3` in B03, 1 run in 3 in rounds 5 and 6. The code discards the claim, so the answer misses that fact but states nothing false.
+- One interpretation per request: if the model splits a comparison into two calls, the second is refused with a message.
+
 ## Next step
 
-Review S3 delivery A again after the A10b and A13 fixes. Knowledge (delivery B) starts only after that review. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Delivery B (PR #14) review accepted D-014 with its documented limitations and the additional completeness-verification cost. Validation is closed after round 6: B 22 of 24 at 3/3, delivery A 17 of 17, S2 9 of 9; B13 and B03 remain limitations. This is acceptance with exceptions, not a claim that all B scenarios passed. Delivery C starts only after PR #14 is merged. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).

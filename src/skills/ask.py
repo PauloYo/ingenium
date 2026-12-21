@@ -15,7 +15,7 @@ def _agent():
 
 @command("ask", takes_args=True)
 def ask(request=""):
-    """Conversa com o agente sobre memória, disco ou arquivos da pasta atual (lembra a sessão): ask <pedido>."""
+    """Conversa com o agente sobre memória, disco, arquivos e documentos da pasta atual (lembra a sessão): ask <pedido>."""
     if not request.strip():
         print("Uso: ask <pedido>. Exemplo: ask Quanto de memória estou usando?")
         return

@@ -5,7 +5,7 @@ argumentos contra o esquema declarado e a regra `validate` da capacidade *antes*
 a função. Não depende do cliente do modelo nem conhece capacidades específicas.
 """
 
-JSON_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "object": dict}
+JSON_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "object": dict, "array": list}
 
 
 class RejectedCall(Exception):
@@ -35,16 +35,25 @@ def _validate_arguments(name, schema, arguments):
         expected = JSON_TYPES[properties[key]["type"]]
         if isinstance(value, bool) and expected is not bool or not isinstance(value, expected):
             raise RejectedCall(f"{name}: '{key}' deve ser {properties[key]['type']}")
+        items = properties[key].get("items")
+        if expected is list and items:
+            item_type = JSON_TYPES[items["type"]]
+            if any(isinstance(item, bool) and item_type is not bool or not isinstance(item, item_type) for item in value):
+                raise RejectedCall(f"{name}: os itens de '{key}' devem ser {items['type']}")
     return arguments
 
 
 class Executor:
-    def __init__(self, allowed=None, capabilities=None):
+    """`services`: recursos que o agente oferece a capacidades que os declaram em `services` no registro
+    (por exemplo, o cliente do modelo para a Knowledge). O executor só repassa; não sabe o que são."""
+
+    def __init__(self, allowed=None, capabilities=None, services=None):
         if capabilities is None:
             from capabilities import CAPABILITIES as capabilities  # import tardio: as capacidades usam Refused
         self.capabilities = capabilities
         self.allowed = set(allowed if allowed is not None else self.capabilities)
         self.log = []  # uma entrada por pedido de chamada, aceita ou recusada
+        self.services = dict(services or {})
 
     def execute(self, name, arguments=None):
         capability = {}
@@ -55,9 +64,17 @@ class Executor:
             if capability.get("read_only") is not True:
                 raise RejectedCall(f"{name}: só capacidades somente leitura podem rodar")
             arguments = _validate_arguments(name, capability["parameters"], arguments)
+            limit = capability.get("max_per_request")
+            if limit is not None and sum(e["name"] == name and e["executed"] for e in self.log) >= limit:
+                raise Refused(capability.get("limit_message") or f"{name}: limite de {limit} execução(ões) por pedido.")
             if capability.get("validate"):
                 capability["validate"](arguments)  # regra de domínio que o esquema JSON não expressa
-            result = capability["function"](**arguments)  # a função repete as verificações de segurança
+            needed = capability.get("services", ())
+            missing = [service for service in needed if service not in self.services]
+            if missing:
+                raise RejectedCall(f"{name}: recurso indisponível: {', '.join(missing)}")
+            extra = {service: self.services[service] for service in needed}
+            result = capability["function"](**arguments, **extra)  # a função repete as verificações de segurança
         except RejectedCall as error:
             self.log.append(
                 {
