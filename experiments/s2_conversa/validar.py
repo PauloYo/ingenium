@@ -5,10 +5,13 @@ Uso (a partir da raiz do repositório):
 
 Cada cenário usa uma sessão nova (`Agent` novo). Conta as consultas feitas por capacidade
 pelo registro do executor e imprime uma tabela em Markdown; sai com código 1 se algum falhar.
+Grava em experiments/s2_conversa/resultados/ um JSON com as chamadas ao modelo por papel de cada
+execução (S3 Entrega C: taxa de disparo da verificação de completude em todas as suítes).
 Só biblioteca padrão + código de src/.
 """
 
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
@@ -99,17 +102,30 @@ def main():
     print(f"Modelo: {client.model}\n")
     print("| Cenário | Passou | Tempo mediano | Última resposta |\n| --- | --- | --- | --- |")
     falhou = False
+    bruto = []
     for nome, funcao in CENARIOS:
         passou, tempos, texto = 0, [], ""
         for _ in range(args.repeticoes):
             inicio = time.time()
-            result, ok, _ = funcao(Agent(client))
+            antes = len(client.usage)
+            ag = Agent(client)
+            result, ok, _ = funcao(ag)
             tempos.append(time.time() - inicio)
             passou += ok
             texto = result.text.replace("|", "/").replace("\n", " ")
+            uso = client.usage[antes:]
+            bruto.append(
+                {"cenario": nome, "ok": bool(ok), "segundos": round(tempos[-1], 2), "papeis": list(ag.call_roles),
+                 "tokens_entrada": [u.get("tokens_entrada") for u in uso]}
+            )
         falhou |= passou != args.repeticoes
         tempos.sort()
         print(f"| {nome} | {passou}/{args.repeticoes} | {tempos[len(tempos) // 2]:.1f} s | {texto} |")
+    destino = Path(__file__).resolve().parent / "resultados"
+    destino.mkdir(parents=True, exist_ok=True)
+    arquivo = destino / f"{time.strftime('%Y%m%d-%H%M%S')}-{client.model.replace(':', '_')}.json"
+    arquivo.write_text(json.dumps({"modelo": client.model, "execucoes": bruto}, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\nJSON bruto: {arquivo}")
     sys.exit(1 if falhou else 0)
 
 

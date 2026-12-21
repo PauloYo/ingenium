@@ -202,19 +202,27 @@ def main():
             for _ in range(args.repeticoes):
                 antes = len(client.usage)
                 inicio = time.perf_counter()
-                results, ok = funcao(Agent(client))
+                ag = Agent(client)
+                results, ok = funcao(ag)
                 tempo = time.perf_counter() - inicio
                 uso = client.usage[antes:]
+                papeis = {}
+                for papel, u in zip(ag.call_roles, uso):  # tokens por papel (S3 Entrega C: custo da verificação)
+                    item = papeis.setdefault(papel, {"chamadas": 0, "tokens_entrada": 0, "tokens_saida": 0})
+                    item["chamadas"] += 1
+                    item["tokens_entrada"] += u.get("tokens_entrada") or 0
+                    item["tokens_saida"] += u.get("tokens_saida") or 0
                 passou += bool(ok)
                 execucoes.append(
                     {
                         "ok": bool(ok),
                         "segundos": round(tempo, 2),
                         "chamadas_modelo": sum(r.model_calls for r in results),
+                        "por_papel": papeis,
                         "tokens_entrada": sum(u["tokens_entrada"] or 0 for u in uso) if uso else None,
                         "tokens_saida": sum(u["tokens_saida"] or 0 for u in uso) if uso else None,
                         "turnos": [
-                            {"tipo": r.kind, "origem": r.source, "texto": r.text,
+                            {"tipo": r.kind, "origem": r.source, "texto": r.text, "chamadas_por_papel": r.calls_by_role,
                              "log": [{k: e.get(k) for k in ("name", "domain", "arguments", "executed", "refused", "error")} for e in r.log]}
                             for r in results
                         ],
