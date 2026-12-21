@@ -35,6 +35,9 @@ def _validate_arguments(name, schema, arguments):
         expected = JSON_TYPES[properties[key]["type"]]
         if isinstance(value, bool) and expected is not bool or not isinstance(value, expected):
             raise RejectedCall(f"{name}: '{key}' deve ser {properties[key]['type']}")
+        allowed = properties[key].get("enum")
+        if allowed is not None and value not in allowed:
+            raise RejectedCall(f"{name}: '{key}' deve ser um destes valores: {', '.join(map(str, allowed))}")
         items = properties[key].get("items")
         if expected is list and items:
             item_type = JSON_TYPES[items["type"]]

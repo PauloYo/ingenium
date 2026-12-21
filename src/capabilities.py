@@ -32,7 +32,9 @@ Adicionar uma capacidade é adicionar uma entrada aqui; o agente e o executor n�
 import os
 
 import filesystem as fs
+import git_local
 import knowledge
+import project
 from diagnostics import disk_info, memory_info
 from execution import RejectedCall
 
@@ -40,6 +42,7 @@ DOMAINS = {
     "diagnostico": "diagnóstico do computador (memória RAM e espaço em disco)",
     "arquivos": "arquivos e pastas, somente leitura, dentro das pastas autorizadas",
     "conhecimento": "interpretação do conteúdo de documentos de texto e Markdown (resumir, explicar, comparar)",
+    "desenvolvimento": "projetos de software locais, somente leitura (estrutura, manifestos, Git e código)",
 }
 
 
@@ -311,5 +314,52 @@ CAPABILITIES = {
         "render": knowledge.render,
         "summarize": knowledge.summarize,
         "followup": knowledge.followup,
+    },
+    "analisar_projeto": {
+        "domain": "desenvolvimento",
+        "description": (
+            "Analisa o projeto de software da pasta atual (ou da pasta indicada) pelos manifestos e pela estrutura: "
+            "tipo de projeto, dependências e versão declaradas, comandos e scripts declarados, linguagens, pontos de "
+            "entrada, testes e documentação. Não executa nada."
+        ),
+        "parameters": {"type": "object", "properties": {"caminho": _FOLDER}, "required": []},
+        "returns": (
+            "pasta, reconhecido, manifestos[arquivo, ecossistema, producao, desenvolvimento, comandos, "
+            "pontos_entrada, versao_linguagem], linguagens, pontos_entrada_detectados, testes, documentacao, estrutura"
+        ),
+        "read_only": True,
+        "validate": fs.check_folder,
+        "grounded": ("caminho",),
+        "function": project.analyze,
+        "render": project.render,
+        "summarize": project.summarize,
+    },
+    "consultar_git": {
+        "domain": "desenvolvimento",
+        "description": (
+            "Consulta o repositório Git local da pasta atual (ou indicada), somente leitura. consulta: 'branch' "
+            "(branch e commit atuais), 'estado' (arquivos modificados, preparados para commit e não rastreados), "
+            "'commits' (últimos commits) ou 'alteracoes' (linhas adicionadas e removidas por arquivo)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "consulta": {"type": "string", "enum": ["branch", "estado", "commits", "alteracoes"]},
+                "quantidade": {
+                    "type": "integer",
+                    "description": f"Só para commits: quantos (1 a {git_local.MAX_COMMITS}). Padrão {git_local.DEFAULT_COMMITS}.",
+                },
+                "arquivo": {"type": "string", "description": "Opcional, para commits ou alteracoes de um arquivo citado."},
+                "caminho": _FOLDER,
+            },
+            "required": ["consulta"],
+        },
+        "returns": "consulta, raiz, branch[head, oid, upstream], staged, unstaged, nao_rastreados, commits, protegidos_omitidos",
+        "read_only": True,
+        "validate": git_local.check_query,
+        "grounded": ("caminho", "arquivo"),
+        "function": git_local.query,
+        "render": git_local.render,
+        "summarize": git_local.summarize,
     },
 }

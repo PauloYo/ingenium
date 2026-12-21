@@ -14,7 +14,8 @@ Política (D-013), restritiva por padrão:
   `node_modules`...), e têm profundidade e número de itens limitados.
 - Leitura só de texto: extensão ou nome conhecido, sem byte nulo, UTF-8, até `MAX_READ_BYTES`; o
   conteúdo mostrado por `read_file` é cortado em `MAX_READ_CHARS`. O conteúdo é dado, nunca instrução.
-- Outros domínios (Knowledge, S3 Entrega B) leem pela interface `read_text`, com a mesma política.
+- Outros domínios leem pela interface `read_text` e varrem pela `walk_files`, com a mesma política
+  (Knowledge, S3 Entrega B; Developer, S3 Entrega C).
 
 Nada neste módulo cria, altera, move ou apaga arquivos. Recusas são `Refused`, com uma mensagem
 que pode ser mostrada à pessoa.
@@ -42,9 +43,9 @@ TEXT_EXTENSIONS = {
     ".txt", ".md", ".markdown", ".rst", ".csv", ".tsv", ".log", ".json", ".jsonl", ".toml", ".yaml", ".yml",
     ".ini", ".cfg", ".conf", ".xml", ".html", ".htm", ".css", ".py", ".pyi", ".js", ".mjs", ".ts", ".tsx",
     ".jsx", ".java", ".kt", ".c", ".h", ".cpp", ".hpp", ".cs", ".go", ".rs", ".rb", ".php", ".sh", ".ps1",
-    ".bat", ".cmd", ".sql", ".lock", ".ino",
+    ".bat", ".cmd", ".sql", ".lock", ".ino", ".csproj",
 }
-TEXT_NAMES = {"readme", "license", "makefile", "dockerfile", "changelog", ".gitignore", ".python-version"}
+TEXT_NAMES = {"readme", "license", "makefile", "dockerfile", "changelog", ".gitignore", ".python-version", "go.mod"}
 # Pastas de dependências e caches: aparecem na listagem, mas buscas e "maiores arquivos" não entram nelas
 # (são grandes, geradas por ferramentas e esgotariam o limite de itens antes dos arquivos da pessoa).
 SKIPPED_IN_SCANS = {".venv", "venv", "node_modules", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox"}
@@ -283,6 +284,19 @@ def file_info(caminho):
     else:
         result.update(tamanho_bytes=info.st_size, extensao=path.suffix.lower(), texto=is_text_name(path))
     return result
+
+
+def walk_files(caminho=None):
+    """Interface de varredura do Filesystem, para outros domínios (Developer).
+
+    Arquivos regulares sob a pasta autorizada, com a mesma política das buscas (sem links, sem nomes
+    protegidos, sem pastas de dependências e caches, profundidade e itens limitados). Devolve `pasta`
+    (resolvida), `arquivos` (lista de (caminho relativo POSIX, tamanho em bytes), em ordem) e `limite_atingido`.
+    """
+    folder = resolve(caminho, "dir")
+    files, limited = _walk(folder)
+    found = sorted(((rel, _size(entry)) for entry, rel in files), key=lambda item: item[0].lower())
+    return {"pasta": folder, "arquivos": found, "limite_atingido": limited}
 
 
 def read_text(caminho):
