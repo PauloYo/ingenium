@@ -2,6 +2,7 @@
 
 Uso (a partir da raiz do repositório):
     uv run --locked python experiments/s3_developer/consolidar.py ARQUIVO.json [ARQUIVO.json ...]
+    (aceita padrões como experiments/*/resultados/*.json, também no PowerShell)
 
 Aceita os JSON gravados por experiments/s2_conversa, s3_filesystem, s3_knowledge e s3_developer (validar.py).
 Para cada arquivo: execuções, aprovadas, taxa de disparo da verificação de completude (execuções com ao
@@ -9,6 +10,7 @@ menos uma chamada de papel "verificacao"), custo médio por disparo (tokens de e
 chamadas ao modelo por execução e latência (mediana, P95 e máxima). Só biblioteca padrão.
 """
 
+import glob
 import json
 import sys
 from pathlib import Path
@@ -44,8 +46,11 @@ def execucoes(data):
 def main():
     print("| Arquivo | Execuções | Aprovadas | Disparo da verificação | Tokens por disparo (média) | Chamadas por execução | Latência mediana | P95 | Máxima |")
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
-    for nome in sys.argv[1:]:
+    nomes = [n for arg in sys.argv[1:] for n in (sorted(glob.glob(arg)) or [arg])]
+    for nome in nomes:
         data = json.loads(Path(nome).read_text(encoding="utf-8"))
+        if "execucoes" not in data and "cenarios" not in data:
+            continue  # seleção ou calibração: não são execuções de cenários
         runs = list(execucoes(data))
         disparos = [r for r in runs if r[2].get("verificacao")]
         custo = [r[3] for r in disparos if r[3]]

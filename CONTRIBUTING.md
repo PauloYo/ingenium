@@ -44,6 +44,10 @@ O agente do `ask` só pede o que está no registro de capacidades, `src/capabili
 
 Campos opcionais para capacidades que dependem do modelo (como `interpretar_documentos`, da Knowledge): `services` (recursos que o agente fornece pelo executor, por exemplo `modelo`; o modelo orquestrador nunca os passa como argumento), `max_per_request` e `limit_message` (quantas vezes roda por pedido) e `followup` (resumo repassado só à próxima execução da mesma capacidade). Uma capacidade que lê arquivos usa a interface do Filesystem (`read_text`, `check_file`), nunca `open` direto. Se ela chama o modelo, a chamada é isolada (sem ferramentas e sem o histórico) e o `summarize` não pode levar conteúdo de documento nem texto do modelo ao histórico.
 
+Outros campos do registro: `locates: True` marca capacidades que só localizam ou inspecionam metadados de arquivos (`listar_pasta`, `buscar_arquivos`, `maiores_arquivos`, `info_arquivo`, `localizar_codigo`); quando um pedido cita um arquivo e só elas rodaram, o agente faz a verificação de completude. `reads_content: True` marca as que leem conteúdo. Parâmetros de texto com valores fixos usam `enum` no esquema; o executor recusa valores fora da lista. Para percorrer uma pasta autorizada, use `filesystem.walk_files`; para ler, `filesystem.read_text`.
+
+O Git só é chamado por `src/git_local.py` (`Repository.run`), que inspeciona o `.git`, usa o executável confiável, o ambiente mínimo e os limites de tempo e saída. Não chame `subprocess` com `git` em outro módulo, não passe `safe.directory` e não amplie a lista de configurações aceitas sem um teste com canário em `tests/test_git_local.py` provando que nada executa. Nenhuma capacidade pode escrever, buscar no remoto, executar código do projeto ou rodar testes.
+
 As capacidades de arquivos só leem dentro das pastas autorizadas: a pasta onde o Ingenium foi iniciado ou as definidas em `INGENIUM_FS_ROOTS` (separadas por `;` no Windows). Veja a D-013 em [DECISIONS.md](docs/DECISIONS.md).
 
 ## Roteiro de validação (instalar, executar e estender)
@@ -79,7 +83,12 @@ uv run --locked python experiments/s3_filesystem/validar.py --repeticoes 3
 uv run --locked python experiments/s3_knowledge/validar.py --repeticoes 3
 uv run --locked python experiments/s3_knowledge/validar.py --calibrar
 uv run --locked python experiments/s3_knowledge/selecao.py
+uv run --locked python experiments/s3_developer/validar.py --repeticoes 3
+uv run --locked python experiments/s3_developer/selecao.py
+uv run --locked python experiments/s3_developer/consolidar.py "experiments/*/resultados/*.json"
 ```
+
+`experiments/s3_developer/selecao.py --offline` mede só o tamanho dos contratos das ferramentas (8, 9, 10 e 11 capacidades), sem chamar o modelo. O `validar.py` da Entrega C cria um repositório Git de teste numa pasta temporária, confere depois de cada execução que nada nele mudou e que um segredo plantado não aparece em nenhuma resposta nem no `rastro`. Rode os testes com o Git do sistema, sem wrappers no `PATH`, para que os canários de segurança tenham sentido.
 
 Cada script imprime uma tabela em Markdown, grava o JSON bruto em `resultados/` (fora do controle de versão) e sai com código 1 se algum cenário de aceite falhar. Cenários marcados como observação medem limites conhecidos e não contam para o aceite.
 

@@ -48,6 +48,6 @@ All of this is long-term vision only. The project starts with very small experim
 
 ## Scope
 
-In scope now: Genesis, the first phase (see [ROADMAP.md](ROADMAP.md)).
+In scope now: Synesis, the second phase (see [ROADMAP.md](ROADMAP.md)): a local model (through Ollama) understands requests and chooses read-only capabilities from distinct domains (system diagnostics, files, document and code interpretation, local Git), and code builds every answer from real results. Genesis (the CLI base) is complete.
 
-Out of scope now: LLMs, agent frameworks, hardware, dedicated servers and heavy infrastructure. These become relevant only when a real need appears.
+Out of scope now: agent frameworks without experimental justification, remote models, code execution or writes on the user's behalf, RAG and embeddings, persistent memory, hardware, dedicated servers and heavy infrastructure. These become relevant only when a real need appears.

@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) complete and merged (PR #12, 2026-12-17); delivery B (Knowledge) implemented and tested with a scripted model, real-model validation on Windows pending, awaiting review. Delivery C not started.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented and tested with a scripted model, real-model validation on Windows pending, awaiting review.**
 
 ## What works
 
@@ -281,6 +281,53 @@ Choosing between showing and interpreting a file is left to the model. Picking `
 - The model sometimes alters a quote, for example `3b` became `3.2` or `3_3` in B03, 1 run in 3 in rounds 5 and 6. The code discards the claim, so the answer misses that fact but states nothing false.
 - One interpretation per request: if the model splits a comparison into two calls, the second is refused with a message.
 
+## S3 — Delivery C: Developer (read-only)
+
+What delivery C adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decision D-015, proposed, in [DECISIONS.md](DECISIONS.md)). Everything is read-only: nothing runs project code, tests, installers or a shell, and no Git command can write, fetch or reach a remote.
+
+- `analisar_projeto(caminho)`, domain `desenvolvimento`, in `src/project.py`: languages by extension, manifests (`pyproject.toml`, `package.json`, `Cargo.toml`, `go.mod`, `requirements*.txt`, `*.csproj`) with the line of each item, entry points (manifest scripts and Python main guards found by `ast`), tests, docs and structure. Each item says whether it is declared (manifest), detected (file found) or probable (heuristic).
+- `consultar_git(consulta, quantidade, arquivo, caminho)` in `src/git_local.py`: branch, working tree state, the last 0 to 20 commits (hash, date and an opaque subject that goes to the person, never to the orchestrator) and a summary of local changes, staged (HEAD to index) apart from unstaged (index to working tree).
+- `localizar_codigo(simbolo, caminho)` in `src/code_nav.py`: definitions, imports and uses of a symbol. Python goes through `ast` (labeled "analysis"); other languages fall back to a textual search labeled as such.
+- Knowledge extended to code and diffs: `interpretar_documentos` accepts `simbolo` (code selected by the AST outline, the definition first) and `alteracoes` (file names from the local diff, or `["*"]`). Quotes in code and diffs must match exactly after whitespace normalization; identifiers, numbers, operators and negation cannot change. The answer states that nothing ran, so it proves neither that the code works nor that tests pass.
+- Registry marker `locates` replaces the fixed `{"arquivos"}` domain in the completeness check (equivalence covered by a test). `consultar_git` uses an `enum` that the Executor now validates.
+- `rastro` command: the capabilities, arguments (free text omitted), decisions and model calls by role of the last `ask`, with control characters escaped.
+
+Git hardening (all enforced in code, independent of the model):
+
+| Rule | How |
+| --- | --- |
+| Inspect `.git` before running any git | Real directory inside an authorized root; refuses `commondir`, `objects/info/alternates`, `http-alternates`, `modules/`, `config.worktree`, `.gitmodules`, bare repos, format versions above 1, any `extensions.*` key (partial clones included) and links on `objects`, `refs`, `HEAD`, `index` |
+| Config allowlist | Positive list of keys (core whitelist, `remote.*`, `branch.*`, `user`, `pull`, `push`, `init`, `fetch`, `lfs`, `gui`); `include`/`includeIf`, filters, hooks, `fsmonitor`, `textconv`, external diff, pager and anything unknown refuse the repository |
+| Trusted executable | Absolute path from `PATH`, never inside the current folder or an authorized root; `safe.directory` is never passed |
+| Minimal environment | No inherited `GIT_*`; no system or global config; optional locks off; no lazy fetch; literal pathspecs; no protocol allowed |
+| Per-call overrides | `-c core.fsmonitor=false`, no external diff, no signatures, no textconv, `protocol.allow=never` and others |
+| Bounded execution | 5 s timeout, 200,000 bytes of stdout plus stderr counted during capture, process killed and reaped; config digest compared after the run |
+| Diff authorization before the diff | Paths from `status -z` (old and new names) filtered by D-013 before `git diff` is asked for one file at a time after `--`; protected and binary files never reach the diff |
+| Output | Control and bidirectional characters escaped in the CLI and in `rastro`; old commit contents are never read |
+
+Limits:
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| Commits per query | 0 to 20 (default 10) | `git_local.MAX_COMMITS` |
+| Files in a diff interpretation | 20 listed, up to 3 sources per Knowledge request | `git_local.MAX_DIFF_FILES`, `knowledge.MAX_DOCUMENTS` |
+| Symbol search | 400 files, 4 MB, 50 results | `code_nav` |
+| Project analysis | 10 manifests (depth 1), 40 items each, 200 Python files or 2 MB parsed | `project` |
+| Orchestrator tool contracts | 7,161 characters with the 8 capabilities of `fe6a516`; 9,684 with 11 (`selecao.py --offline`) | `experiments/s3_developer/selecao.py` |
+
+Automated tests: 356 passed, 2 skipped on Linux (60 Git security tests in `tests/test_git_local.py`, 43 in `tests/test_developer.py`; no existing test changed). The Git tests use canaries (a hook, `fsmonitor`, `textconv`, an external diff, a filter and an include) that must not run.
+
+### Real-model validation on Windows
+
+Pending. Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
+
+### Known limitations
+
+- Text outside Python is searched as text: no definitions or imports for other languages.
+- D-013 protects by name. A secret copied into a file with a common name is readable like any other file, by the Filesystem and in a diff.
+- Repositories with submodules, alternates, linked worktrees, partial clones, includes or any config key outside the allowlist are refused instead of partially supported.
+- On Windows, symbolic-link tests are skipped when the account cannot create links.
+
 ## Next step
 
-Delivery B (PR #14) review accepted D-014 with its documented limitations and the additional completeness-verification cost. Validation is closed after round 6: B 22 of 24 at 3/3, delivery A 17 of 17, S2 9 of 9; B13 and B03 remain limitations. This is acceptance with exceptions, not a claim that all B scenarios passed. Delivery C starts only after PR #14 is merged. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Delivery C (Developer) is implemented on branch `s3/developer` and awaits real-model validation on Windows and the maintainer's review. D-015 stays proposed until then. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
