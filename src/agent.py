@@ -42,6 +42,7 @@ import re
 from dataclasses import dataclass, field
 
 from capabilities import CAPABILITIES, DOMAINS
+import tracing
 from execution import Executor
 from model_client import clean_reply
 
@@ -362,6 +363,7 @@ class Agent:
         self.history = []  # turnos da sessão, só em memória: uma lista de mensagens por turno
         self.followups = {}  # por capacidade: resultado compacto repassado só à próxima execução dela
         self.call_roles = []  # papel de cada chamada ao modelo na sessão, na ordem
+        self.last_trace = None  # rastro do último pedido (comando `rastro`), montado pelo código
 
     def reset(self):
         self.history = []
@@ -411,8 +413,12 @@ class Agent:
 
     def ask(self, request):
         start = len(self.call_roles)
+        usage = getattr(self.client, "usage", None)
+        usage_start = len(usage) if isinstance(usage, list) else 0
         result = self._ask(request)
         roles = self.call_roles[start:]
+        usage = getattr(self.client, "usage", None)
+        self.last_trace = tracing.build(result.log, roles, usage[usage_start:] if isinstance(usage, list) else [], CAPABILITIES)
         result.model_calls = len(roles)
         result.calls_by_role = {role: roles.count(role) for role in dict.fromkeys(roles)}
         executed = [entry for entry in result.log if entry["executed"]] if result.kind == "answer" else []

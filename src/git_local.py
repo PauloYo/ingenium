@@ -695,6 +695,15 @@ def _file_line(item):
 
 
 def render(result):
+    if result.get("resumo"):  # versão do histórico: só referências
+        parts = [f"Consultei o Git em {result['raiz']} ({result['consulta']})"]
+        if result.get("branch") is not None or "commit" in result:
+            parts.append(f"branch {result.get('branch') or '(nenhuma)'}, commit {result.get('commit') or '(nenhum)'}")
+        if "arquivos_alterados" in result:
+            parts.append("arquivos alterados, em ordem: " + (", ".join(result["arquivos_alterados"]) or "nenhum"))
+        if "commits" in result:
+            parts.append("commits: " + (", ".join(result["commits"]) or "nenhum"))
+        return "; ".join(parts) + "."
     lines = [f"Repositório Git em {result['raiz']}:"]
     if "branch" in result:
         lines.append(_branch_line(result["branch"]))
@@ -755,7 +764,7 @@ def render(result):
 def summarize(result):
     """Para o histórico do orquestrador: só referências (branch, caminhos, contagens). Sem assuntos, autores
     nem conteúdo. Os caminhos ficam na ordem mostrada, para "o primeiro arquivo" ser inequívoco."""
-    summary = {"consulta": result["consulta"], "raiz": result["raiz"]}
+    summary = {"resumo": True, "consulta": result["consulta"], "raiz": result["raiz"]}
     branch = result.get("branch")
     if branch:
         summary["branch"] = clean(branch["head"], 100) if branch["head"] else None

@@ -216,6 +216,9 @@ def _where(item):
 
 def render(result):
     name = result["simbolo"]
+    if result.get("resumo"):  # versão do histórico: só referências
+        where = ", ".join(result["definicoes"]) or "definição não encontrada"
+        return f"Procurei '{name}' no código: {where}; arquivos: {', '.join(result['arquivos']) or 'nenhum'}."
     if not result["total"]:
         text = f"Não encontrei '{name}' no código de {result['pasta']} ({result['arquivos_lidos']} arquivo(s) de código lido(s))."
         if result["limite_atingido"]:
@@ -244,6 +247,7 @@ def render(result):
 def summarize(result):
     """Referências para o histórico: símbolo, contagens e onde está definido (arquivo e linha)."""
     return {
+        "resumo": True,
         "simbolo": result["simbolo"],
         "totais": result["totais"],
         "definicoes": [f"{d['arquivo']}:{d['linha']}" for d in result["definicoes"][:5]],

@@ -319,6 +319,9 @@ def _render_items(lines, title, manifest, items, total):
 
 
 def render(result):
+    if result.get("resumo"):  # versão do histórico: só referências
+        found = ", ".join(result["manifestos"]) or "nenhum manifesto"
+        return f"Analisei o projeto em {result['pasta']} ({found}; linguagens: {', '.join(result['linguagens']) or 'nenhuma'})."
     lines = [f"Projeto em {result['pasta']}:"]
     if not result["reconhecido"]:
         lines.append("Não reconheci um projeto de software aqui: não encontrei manifesto (pyproject.toml, package.json, "
@@ -370,6 +373,7 @@ def render(result):
 def summarize(result):
     """Só referências para o histórico: nada de listas de dependências nem textos de manifesto."""
     return {
+        "resumo": True,
         "pasta": result["pasta"],
         "reconhecido": result["reconhecido"],
         "manifestos": [m["arquivo"] for m in result["manifestos"]],
