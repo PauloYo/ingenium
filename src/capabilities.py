@@ -17,8 +17,11 @@ O modelo só vê o que está aqui e o executor só roda o que está aqui. Cada e
   quando o modelo quer responder sem consultá-lo (a existência nunca é inferida do nome).
 - `services` (opcional): recursos que o agente fornece pelo executor (o cliente do modelo e a memória de
   acompanhamento da sessão); o modelo nunca os passa como argumento.
-- `reads_content` (opcional): a capacidade lê o conteúdo de arquivos. Se um pedido cita um arquivo e só
-  rodaram capacidades de arquivos sem essa marca, o agente faz a verificação de completude.
+- `locates` (opcional): a capacidade localiza ou descreve arquivos, pastas ou código sem ler nem interpretar o
+  conteúdo. Se um pedido cita um arquivo e só rodaram capacidades com essa marca, o agente faz a verificação de
+  completude (o pedido pode ser "encontre X e explique").
+- `reads_content` (opcional): a capacidade lê o conteúdo de arquivos; na verificação disparada pela marca
+  `locates`, só essas capacidades são oferecidas.
 - `max_per_request` e `limit_message` (opcionais): quantas vezes a capacidade roda por pedido.
 - `followup` (opcional): versão compacta do resultado repassada só à próxima execução da mesma capacidade
   (nunca ao modelo orquestrador).
@@ -188,6 +191,7 @@ CAPABILITIES = {
         "parameters": {"type": "object", "properties": {"caminho": _FOLDER}, "required": []},
         "returns": "pasta, itens[nome, tipo, tamanho_bytes], total, ocultos, truncado",
         "read_only": True,
+        "locates": True,
         "validate": fs.check_folder,
         "grounded": ("caminho",),
         "function": fs.list_folder,
@@ -210,6 +214,7 @@ CAPABILITIES = {
         },
         "returns": "pasta, padrao, encontrados[caminho, tamanho_bytes], total, truncado, limite_atingido",
         "read_only": True,
+        "locates": True,
         "validate": fs.check_search,
         "grounded": ("caminho",),
         "function": fs.search_files,
@@ -231,6 +236,7 @@ CAPABILITIES = {
         },
         "returns": "pasta, arquivos[caminho, tamanho_bytes], analisados, limite_atingido",
         "read_only": True,
+        "locates": True,
         "validate": fs.check_top,
         "grounded": ("caminho",),
         "function": fs.largest_files,
@@ -242,6 +248,7 @@ CAPABILITIES = {
         "parameters": {"type": "object", "properties": {"caminho": _FILE}, "required": ["caminho"]},
         "returns": "caminho, nome, tipo, modificado_em, tamanho_bytes, extensao, texto (ou itens, para pasta)",
         "read_only": True,
+        "locates": True,
         "validate": fs.check_any,
         "grounded": ("caminho",),
         "checks_references": True,

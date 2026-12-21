@@ -466,15 +466,14 @@ class Agent:
 
         - A sessão já executou capacidades que o modelo não chamou agora: ele pode tê-las dado por
           respondidas (A10b).
-        - O pedido cita um arquivo pelo nome e o que rodou só localizou ou descreveu arquivos, sem que nenhuma
-          capacidade que lê o conteúdo (`reads_content` no registro) rodasse: o modelo pode ter atendido só
-          "encontre" em "encontre o README.md e explique" (B13, B13b, B02).
+        - O pedido cita um arquivo pelo nome e tudo o que rodou só localizou ou descreveu (marca `locates` no
+          registro), sem ler o conteúdo: o modelo pode ter atendido só "encontre" em "encontre o README.md e
+          explique" (B13, B13b, B02). O agente não conhece domínios: a marca vem do registro.
         """
         if self._skipped_from_history(log):
             return True
         now = {entry["name"] for entry in log if entry["executed"]}
-        domains = {CAPABILITIES.get(name, {}).get("domain") for name in now}
-        located_only = now and domains <= {"arquivos"} and not any(CAPABILITIES[n].get("reads_content") for n in now)
+        located_only = now and all(CAPABILITIES.get(n, {}).get("locates") for n in now)
         return bool(located_only and file_references(request))
 
     def _skipped_from_history(self, log):
