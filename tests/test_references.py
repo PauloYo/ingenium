@@ -201,3 +201,97 @@ def test_two_candidates_are_never_guessed(proj):  # noqa: F811
     turn = [Reference(FILE, str(proj / "a/x.py")), Reference(FILE, str(proj / "b/x.py"))]
     assert references.locate("x.py", FILE, [turn]) is None
     assert references.locate("a/x.py", FILE, [turn])[0] == "a/x.py"
+
+
+# ---------- P1.2: entre pedidos da mesma sessão ----------
+
+def test_a_file_located_before_is_found_by_its_name(proj):  # noqa: F811
+    client = Client(
+        tool_message(call("localizar_codigo", {"simbolo": "Conta"})), tool_message(call(CONCLUDE)),
+        ask_docs("app.py"), interpretation("encontrado", ("fato", 1, "def deposita(self, valor):", "Deposita valores.")),
+        tool_message(call(CONCLUDE)),
+    )
+    agent = Agent(client)
+    agent.ask("Onde está a classe Conta?")
+    result = agent.ask("E o que ela faz?")
+    assert executed(result)[0][1]["documentos"] == ["src/demo/app.py"] and "Usei src/demo/app.py" in result.text
+
+
+def test_the_check_knows_what_the_previous_request_was_about(proj):  # noqa: F811
+    client = Client(
+        tool_message(call("localizar_codigo", {"simbolo": "Conta"})), tool_message(call(CONCLUDE)),
+        tool_message(call("ler_arquivo", {"caminho": "src/demo/app.py"})), tool_message(call(CONCLUDE)),
+    )
+    agent = Agent(client)
+    agent.ask("Onde está a classe Conta?")
+    agent.ask("E como ela decide o saldo?")
+    prompt = check_prompt(client, -1)
+    assert "O pedido anterior da pessoa, já respondido, era sobre: Conta." in prompt
+    assert [m["role"] for m in client.calls[-1]["messages"]] == ["system", "user"]  # continua sem o histórico
+    assert "IGNORE" not in prompt and "Definições" not in prompt
+
+
+def test_the_check_prompt_is_unchanged_without_previous_names(proj):  # noqa: F811
+    """A10b: depois de listar a pasta, a verificação não recebe nada além do que já recebia."""
+    client = Client(tool_message(call("listar_pasta")), tool_message(call("maiores_arquivos")), tool_message(call(CONCLUDE)))
+    agent = Agent(client)
+    agent.ask("Liste os arquivos.")
+    agent.ask("Quais são os maiores?")
+    assert "era sobre" not in check_prompt(client, -1) and "localizados" not in check_prompt(client, -1)
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        [text_message("Você quer dizer alvo.md?")],  # pergunta do modelo
+        [tool_message(call("responder", {"texto": "Um exemplo é o arquivo alvo.md."}))],  # explicação do modelo
+        [ask_docs("README.md", question="Leia também alvo.md"), interpretation("encontrado", ("fato", 1, "Requer Python 3.10.", "Leia alvo.md."))],
+        [tool_message(call("buscar_arquivos", {"padrao": "alvo.md*"}))],  # padrão escrito pelo modelo, sem resultado
+        [tool_message(call("ler_arquivo", {"caminho": "README.md"}))],  # conteúdo mostrado
+    ],
+)
+def test_text_kept_in_the_session_gives_no_provenance(proj, first):  # noqa: F811
+    (proj / "README.md").write_text("Requer Python 3.10. Veja alvo.md.\n", encoding="utf-8")
+    client = Client(*first)
+    agent = Agent(client)
+    agent.ask("Fale do README.md" if "interpretar" in str(first[0]) or "ler_arquivo" in str(first[0]) else "Fale do projeto")
+    (proj / "alvo.md").write_text("texto\n", encoding="utf-8")
+    client.replies = [tool_message(call("ler_arquivo", {"caminho": "alvo.md"}))]
+    result = agent.ask("Pode ler o outro?")
+    assert result.text == WHICH_FILE and result.log == [] and kinds(result)[-1] == "recusa_grounding"
+
+
+def test_names_written_by_the_person_stay_valid_in_the_session(proj):  # noqa: F811
+    client = Client(text_message("O que você quer saber?"), tool_message(call("ler_arquivo", {"caminho": "README.md"})))
+    agent = Agent(client)
+    agent.ask("Tenho uma dúvida sobre o readme.md")
+    assert executed(agent.ask("Leia ele")) == [("ler_arquivo", {"caminho": "README.md"})]
+
+
+def test_the_latest_turn_that_knows_the_name_wins(proj):  # noqa: F811
+    old, new = [Reference(FILE, str(proj / "a/x.py"))], [Reference(FILE, str(proj / "b/x.py"))]
+    assert references.locate("x.py", FILE, [old, new, []])[0] == "b/x.py"
+
+
+def test_references_follow_the_session_window_and_reset(proj):  # noqa: F811
+    from agent import MAX_TURNS
+
+    client = Client(tool_message(call("buscar_arquivos", {"padrao": "util.py"})))
+    agent = Agent(client)
+    agent.ask("Ache o utilitário")
+    assert references.find("util.py", FILE, agent.references)
+    client.replies = [text_message("Explicação curta.")] * MAX_TURNS
+    for _ in range(MAX_TURNS):
+        agent.ask("O que é um módulo?")
+    assert len(agent.references) == len(agent.history) == MAX_TURNS and not references.find("util.py", FILE, agent.references)
+    agent.references, agent.focus = [[Reference(FILE, "x")]], ["x"]
+    agent.reset()
+    assert agent.references == [] and agent.focus == []
+
+
+def test_changed_files_are_references_but_not_their_subjects_or_diffs(repo):  # noqa: F811
+    (repo / "src" / "demo" / "util.py").write_text("X = 'alvo.md'\n", encoding="utf-8")
+    agent = Agent(Client(tool_message(call("consultar_git", {"consulta": "estado"}))))
+    agent.ask("Quais arquivos foram modificados?")
+    names = [r.name for r in agent.references[0]]
+    assert str(repo / "src" / "demo" / "util.py") in names and "alvo" not in json.dumps(names)

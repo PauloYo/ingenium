@@ -113,6 +113,12 @@ class _Roteirizado:
         return {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": nome, "arguments": argumentos}}]}
 
 
+class Historico(list):
+    """Os turnos anteriores e, desde o P1.2, as referências estruturadas que eles localizaram."""
+
+    referencias = ()
+
+
 def historico(turnos):
     """O histórico real da sessão depois dos turnos anteriores (executados de verdade, sem o modelo)."""
     ag = agent_module.Agent(None)
@@ -121,7 +127,9 @@ def historico(turnos):
         resultado = ag.ask(pedido)
         if [e["name"] for e in resultado.log if e["executed"]] != [nome]:
             raise RuntimeError(f"turno anterior não executou {nome}: {resultado.text[:200]}")
-    return ag.history
+    passado = Historico(ag.history)
+    passado.referencias = getattr(ag, "references", ())
+    return passado
 
 
 def perguntar(client, pedido, passado):

@@ -102,6 +102,7 @@ def viavel(chamadas, pedido, historico=(), na_pasta=True):
     atual, então a validação de caminhos também roda; sem isso, só esquema, grounding e limite são conferidos."""
     agente = Agent(None)
     agente.history = list(historico)
+    agente.references = list(getattr(historico, "referencias", ()))
     if agente._ungrounded([{"function": {"name": n, "arguments": a}} for n, a in chamadas], pedido) is not None:
         return False, "grounding"
     vezes = {}

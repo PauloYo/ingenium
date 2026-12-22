@@ -29,9 +29,11 @@ ao modelo. Uma operação de outro domínio não custa chamada extra ao modelo: 
 mais na mesma escolha. Argumentos marcados como `grounded` (nomes de arquivo e pasta) só são
 aceitos se o nome apareceu no pedido ou na sessão; senão o agente pede esclarecimento.
 
-Referências (P1.1): os arquivos, pastas e símbolos que as consultas deste pedido localizaram (`references.py`) também
-dão procedência a um nome, e dizem onde está um arquivo que a pessoa ou o modelo citou só pelo nome. O caminho
-encontrado passa pelo executor como qualquer outro: localizar um arquivo não autoriza lê-lo.
+Referências (P1.1 e P1.2): os arquivos, pastas e símbolos que as consultas deste pedido e dos turnos guardados na
+sessão localizaram (`references.py`) também dão procedência a um nome, e dizem onde está um arquivo que a pessoa ou o
+modelo citou só pelo nome. O caminho encontrado passa pelo executor como qualquer outro: localizar um arquivo não
+autoriza lê-lo. Um nome tem procedência só se a pessoa o escreveu ou se é uma referência: o texto do modelo e o da
+Knowledge, mesmo guardados no histórico, não contam.
 
 Knowledge (S3, Entrega B): `interpretar_documentos` é mais uma capacidade do registro. Ela recebe do
 agente, pelo executor, um cliente do modelo marcado com o papel "conhecimento" e a memória de
@@ -140,6 +142,7 @@ MEASURE_NUDGE = (
 )
 # Referências que a verificação de completude recebe: só nomes, montados pelo código, nunca resultados.
 FOUND = " Arquivos localizados por elas: {nomes}."
+PREVIOUS = " O pedido anterior da pessoa, já respondido, era sobre: {nomes}."
 MAX_NAMED = 5
 MAX_NAME_CHARS = 200
 LOCATED = "(Usei {caminho} para '{nome}', como localizado nesta conversa.)"
@@ -306,7 +309,7 @@ class _RoleClient:
 
 
 def _mentioned(value, haystack):
-    """True se o nome (último trecho do caminho) apareceu no pedido ou na sessão, ou se é a pasta atual."""
+    """True se a pessoa escreveu o nome (último trecho do caminho) nesta conversa, ou se é a pasta atual."""
     text = value.strip().replace("\\", "/").rstrip("/")
     if text in ("", ".", "*"):  # pasta atual; "*" = todas as alterações locais (não é um nome)
         return True
@@ -460,6 +463,8 @@ class Agent:
         self.max_rounds = max_rounds
         self.last_query = None  # (nome, argumentos) da última consulta executada na sessão
         self.history = []  # turnos da sessão, só em memória: uma lista de mensagens por turno
+        self.references = []  # referências estruturadas localizadas em cada turno de `history` (mesmas posições)
+        self.focus = []  # nomes conferidos (argumentos `grounded`) das consultas do último turno
         self.followups = {}  # por capacidade: resultado compacto repassado só à próxima execução dela
         self.call_roles = []  # papel de cada chamada ao modelo na sessão, na ordem
         self.last_trace = None  # rastro do último pedido (comando `rastro`), montado pelo código
@@ -471,6 +476,8 @@ class Agent:
     def reset(self):
         self.history = []
         self.last_query = None
+        self.references = []
+        self.focus = []
         self.followups = {}
 
     def _event(self, kind, **data):
@@ -516,6 +523,11 @@ class Agent:
             text = answer_from(compact)  # o texto lembrado também é o compacto (sem conteúdo de arquivo)
         turn.append({"role": "assistant", "content": text})
         self.history = (self.history + [turn])[-MAX_TURNS:]
+        self.references = (self.references + [references.collect(executed, CAPABILITIES)])[-MAX_TURNS:]
+        self.focus = [
+            value for entry in executed for key in _kinds(CAPABILITIES.get(entry["name"], {}))
+            for value in _grounded_values((entry["arguments"] or {}).get(key)) if value.strip() not in ("", ".", "*")
+        ]
 
     def ask(self, request):
         start = len(self.call_roles)
@@ -662,12 +674,13 @@ class Agent:
         ran = [entry for entry in executor.log if entry["executed"]]
         done = "; ".join(f"{e['name']} {json.dumps(e['arguments'] or {}, ensure_ascii=False)}" for e in ran)
         note = self._content_note(ran, request)
-        note += self._found_note(executor, request) if note else ""
+        unread = bool(note)
+        note += self._found_note(executor, request) if note else self._previous_note(executor, request)
         messages = [
             {"role": "system", "content": instructions()},
             {"role": "user", "content": CHECK.format(pedido=request, feito=done, nota=note)},
         ]
-        content_only = bool(note) and not self._skipped_from_history(executor.log)
+        content_only = unread and not self._skipped_from_history(executor.log)
         message = self._chat(messages, _check_tools(content_only), "verificacao")
         requested = message.get("tool_calls") if isinstance(message, dict) else None
         seen = {(e["name"], json.dumps(e["arguments"] or {}, sort_keys=True)) for e in ran}
@@ -706,9 +719,17 @@ class Agent:
         names = _names(references.display(path) for path in files)
         return FOUND.format(nomes=", ".join(names)) if names else ""
 
+    def _previous_note(self, executor, request):
+        """Do que tratava o pedido anterior, só pelos nomes conferidos. A verificação não leva o histórico, então sem
+        isso ela não sabe a que "ele" ou "essa função" se refere. Não entra quando o pedido já cita um arquivo."""
+        if file_references(request) or not self._skipped_from_history(executor.log):
+            return ""
+        names = _names(self.focus)
+        return PREVIOUS.format(nomes=", ".join(names)) if names else ""
+
     def _references(self, executor=None):
         """Referências estruturadas, por turno: as das consultas já executadas neste pedido vêm por último."""
-        return [references.collect(executor.log if executor else [], CAPABILITIES)]
+        return [*self.references, references.collect(executor.log if executor else [], CAPABILITIES)]
 
     def _with_references(self, name, arguments, executor):
         """Os argumentos com os nomes que uma referência localiza trocados pelo caminho dela. Nada é autorizado
@@ -741,10 +762,11 @@ class Agent:
         return found[2] if found else None
 
     def _ungrounded_detail(self, requested, request, executor=None):
-        """(capacidade, argumento, valor) do primeiro nome sem procedência, ou None: ninguém o citou e nenhuma
-        consulta deste pedido o localizou."""
+        """(capacidade, argumento, valor) do primeiro nome sem procedência, ou None: a pessoa não o escreveu nesta
+        conversa e nenhuma consulta o localizou."""
         turns = self._references(executor)
-        haystack = (request + "\n" + json.dumps(self.history, ensure_ascii=False)).lower().replace("\\\\", "/")
+        said = [message["content"] for turn in self.history for message in turn if message.get("role") == "user"]
+        haystack = "\n".join([request, *said]).lower().replace("\\", "/")
         for call in requested:
             name, arguments = _function(call)
             capability = CAPABILITIES.get(name) if isinstance(name, str) else None
