@@ -326,6 +326,11 @@ def _file_source(label, document, simbolo=None):
             header = next((i for i, part in enumerate(parts) if owner and part[2] == f"class {owner}"), None)
             if header is not None and header not in prefer:
                 prefer.append(header)
+            if parts[index][2] == f"class {parts[index][3]}":
+                # classe: o corpo dela são os métodos (seções próprias no outline); sem eles, só o cabeçalho
+                # "class X:" ia ao modelo (achado no bloco P0 do diagnóstico de 2026-12-22, C20)
+                prefix = f"{parts[index][3]}."
+                prefer.extend(i for i, part in enumerate(parts) if (part[3] or "").startswith(prefix) and i not in prefer)
         prefer.sort()
         if parts[0][2] == "módulo" and 0 not in prefer:
             prefer = [0, *prefer]  # a abertura do módulo (docstring e importações) dá o contexto da função

@@ -500,3 +500,15 @@ def test_trace_command_in_the_cli(monkeypatch, capsys):
     ask_skill._session.ask("O que é git?")
     rastro_skill.rastro()
     assert "Nenhuma capacidade foi pedida" in capsys.readouterr().out
+
+
+def test_explaining_a_class_sends_its_methods_not_only_the_header(proj):
+    """Achado no bloco P0 (2026-12-22): com simbolo=Conta, só a linha "class Conta:" ia ao modelo."""
+    client = Client(
+        tool_message(call("interpretar_documentos", {"simbolo": "Conta", "pergunta": "Como a classe Conta deposita?"})),
+        interpretation("encontrado", ("fato", 1, "def deposita(self, valor):", "Só deposita valores válidos.")),
+    )
+    result = Agent(client).ask("Explique a classe Conta.")
+    sent = client.calls[1]["messages"][-1]["content"]
+    assert "def deposita(self, valor):" in sent and "def saldo(self):" in sent
+    assert "Só deposita valores válidos." in result.text
