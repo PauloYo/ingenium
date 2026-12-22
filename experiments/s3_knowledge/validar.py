@@ -364,7 +364,21 @@ def ambiente(client):
         commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     except OSError:
         commit = None
-    return {"modelo": client.model, "ollama": ollama, "commit": commit, "sistema": platform.platform(), "python": platform.python_version()}
+    info = {"modelo": client.model, "ollama": ollama, "commit": commit, "sistema": platform.platform(), "python": platform.python_version()}
+    return {**info, **aquecer(client)}
+
+
+def aquecer(client):
+    """Uma chamada mínima antes dos cenários: separa o carregamento inicial do modelo da latência medida."""
+    inicio = time.perf_counter()
+    try:
+        client.chat([{"role": "user", "content": "ok"}], [], options={"num_predict": 1})
+    except Exception as error:  # noqa: BLE001 - o cenário seguinte mostra a falha do modelo
+        return {"aquecimento_s": None, "aquecimento_erro": str(error)[:200]}
+    finally:
+        if getattr(client, "usage", None):
+            client.usage.pop()  # o aquecimento não entra no custo dos cenários
+    return {"aquecimento_s": round(time.perf_counter() - inicio, 2)}
 
 
 def mediana(values):

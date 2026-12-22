@@ -99,7 +99,11 @@ def main():
     parser.add_argument("--repeticoes", type=int, default=3)
     args = parser.parse_args()
     client = OllamaClient(model=args.modelo)
-    print(f"Modelo: {client.model}\n")
+    inicio = time.perf_counter()
+    client.chat([{"role": "user", "content": "ok"}], [], options={"num_predict": 1})
+    client.usage.pop()  # aquecimento: separa o carregamento inicial do modelo da latência dos cenários
+    aquecimento = round(time.perf_counter() - inicio, 2)
+    print(f"Modelo: {client.model} (aquecimento {aquecimento} s)\n")
     print("| Cenário | Passou | Tempo mediano | Última resposta |\n| --- | --- | --- | --- |")
     falhou = False
     bruto = []
@@ -124,7 +128,7 @@ def main():
     destino = Path(__file__).resolve().parent / "resultados"
     destino.mkdir(parents=True, exist_ok=True)
     arquivo = destino / f"{time.strftime('%Y%m%d-%H%M%S')}-{client.model.replace(':', '_')}.json"
-    arquivo.write_text(json.dumps({"modelo": client.model, "execucoes": bruto}, ensure_ascii=False, indent=2), encoding="utf-8")
+    arquivo.write_text(json.dumps({"modelo": client.model, "aquecimento_s": aquecimento, "execucoes": bruto}, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nJSON bruto: {arquivo}")
     sys.exit(1 if falhou else 0)
 
