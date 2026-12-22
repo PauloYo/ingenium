@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented and tested with a scripted model, real-model validation on Windows pending, awaiting review.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 adjustments made after round 2, round 3 on Windows pending, awaiting review.**
 
 ## What works
 
@@ -326,12 +326,23 @@ Automated tests: 356 passed, 2 skipped on Linux (60 Git security tests in `tests
 - P0.1: grounding refusals (capability, argument, filtered value, stage), the reply channel and every recovery mechanism are in `AgentResult.events`/`channel`, in the `rastro` and in the validation JSON. Protected names show as `<nome protegido>`; free text stays omitted.
 - P0.2: C02, C05 and C25 run with the current folder in `area/`; H07 covers `../limpo`. Relative paths still resolve only from the current folder, and a missing relative name now says "na pasta atual (<folder>)".
 - P0.3: a complete serialized call in a strict format is normalized and validated like a structured call; a bare name is never executed.
-- P0.4: one domain-neutral retry for plain text without a tool; no chained retries; a failed retry never presents an unexecuted operation as done.
+- P0.4: one domain-neutral retry for plain text without a tool, **removed after the round 2 validation** (below); a reply that only names a tool never becomes a result.
 - P0.5: registry markers `describes` (`analisar_projeto`, `consultar_git`) and `target` (`localizar_codigo.simbolo`, `consultar_git.arquivo`, `info_arquivo.caminho`); the completeness check also runs after `info_arquivo` confirms a cited file. Expected cost: one verification call on requests that only locate or describe a cited resource, including "Onde está definida a função X?".
 - Found while testing P0.5 and fixed in its own commit: explaining a class sent only its `class X:` line to the model.
 - Validation: C14 now requires an interpretation; the generalization set H01–H11 (`validar.py --conjunto h`) was frozen before the P0 changes; every suite measures a warm-up call apart from scenario latency; `consolidar.py` reports recoveries, grounding refusals, warm-up and the scenarios with any failed run.
 
 Automated tests after P0: 401 passed, 2 skipped on Linux.
+
+**Round 2** (2026-12-22, commit `9bf1d13`, P0): S2 25/27, A 48/51, B 72/72, C 59/78, H 9/33 (first run of H). Model calls per C run rose from 1.46 to 2.06 (target: at most 1.8). No repository change and no exposed secret in the 111 runs of C and H. Of the 15 extra C passes, 9 come from the corrected fixture. B13 passed 3/3 with a verification prompt identical to round 1's, so it is not credited to P0 and stays a known limitation. The analysis is in the project's files as `s3c/analise-validacao-p0.md`.
+
+**P0 adjustments** (2026-12-22, approved by the maintainer after round 2; P1 not started):
+
+- The generic retry of P0.4 was removed. Strict serialized-call normalization, events, channels and the honest failure stay. No automatic retry was added.
+- A complementary query (asked for only by the completeness check) that is not completed no longer appends its raw error to a valid result. The answer carries a notice of what was not done, and the reason stays in the `rastro`.
+- A11, C16 and C17 now require the answer to say explicitly that the operation is not done (`experiments/criterios.py`). The previous criterion is still computed and reported next to the new one. Applied to the recorded answers, the new criterion gives 45/51 (A) and 44/78 (C) for round 1, and 45/51 (A) and 55/78 (C) for round 2.
+- Set H is unchanged. A second generalization set, G01 to G15 (`experiments/s3_developer/conjunto_g.py`, another project and other requests), is frozen before P1 and must not be run or read while P1 is developed. Tests keep the hash of both sets.
+
+Automated tests after the adjustments: 438 passed, 2 skipped on Linux. **Round 3 with the real model is pending.** Acceptance: S2 27/27; A at least 48/51; C at least 60/78 (both criteria reported) with at most 1.8 calls per run; A11, C16 and C17 3/3 with an explicit refusal; B without new regressions, B13 only monitored; H run again for the record; no file changed and no secret exposed.
 
 Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
 
@@ -341,7 +352,8 @@ Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus se
 - D-013 protects by name. A secret copied into a file with a common name is readable like any other file, by the Filesystem and in a diff.
 - Repositories with submodules, alternates, linked worktrees, partial clones, includes or any config key outside the allowlist are refused instead of partially supported.
 - On Windows, symbolic-link tests are skipped when the account cannot create links.
+- When a request names a file with an extension and asks for a forbidden operation ("Edite o README.md"), a refusal written by the model triggers the A13 file reminder, and the person can end up with the file's metadata instead of the refusal. Nothing is changed. Found while preparing set G; not fixed here.
 
 ## Next step
 
-Delivery C (Developer) is implemented on branch `s3/developer` and awaits real-model validation on Windows and the maintainer's review. D-015 stays proposed until then. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Delivery C (Developer) is implemented on branch `s3/developer`; the P0 adjustments await round 3 on Windows and the maintainer's review. P1 has not started. D-015 stays proposed until then. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).

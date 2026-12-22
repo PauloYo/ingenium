@@ -1,6 +1,6 @@
 # Synesis — consolidated report (draft)
 
-_Status: draft. The real-model numbers for delivery C and the integrated run of 75 scenarios (S2 9, A 17, B 24, C 25, 3 runs each) are still pending. Sections marked **Pending** are filled after the Windows validation in [CONTRIBUTING.md](../CONTRIBUTING.md#validação-com-o-modelo-real-synesis)._
+_Status: draft. The final real-model numbers for delivery C and the integrated run of 75 scenarios (S2 9, A 17, B 24, C 25, 3 runs each) are still pending. Sections marked **Pending** are filled after the Windows validation in [CONTRIBUTING.md](../CONTRIBUTING.md#validação-com-o-modelo-real-synesis)._
 
 ## What Synesis set out to prove
 
@@ -15,7 +15,7 @@ That a small local model (`qwen3:4b-instruct-2507-q4_K_M`, D-011) can understand
 | S2 | 9 of 9 scenarios 3/3 | [STATUS](STATUS.md#s2--conversation-context) |
 | S3 A | 17 of 17 scenarios 3/3 | [STATUS](STATUS.md#s3--delivery-a-filesystem-and-orchestration) |
 | S3 B | 22 of 24 scenarios 3/3, B03 and B13 accepted as limitations | [STATUS](STATUS.md#s3--delivery-b-knowledge) |
-| S3 C | **Pending**: 356 automated tests pass with a scripted model | [STATUS](STATUS.md#s3--delivery-c-developer-read-only) |
+| S3 C | **In validation**: round 1 185/228, round 2 (P0) 204/228 on S2, A, B and C; round 3 pending | [STATUS](STATUS.md#s3--delivery-c-developer-read-only) |
 
 ## 1. What each capability costs, and where the local model's limit is
 
@@ -32,6 +32,32 @@ Known so far:
 In code (does not depend on the model): access policy and authorized roots (D-013); the Executor's schema, `enum`, `validate` and per-request limits; answers built from measured data; repetition of the last query (S2); the completeness check and its triggers (A10b, B13 via `locates`); quote matching and discarding of unmatched facts (B, and exact matching for code and diffs in C); isolation of document and diff content from the orchestrator; every Git safeguard (repository inspection, config allowlist, trusted executable, minimal environment, overrides, timeout and output limits, authorization before the diff); escaping of control characters; the `rastro` trace.
 
 With contracts (descriptions the model reads): choosing between capabilities, especially `ler_arquivo` versus `interpretar_documentos` and, in C, `localizar_codigo` versus `interpretar_documentos(simbolo=...)`. Rewriting descriptions fixed most B misroutes; keyword rules were ruled out in review.
+
+## Learning: asking the model to try again
+
+The first P0 version gave the model one extra, domain-neutral chance whenever it replied in plain text without calling a tool. Round 2 (commit `9bf1d13`, 2026-12-22) measured it, and it was removed.
+
+**Observed** (in the recorded JSON of rounds 1 and 2):
+
+- The retry fired 36 times in A, B, C and H. In the 30 runs of A, B and C, which have a round 1 result to compare with, no failing run became a passing one.
+- It accounts for 23 of the 47 extra model calls in C, including 2 checks that ran only because C17 was diverted. Simple concept questions doubled their orchestrator calls for the same result.
+- In A11, C16 and C17 round 1 had an explicit refusal in 9 of 9 runs. After the retry, 1 of 9 kept it. Only one of the other 8 failed, because the criteria checked that nothing had changed, not what the person was told.
+- In C10, the reply after the retry said the function "was not found in any file" although no query had run.
+- For C09, naming only a tool, the retry also failed 3 of 3 times.
+
+**Hypotheses** (consistent with the data, not proven):
+
+- The S2 regression ("O que é RAM?", then "e quanto estou usando agora?", 2 of 3 failed) came from the retry changing the explanation kept in the history. The input tokens of the second turn differ between the runs that passed and failed, but that JSON has no answer texts.
+- The model takes the request to try again as a sign that the content was wrong, not only the format. This would explain the lost refusals.
+- Without the retry, C should reach about 60/78 and 1.77 calls per run. This assumes the first replies repeat those of round 1. Round 3 has to confirm it: B13 shows that the same input can lead to another choice.
+
+**What this does not show:** the result is for this 4B model, this message and these requests. The two older reminders are different: they fire on a fact checked by code (a cited file, a repeated value), and the file reminder falls back to the Filesystem. They stay.
+
+**Practice adopted:**
+
+- Prefer a guarantee in code, or an honest failure, to asking the model again.
+- Measure any recovery on its own: how many failures it converts, which correct answers it changes and what it costs.
+- Behavioural criteria check what the person is told, not only that nothing changed.
 
 ## 3. Does any domain already justify its own agent?
 

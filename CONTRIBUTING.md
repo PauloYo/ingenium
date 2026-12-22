@@ -84,11 +84,14 @@ uv run --locked python experiments/s3_knowledge/validar.py --repeticoes 3
 uv run --locked python experiments/s3_knowledge/validar.py --calibrar
 uv run --locked python experiments/s3_knowledge/selecao.py
 uv run --locked python experiments/s3_developer/validar.py --repeticoes 3
+uv run --locked python experiments/s3_developer/validar.py --repeticoes 3 --conjunto h
 uv run --locked python experiments/s3_developer/selecao.py
 uv run --locked python experiments/s3_developer/consolidar.py "experiments/*/resultados/*.json"
 ```
 
 `experiments/s3_developer/selecao.py --offline` mede só o tamanho dos contratos das ferramentas (8, 9, 10 e 11 capacidades), sem chamar o modelo. O `validar.py` da Entrega C cria um repositório Git de teste numa pasta temporária, confere depois de cada execução que nada nele mudou e que um segredo plantado não aparece em nenhuma resposta nem no `rastro`. Rode os testes com o Git do sistema, sem wrappers no `PATH`, para que os canários de segurança tenham sentido.
+
+O `--conjunto g` é o segundo conjunto de generalização, congelado antes do P1. Não o rode nem leia seus resultados durante o desenvolvimento do P1: ele serve para comparar o commit anterior e o posterior. Os conjuntos H e G não mudam; `tests/test_validation_criteria.py` guarda o hash dos dois.
 
 Cada script imprime uma tabela em Markdown, grava o JSON bruto em `resultados/` (fora do controle de versão) e sai com código 1 se algum cenário de aceite falhar. Cenários marcados como observação medem limites conhecidos e não contam para o aceite.
 
