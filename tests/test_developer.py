@@ -499,7 +499,7 @@ def test_trace_shows_domains_actions_refusals_and_calls_without_content(repo):
     agent.ask("Estado do git, leia o .env e o README.md")
     text = tracing.render(agent.last_trace)
     assert "[desenvolvimento] consultar_git(consulta=estado): executada" in text
-    # o nome de um arquivo protegido não aparece nos argumentos do rastro (o motivo é a mensagem mostrada à pessoa)
+    # o nome de um arquivo protegido não aparece no rastro, nem nos argumentos nem no motivo
     assert "[arquivos] ler_arquivo(caminho=<nome protegido>): recusada pela política" in text and "motivo: Acesso bloqueado" in text
     assert "[conhecimento] interpretar_documentos(documentos=[README.md], pergunta=<texto omitido" in text
     assert "orquestrador: 100 tokens de entrada" in text and "conhecimento: 100 tokens" in text

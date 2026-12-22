@@ -228,8 +228,12 @@ def serialized_call(text, names):
 
 
 def _names_only_a_tool(text, names):
-    """True se o texto é só o nome de uma ferramenta (por exemplo `analisar_projeto`), sem nada executado."""
-    return isinstance(text, str) and text.strip().strip("`'\"().").lower() in {name.lower() for name in names}
+    """True se o texto é só o nome de uma ferramenta, ou uma chamada malformada a ela (`nome{...`, `nome(...`)."""
+    if not isinstance(text, str):
+        return False
+    known = {name.lower() for name in names}
+    broken = re.match(r"([A-Za-z_][A-Za-z0-9_]*)\s*[({\[]", text.strip())
+    return text.strip().strip("`'\"().").lower() in known or bool(broken and broken.group(1).lower() in known)
 
 
 def _cited_targets(request, entries):
@@ -704,7 +708,7 @@ class Agent:
                 return self._verify(reference, executor, calls, request)
 
             raw = _function(direct)[1].get("texto") if answers_directly and isinstance(_function(direct)[1], dict) else text
-            if (answers_directly or (not requested and not asks)) and not measure_nudged and self._repeats_a_value(raw, request, executor):
+            if (answers_directly or (not requested and not asks)) and not (measure_nudged or format_retried) and self._repeats_a_value(raw, request, executor):
                 measure_nudged = True
                 self._event("nova_tentativa", motivo="valor sem consulta neste pedido")
                 messages.append({"role": "user", "content": MEASURE_NUDGE})

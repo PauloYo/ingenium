@@ -331,7 +331,7 @@ Automated tests: 356 passed, 2 skipped on Linux (60 Git security tests in `tests
 - Found while testing P0.5 and fixed in its own commit: explaining a class sent only its `class X:` line to the model.
 - Validation: C14 now requires an interpretation; the generalization set H01–H11 (`validar.py --conjunto h`) was frozen before the P0 changes; every suite measures a warm-up call apart from scenario latency; `consolidar.py` reports recoveries, grounding refusals, warm-up and the scenarios with any failed run.
 
-Automated tests after P0: 398 passed, 2 skipped on Linux.
+Automated tests after P0: 401 passed, 2 skipped on Linux.
 
 Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
 

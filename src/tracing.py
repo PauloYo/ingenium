@@ -97,6 +97,8 @@ def build(log, roles, usage, capabilities, events=(), channel=None):
                 status, reason, origin = "executada", None, None
             elif entry.get("refused"):
                 status, reason, origin = "recusada pela política", entry.get("error"), "politica"
+                if PROTECTED in " ".join(map(str, shown.values())):
+                    reason = "Acesso bloqueado: recurso protegido (nome omitido)"  # a mensagem original cita o nome
             else:
                 status, reason, origin = "chamada inválida (barrada antes de executar)", entry.get("error"), "validacao"
         actions.append(

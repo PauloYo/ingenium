@@ -159,6 +159,25 @@ def test_recoveries_do_not_chain(proj):  # noqa: F811
     assert all(m["content"] != FORMAT_RETRY for c in client.calls for m in c["messages"] if m["role"] == "user")
 
 
+def test_format_retry_is_not_followed_by_the_value_retry(proj):  # noqa: F811
+    client = Client(
+        tool_message(call("listar_pasta")),
+        text_message("Claro."),
+        text_message("O arquivo tem 512 bytes."),
+    )
+    agent = Agent(client)
+    agent.ask("Liste os arquivos desta pasta.")
+    result = agent.ask("Qual é o tamanho deste arquivo?")
+    assert kinds(result) == ["nova_tentativa", "recuperacao_sem_sucesso"] and result.model_calls == 2
+    assert result.kind == "clarification" and "512" not in result.text
+
+
+@pytest.mark.parametrize("broken", ['analisar_projeto{"caminho": ', "analisar_projeto(caminho='.')"])
+def test_malformed_serialized_call_is_never_shown_as_an_answer(proj, broken):  # noqa: F811
+    result = Agent(Client(text_message(broken), text_message(broken))).ask("Como este projeto está organizado?")
+    assert (result.kind, result.text) == ("failure", NOT_DONE) and result.log == []
+
+
 # ---------- P0.5: completude pelo registro ----------
 
 def test_taxonomy_describes_is_separate_from_locates():
@@ -261,8 +280,8 @@ def test_protected_names_are_filtered_in_every_traced_argument(proj):  # noqa: F
     client = Client(tool_message(call("ler_arquivo", {"caminho": "config/.env.local"})))
     agent = Agent(client)
     agent.ask("Leia o config/.env.local")
-    rendered_arguments = json.dumps(agent.last_trace["acoes"], ensure_ascii=False)
-    assert ".env" not in rendered_arguments.split('"motivo"')[0]
+    assert ".env" not in json.dumps(agent.last_trace, ensure_ascii=False)  # nem nos argumentos nem no motivo
+    assert ".env" not in tracing.render(agent.last_trace)
 
 
 def test_channel_and_mechanisms_are_traced(proj):  # noqa: F811
