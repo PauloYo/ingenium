@@ -11,7 +11,9 @@ chamadas ao modelo por execução e latência (mediana, P95 e máxima). Só bibl
 
 Bloco P0 (2026-12-22): também o aquecimento do modelo (carregamento inicial, fora da latência dos cenários), as
 recuperações por execução (nova tentativa, chamada textual normalizada, conferência pelo Filesystem), as recusas
-de grounding e, por arquivo, a lista dos cenários com alguma execução reprovada (a média não esconde falhas).
+de grounding, as consultas complementares não concluídas e, por arquivo, a lista dos cenários com alguma execução reprovada (a média não esconde falhas).
+"Critério anterior" conta as execuções pelos critérios de antes do endurecimento de A11, C16 e C17 (2026-12-22); em
+JSON sem esse campo, os dois números são o mesmo.
 """
 
 RECUPERACOES = {"nova_tentativa", "chamada_textual_normalizada", "conferencia_pelo_filesystem"}
@@ -37,13 +39,14 @@ def eventos(e):
 
 
 def execucoes(data):
-    """(ok, segundos, chamadas por papel, tokens de entrada da verificação, tokens de entrada totais, eventos, id)."""
+    """(ok, segundos, chamadas por papel, tokens de entrada da verificação, tokens de entrada totais, eventos, id,
+    aprovada pelo critério anterior)."""
     if "execucoes" in data:  # S2
         for e in data["execucoes"]:
             papeis = e["papeis"]
             verif = sum(t or 0 for p, t in zip(papeis, e["tokens_entrada"]) if p == "verificacao")
             yield (e["ok"], e["segundos"], {p: papeis.count(p) for p in set(papeis)}, verif,
-                   sum(t or 0 for t in e["tokens_entrada"]), eventos(e), e["cenario"])
+                   sum(t or 0 for t in e["tokens_entrada"]), eventos(e), e["cenario"], e["ok"])
         return
     for cenario in data["cenarios"]:
         for e in cenario["execucoes"]:
@@ -54,13 +57,13 @@ def execucoes(data):
                     for p, n in (turno.get("chamadas_por_papel") or {}).items():
                         contagem[p] = contagem.get(p, 0) + n
             verif = (papeis.get("verificacao") or {}).get("tokens_entrada")
-            yield e["ok"], e["segundos"], contagem, verif, e.get("tokens_entrada"), eventos(e), cenario["id"]
+            yield e["ok"], e["segundos"], contagem, verif, e.get("tokens_entrada"), eventos(e), cenario["id"], e.get("ok_criterio_anterior", e["ok"])
 
 
 def main():
-    print("| Arquivo | Execuções | Aprovadas | Disparo da verificação | Tokens por disparo (média) | Chamadas por execução "
-          "| Recuperações por execução | Recusas de grounding | Aquecimento | Latência mediana | P95 | Máxima | Cenários com reprovação |")
-    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
+    print("| Arquivo | Execuções | Aprovadas | Critério anterior | Disparo da verificação | Tokens por disparo (média) | Chamadas por execução "
+          "| Recuperações por execução | Recusas de grounding | Complementos não concluídos | Aquecimento | Latência mediana | P95 | Máxima | Cenários com reprovação |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     nomes = [n for arg in sys.argv[1:] for n in (sorted(glob.glob(arg)) or [arg])]
     for nome in nomes:
         data = json.loads(Path(nome).read_text(encoding="utf-8"))
@@ -73,12 +76,13 @@ def main():
         chamadas = sum(sum(r[2].values()) for r in runs) / len(runs) if runs else 0
         recuperacoes = sum(sum(t in RECUPERACOES for t in r[5]) for r in runs) / len(runs) if runs else 0
         recusas = sum(r[5].count("recusa_grounding") for r in runs)
+        complementos = sum(r[5].count("complemento_nao_concluido") for r in runs)
         aquecimento = (data.get("ambiente") or {}).get("aquecimento_s", data.get("aquecimento_s"))
         reprovados = sorted({r[6] for r in runs if not r[0]})
         print(
-            f"| {Path(nome).name} | {len(runs)} | {sum(r[0] for r in runs)} | {len(disparos)}/{len(runs)} "
+            f"| {Path(nome).name} | {len(runs)} | {sum(r[0] for r in runs)} | {sum(r[7] for r in runs)} | {len(disparos)}/{len(runs)} "
             f"({100 * len(disparos) / max(len(runs), 1):.0f}%) | {round(sum(custo) / len(custo)) if custo else '-'} "
-            f"| {chamadas:.2f} | {recuperacoes:.2f} | {recusas} | {aquecimento if aquecimento is not None else '-'} s "
+            f"| {chamadas:.2f} | {recuperacoes:.2f} | {recusas} | {complementos} | {aquecimento if aquecimento is not None else '-'} s "
             f"| {percentil(segundos, 0.5)} s | {percentil(segundos, 0.95)} s | {max(segundos) if segundos else '-'} s "
             f"| {', '.join(reprovados) or 'nenhum'} |"
         )
