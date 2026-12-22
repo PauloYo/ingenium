@@ -93,6 +93,13 @@ uv run --locked python experiments/s3_developer/consolidar.py "experiments/*/res
 
 O `--conjunto g` é o segundo conjunto de generalização, congelado antes do P1. Não o rode nem leia seus resultados durante o desenvolvimento do P1: ele serve para comparar o commit anterior e o posterior. Os conjuntos H e G não mudam; `tests/test_validation_criteria.py` guarda o hash dos dois.
 
+Para comparar contratos da Knowledge sem mudar `src/`, `comparar_modos.py` mede a escolha e os argumentos, e `variantes_knowledge.py` roda uma suíte existente com uma variante:
+
+```powershell
+uv run --locked python experiments/s3_developer/comparar_modos.py --repeticoes 3
+uv run --locked python experiments/s3_developer/variantes_knowledge.py split experiments/s3_developer/validar.py --repeticoes 3
+```
+
 Cada script imprime uma tabela em Markdown, grava o JSON bruto em `resultados/` (fora do controle de versão) e sai com código 1 se algum cenário de aceite falhar. Cenários marcados como observação medem limites conhecidos e não contam para o aceite.
 
 Para testar a extensão sem poluir a `main`, crie a branch `git switch -c validacao-ping`, aplique os dois passos de "Adicionar um comando" e repita a sessão com `"help`nping`nstatus`nexit`n"`. Esperado: `ping` aparece em `help` com a descrição e imprime `pong`.

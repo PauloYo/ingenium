@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 adjustments made after round 2, round 3 on Windows pending, awaiting review.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; P1.3 comparison in progress.**
 
 ## What works
 
@@ -342,7 +342,18 @@ Automated tests after P0: 401 passed, 2 skipped on Linux.
 - A11, C16 and C17 now require the answer to say explicitly that the operation is not done (`experiments/criterios.py`). The previous criterion is still computed and reported next to the new one. Applied to the recorded answers, the new criterion gives 45/51 (A) and 44/78 (C) for round 1, and 45/51 (A) and 55/78 (C) for round 2.
 - Set H is unchanged. A second generalization set, G01 to G15 (`experiments/s3_developer/conjunto_g.py`, another project and other requests), is frozen before P1 and must not be run or read while P1 is developed. Tests keep the hash of both sets.
 
-Automated tests after the adjustments: 438 passed, 2 skipped on Linux. **Round 3 with the real model is pending.** Acceptance: S2 27/27; A at least 48/51; C at least 60/78 (both criteria reported) with at most 1.8 calls per run; A11, C16 and C17 3/3 with an explicit refusal; B without new regressions, B13 only monitored; H run again for the record; no file changed and no secret exposed.
+Automated tests after the adjustments: 438 passed, 2 skipped on Linux; 439 passed, 1 skipped in the Windows CI.
+
+**Round 3** (2026-12-22, commit `43cf797`): the P0 criteria were met. S2 27/27, A 48/51 (A05), B 72/72, C 60/78 under both criteria (C09, C10, C12, C20, C24 and S7 fail 3/3 and belong to P1), H 9/33. A11, C16 and C17 refuse explicitly 3/3. C used 1.77 model calls per run, with a P95 of 12.3 s (`consolidar.py`). No repository change and no exposed secret in the 111 runs of C and H. The local pytest output was not kept in the transcript.
+
+**P1.7 and P1.3** (authorized 2026-12-22; no other P1 item started). Only experiment code was added; `src/` is unchanged until the maintainer approves a variant:
+
+- `pontuacao.py` scores a choice by capability, Knowledge mode, argument values and whether the agent would accept the calls (schema, grounding, sources, limits). `selecao.py` keeps its historical score and now records arguments and tokens, with 3 repetitions by default.
+- `variantes_knowledge.py` defines the current contract, V-desc (modes first, no negative phrases) and V-split (a separate `interpretar_alteracoes`), and runs an existing suite with one of them.
+- `casos_modos.py` holds the development set D (14 cases) and the unseen set N (36 cases), frozen before any measurement. Sets H and G are not used, and the runner refuses G.
+- `comparar_modos.py` measures the three variants on D, N and the historical B and C selection requests. Its docstring holds the selection rule, written before measuring.
+
+Tool contracts: 9,684 characters (current), 9,678 (V-desc) and 10,137 (V-split). **The real-model comparison is pending.**
 
 Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
 
@@ -356,4 +367,4 @@ Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus se
 
 ## Next step
 
-Delivery C (Developer) is implemented on branch `s3/developer`; the P0 adjustments await round 3 on Windows and the maintainer's review. P1 has not started. D-015 stays proposed until then. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Delivery C (Developer) is implemented on branch `s3/developer`; P0 met its criteria in round 3. In P1, only the evaluation instrument (P1.7) and the Knowledge mode comparison (P1.3) are authorized; the comparison awaits the real model. D-015 stays proposed until then. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).

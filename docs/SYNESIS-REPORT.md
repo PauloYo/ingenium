@@ -15,7 +15,7 @@ That a small local model (`qwen3:4b-instruct-2507-q4_K_M`, D-011) can understand
 | S2 | 9 of 9 scenarios 3/3 | [STATUS](STATUS.md#s2--conversation-context) |
 | S3 A | 17 of 17 scenarios 3/3 | [STATUS](STATUS.md#s3--delivery-a-filesystem-and-orchestration) |
 | S3 B | 22 of 24 scenarios 3/3, B03 and B13 accepted as limitations | [STATUS](STATUS.md#s3--delivery-b-knowledge) |
-| S3 C | **In validation**: round 1 185/228, round 2 (P0) 204/228 on S2, A, B and C; round 3 pending | [STATUS](STATUS.md#s3--delivery-c-developer-read-only) |
+| S3 C | **In validation**: round 1 185/228, round 2 (P0) 204/228, round 3 (P0 adjusted) 207/228 on S2, A, B and C | [STATUS](STATUS.md#s3--delivery-c-developer-read-only) |
 
 ## 1. What each capability costs, and where the local model's limit is
 
@@ -49,7 +49,12 @@ The first P0 version gave the model one extra, domain-neutral chance whenever it
 
 - The S2 regression ("O que é RAM?", then "e quanto estou usando agora?", 2 of 3 failed) came from the retry changing the explanation kept in the history. The input tokens of the second turn differ between the runs that passed and failed, but that JSON has no answer texts.
 - The model takes the request to try again as a sign that the content was wrong, not only the format. This would explain the lost refusals.
-- Without the retry, C should reach about 60/78 and 1.77 calls per run. This assumes the first replies repeat those of round 1. Round 3 has to confirm it: B13 shows that the same input can lead to another choice.
+
+**Checked in round 3** (commit `43cf797`, the retry removed):
+
+- C reached 60/78 and 1.77 calls per run, as estimated.
+- A11, C16 and C17 went back to an explicit refusal in 9 of 9 runs.
+- S2 went back to 27/27. This supports the first hypothesis, but the mechanism through the history is still not proven.
 
 **What this does not show:** the result is for this 4B model, this message and these requests. The two older reminders are different: they fire on a fact checked by code (a cited file, a repeated value), and the file reminder falls back to the Filesystem. They stay.
 
