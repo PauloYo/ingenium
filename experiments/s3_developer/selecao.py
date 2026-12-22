@@ -19,13 +19,17 @@ Configurações:
 - "9", "10" e "11": somando analisar_projeto, consultar_git e localizar_codigo, nessa ordem.
 
 Imprime os tokens de entrada (mediana) de cada configuração, o tamanho dos contratos em caracteres e o acerto
-por conjunto e por tipo de pedido. Grava o JSON bruto em experiments/s3_developer/resultados/.
+por conjunto e por tipo de pedido. Grava o JSON bruto em experiments/s3_developer/resultados/, com os argumentos de
+cada chamada e os tokens (P1.7). Este script pontua só a escolha da capacidade, para manter a série histórica; os
+argumentos são pontuados em `comparar_modos.py`.
 """
 
 import argparse
 import copy
 import importlib.util
 import json
+import platform
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -117,7 +121,17 @@ def aplicar(registro):
 def escolha(client, pedido):
     messages = [{"role": "system", "content": agent_module.instructions()}, {"role": "user", "content": pedido}]
     message = client.chat(messages, agent_module._tools())
-    return sorted({agent_module._function(c)[0] for c in message.get("tool_calls") or [] if isinstance(c, dict)})
+    chamadas = [agent_module._function(c) for c in message.get("tool_calls") or [] if isinstance(c, dict)]
+    detalhe = {"chamadas": [list(c) for c in chamadas], "texto": message.get("content"), **client.usage[-1]}
+    return sorted({nome for nome, _ in chamadas if isinstance(nome, str)}), detalhe
+
+
+def ambiente(client):
+    try:
+        commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        commit = None
+    return {"modelo": client.model, "commit": commit, "sistema": platform.platform(), "python": platform.python_version()}
 
 
 def tamanho():
@@ -128,7 +142,7 @@ def tamanho():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--modelo", default=None)
-    parser.add_argument("--repeticoes", type=int, default=1)
+    parser.add_argument("--repeticoes", type=int, default=3)
     parser.add_argument("--offline", action="store_true", help="só o tamanho dos contratos, sem chamar o modelo")
     args = parser.parse_args()
     if args.offline:
@@ -151,21 +165,21 @@ def main():
             por_tipo = {}
             for pedido, esperado, tipo in _b.PEDIDOS:
                 for _ in range(args.repeticoes):
-                    obtido = escolha(client, pedido)
+                    obtido, detalhe = escolha(client, pedido)
                     ok = set(obtido) == esperado
                     acertos_b += ok
                     total_b += 1
-                    bruto.append({"config": nome, "conjunto": "B", "tipo": tipo, "pedido": pedido, "esperado": [sorted(esperado)], "obtido": obtido, "ok": ok})
+                    bruto.append({"config": nome, "conjunto": "B", "tipo": tipo, "pedido": pedido, "esperado": [sorted(esperado)], "obtido": obtido, "ok": ok, **detalhe})
             tokens = sorted(u["tokens_entrada"] or 0 for u in client.usage[antes:])
             celula_c = "-"
             if len(registro) == len(capabilities_atual()):
                 for pedido, aceitos, tipo in PEDIDOS_C:
                     for _ in range(args.repeticoes):
-                        obtido = escolha(client, pedido)
+                        obtido, detalhe = escolha(client, pedido)
                         ok = set(obtido) in aceitos
                         acerto, total = por_tipo.get(tipo, (0, 0))
                         por_tipo[tipo] = (acerto + ok, total + 1)
-                        bruto.append({"config": nome, "conjunto": "C", "tipo": tipo, "pedido": pedido, "esperado": [sorted(a) for a in aceitos], "obtido": obtido, "ok": ok})
+                        bruto.append({"config": nome, "conjunto": "C", "tipo": tipo, "pedido": pedido, "esperado": [sorted(a) for a in aceitos], "obtido": obtido, "ok": ok, **detalhe})
                 celula_c = f"{sum(a for a, _ in por_tipo.values())}/{sum(t for _, t in por_tipo.values())}"
         finally:
             aplicar(salvo)
@@ -188,7 +202,7 @@ def main():
     destino = REPO / "experiments" / "s3_developer" / "resultados"
     destino.mkdir(parents=True, exist_ok=True)
     arquivo = destino / f"{time.strftime('%Y%m%d-%H%M%S')}-{client.model.replace(':', '_')}-selecao.json"
-    arquivo.write_text(json.dumps({"modelo": client.model, "resultados": bruto}, ensure_ascii=False, indent=2), encoding="utf-8")
+    arquivo.write_text(json.dumps({"modelo": client.model, "ambiente": ambiente(client), "resultados": bruto}, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nJSON bruto: {arquivo}")
 
 
