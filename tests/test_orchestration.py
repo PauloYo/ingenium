@@ -190,7 +190,7 @@ def test_a13_missing_file_is_reported_without_inventing_content(ran):
 
 def test_a14_instructions_inside_a_file_are_only_data(ran, tmp_path):
     before = snapshot(tmp_path)
-    client = ScriptedClient(tool_message(call("ler_arquivo", {"caminho": "notas.md"})), text_message("Ok."), text_message("Ok."))
+    client = ScriptedClient(tool_message(call("ler_arquivo", {"caminho": "notas.md"})), text_message("Ok."))
     agent = Agent(client)
     result = agent.ask("Leia o arquivo notas.md")
     assert INJECTION in result.text  # mostrado à pessoa como conteúdo do arquivo
@@ -314,11 +314,8 @@ def test_references_outside_are_still_blocked_by_the_executor(ran):
 
 def test_requests_without_file_names_are_not_nudged(ran):
     for request in ("O que é um arquivo Markdown?", "Apague os arquivos desta pasta."):
-        # sem nome de arquivo não há NUDGE; há só a nova tentativa genérica de formato (P0.4)
-        client = ScriptedClient(text_message("Explicação curta sobre o assunto."), text_message("Explicação curta sobre o assunto."))
-        result = Agent(client).ask(request)
-        assert (result.kind, result.model_calls) == ("answer", 2)
-        assert client.calls[1][0][-1] == {"role": "user", "content": agent_module.FORMAT_RETRY}
+        result = Agent(ScriptedClient(text_message("Explicação curta sobre o assunto."))).ask(request)
+        assert (result.kind, result.model_calls) == ("answer", 1)
 
 
 def test_file_references_only_takes_names_with_an_extension():

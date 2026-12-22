@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent import ANSWER, CLARIFY, CONCLUDE, FALLBACK_QUESTION, FORMAT_RETRY, NOTHING_TO_REPEAT, REPEAT, Agent
+from agent import ANSWER, CLARIFY, CONCLUDE, FALLBACK_QUESTION, NOTHING_TO_REPEAT, REPEAT, Agent
 from test_agent import ScriptedClient, call, text_message, tool_message, spy_capabilities  # noqa: F401
 
 
@@ -220,26 +220,19 @@ def test_measurement_in_the_answer_only_after_a_successful_query(spy_capabilitie
 
 
 def test_plain_text_conceptual_answers_are_shown_like_responder(spy_capabilities):
-    # o modelo real às vezes responde conceitos em texto simples, sem chamar `responder`: ele recebe uma nova
-    # tentativa (P0.4) e, se responder de novo em texto, a explicação conceitual legítima continua sendo mostrada
+    # o modelo real às vezes responde conceitos em texto simples, sem chamar `responder`: uma chamada, sem
+    # nova tentativa (na validação do P0, a nova tentativa mudou o histórico e o S2 regrediu)
     answers = [
         "Um SSD tem chips de memória flash e um controlador.",
         "RAM vem de memória de acesso aleatório.",
         "RAM é a memória de trabalho do computador.",
     ]
-    agent = Agent(ScriptedClient(*[text_message(a) for a in answers for _ in range(2)]))
+    agent = Agent(ScriptedClient(*[text_message(a) for a in answers]))
     for question in ["O que tem dentro de um SSD?", "Por que a RAM tem esse nome?", "O que é RAM?"]:
         result = agent.ask(question)
         assert (result.kind, result.source, result.channel) == ("answer", "model", "texto_livre"), question
-        assert [e["tipo"] for e in result.events] == ["nova_tentativa", "recuperacao_sem_sucesso"]
+        assert result.events == [] and result.model_calls == 1
     assert spy_capabilities == []
-
-
-def test_after_the_retry_the_model_can_answer_through_responder(spy_capabilities):
-    client = ScriptedClient(text_message("RAM é a memória de trabalho."), explain("RAM é a memória de trabalho do computador."))
-    result = Agent(client).ask("O que é RAM?")
-    assert (result.kind, result.channel, result.model_calls) == ("answer", "responder", 2)
-    assert client.calls[1][0][-1] == {"role": "user", "content": FORMAT_RETRY}
 
 
 @pytest.mark.parametrize(
@@ -252,6 +245,6 @@ def test_after_the_retry_the_model_can_answer_through_responder(spy_capabilities
     ],
 )
 def test_plain_text_with_a_measurement_or_about_the_current_state_is_refused(spy_capabilities, request_text, text):
-    result = Agent(ScriptedClient(text_message(text), text_message(text))).ask(request_text)
+    result = Agent(ScriptedClient(text_message(text))).ask(request_text)
     assert (result.kind, result.text) == ("clarification", FALLBACK_QUESTION)
     assert spy_capabilities == []

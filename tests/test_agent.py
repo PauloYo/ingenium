@@ -131,10 +131,9 @@ def test_clarification_wins_over_capability_in_same_message(spy_capabilities):
 
 
 def test_model_text_with_numbers_never_reaches_the_person(spy_capabilities):
-    # texto sem ferramenta: uma nova tentativa (P0.4); se o modelo insiste, o número nunca chega à pessoa
-    client = ScriptedClient(text_message("Você tem 50 GB livres?"), text_message("Você tem 50 GB livres?"))
+    client = ScriptedClient(text_message("Você tem 50 GB livres?"))
     result = Agent(client).ask("Quanto ainda tenho livre?")
-    assert result.text == FALLBACK_QUESTION and spy_capabilities == [] and len(client.calls) == 2
+    assert result.text == FALLBACK_QUESTION and spy_capabilities == [] and len(client.calls) == 1
 
 
 def test_total_only_or_wrong_unit_in_model_text_is_ignored(spy_capabilities):
@@ -148,7 +147,7 @@ def test_total_only_or_wrong_unit_in_model_text_is_ignored(spy_capabilities):
 
 
 def test_text_without_any_query_becomes_a_question_not_an_answer(spy_capabilities):
-    client = ScriptedClient(text_message("Você tem 50 GB livres."), text_message("Você tem 50 GB livres."))
+    client = ScriptedClient(text_message("Você tem 50 GB livres."))
     result = Agent(client).ask("Quanto ainda tenho livre?")
     assert result.kind == "clarification"
     assert "50" not in result.text
@@ -165,8 +164,7 @@ def test_agent_refused_call_never_reaches_capability(spy_capabilities):
     result = Agent(client).ask("Quanto espaço livre tenho no disco?")
     assert spy_capabilities == []
     assert [entry["executed"] for entry in result.log] == [False, False, False]
-    # nada foi consultado: o texto do 4º round pede uma nova tentativa, as rodadas acabam e nenhum dado chega à pessoa
-    assert result.kind == "failure" and result.text == agent_module.NO_ANSWER
+    assert result.kind == "clarification"  # nada foi consultado: nenhum dado chega à pessoa
 
 
 def test_agent_gives_up_after_max_rounds(spy_capabilities):
@@ -251,7 +249,7 @@ def test_clarification_arguments_as_json_text_still_work(spy_capabilities):
 
 @pytest.mark.parametrize("bad_call", [None, "texto", {}, {"function": None}, {"function": {"name": ["x"]}}, {"function": {}}])
 def test_malformed_tool_calls_never_reach_a_capability(spy_capabilities, bad_call):
-    client = ScriptedClient(tool_message(bad_call), text_message("pronto"), text_message("pronto"))
+    client = ScriptedClient(tool_message(bad_call), text_message("pronto"))
     result = Agent(client).ask("Quanto de memória estou usando?")
     assert spy_capabilities == []
     assert result.kind == "clarification"

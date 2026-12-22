@@ -134,16 +134,21 @@ MEASURE_NUDGE = (
     "chame a ferramenta adequada (use os nomes que já apareceram na conversa) ou pedir_esclarecimento."
 )
 _EXTENSION = re.compile(r"\.[a-z][a-z0-9]{0,7}$", re.I)
-# Resposta em texto livre, sem ferramenta (P0.4, diagnóstico de 2026-12-22: C10, C24, S7). Uma nova chance, com
-# instrução genérica e independente do domínio; não diz qual ferramenta usar.
-FORMAT_RETRY = (
-    "Sua última resposta veio como texto, sem chamar nenhuma ferramenta. Responda chamando uma ferramenta: a "
-    "capacidade que atende o pedido, responder para explicar um conceito que não depende de consultar nada, ou "
-    "pedir_esclarecimento se faltar informação para saber o que consultar."
-)
-# A recuperação falhou e o texto do modelo só nomeia uma ferramenta: nada foi executado, e a resposta diz isso
-# em vez de mostrar o nome como se fosse um resultado (C09).
+# O texto do modelo só nomeia uma ferramenta ou traz uma chamada malformada: nada foi executado, e a resposta diz
+# isso em vez de mostrar o texto como se fosse um resultado (C09). Não há nova tentativa: na rodada de 2026-12-22,
+# pedir ao modelo que refizesse a resposta em texto não recuperou nenhum cenário e desviou recusas legítimas.
 NOT_DONE = "Não executei nenhuma consulta para este pedido, então não tenho resultado para mostrar. Tente reformular o pedido."
+# A verificação de completude pediu uma consulta que não foi concluída. O erro bruto pode contradizer o resultado já
+# obtido (C21: localizou 'valida' e depois "Não encontrei 'valida'"), então ele fica só no rastro. O aviso é
+# condicional porque o código sabe o que não rodou, mas não se o pedido incluía essa parte.
+NOT_READ = (
+    "Aviso: o conteúdo não foi lido nem interpretado, porque uma consulta complementar{sobre} não foi concluída. "
+    "Se você pediu uma explicação, essa parte não foi atendida (motivo no comando `rastro`)."
+)
+NOT_COMPLETED = (
+    "Aviso: uma consulta complementar{sobre} não foi concluída. Se você pediu mais do que está acima, essa parte "
+    "não foi atendida (motivo no comando `rastro`)."
+)
 # Chamada escrita como texto (P0.3: C09, A08): `nome{json}` ou `{"name": ..., "arguments": {...}}`, a resposta
 # inteira e nada mais. Um nome isolado nunca é executado.
 _SERIALIZED = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(\{.*\})$", re.S)
@@ -438,6 +443,7 @@ class Agent:
         self.last_trace = None  # rastro do último pedido (comando `rastro`), montado pelo código
         self._events = []  # eventos do pedido em andamento (recusas de grounding, recuperações)
         self._channel = None  # canal da resposta do pedido em andamento, quando vem do modelo
+        self._unfinished = []  # consultas complementares que a verificação pediu e que não foram concluídas
 
     def reset(self):
         self.history = []
@@ -492,7 +498,7 @@ class Agent:
         start = len(self.call_roles)
         usage = getattr(self.client, "usage", None)
         usage_start = len(usage) if isinstance(usage, list) else 0
-        self._events, self._channel = [], None
+        self._events, self._channel, self._unfinished = [], None, []
         result = self._ask(request)
         result.events = list(self._events)
         result.channel = self._channel or (
@@ -519,15 +525,38 @@ class Agent:
             NO_ANSWER, "failure", "code", calls, executor.log
         )
 
-    @staticmethod
-    def _consolidate(entries, calls, log):
-        """Resposta montada pelo código: resultados executados e recusas por política, na ordem."""
+    def _consolidate(self, entries, calls, log):
+        """Resposta montada pelo código: resultados executados e recusas por política, na ordem.
+
+        A recusa de uma consulta complementar (pedida só pela verificação) vira um aviso, sem o erro bruto.
+        """
         done = [entry for entry in entries if entry["executed"]]
-        refused = [entry["error"] for entry in entries if entry.get("refused")]
+        refused = [entry["error"] for entry in entries if entry.get("refused") and not entry.get("complementar")]
         if not done and not refused:
             return None
         parts = ([answer_from(done)] if done else []) + refused
+        if self._unfinished:
+            parts.append(self._unfinished_notice(done))
         return AgentResult("\n".join(parts), "answer", "code", calls, log)
+
+    def _unfinished_notice(self, done):
+        """O que não foi feito, a partir do registro: a leitura do conteúdo ou uma consulta de outro tipo."""
+        reads = {name for name, capability in CAPABILITIES.items() if capability.get("reads_content")}
+        names = list(dict.fromkeys(value for _, values in self._unfinished for value in values))
+        about = f" sobre {', '.join(names)}" if names else ""
+        unread = any(name in reads for name, _ in self._unfinished) and not any(entry["name"] in reads for entry in done)
+        return (NOT_READ if unread else NOT_COMPLETED).format(sobre=about)
+
+    def _not_completed(self, name, arguments, origin):
+        """Registra uma consulta complementar não concluída. Só cita na resposta nomes que passaram pelo grounding."""
+        values = []
+        if origin == "politica" and isinstance(arguments, dict):
+            for key in CAPABILITIES[name].get("grounded", ()):
+                for value in _grounded_values(arguments.get(key)):
+                    shown = tracing.safe_name(value, 80)
+                    values.append("um recurso protegido" if shown == tracing.PROTECTED else f"'{shown}'")
+        self._unfinished.append((name, values))
+        self._event("complemento_nao_concluido", capacidade=name, origem=origin)
 
     def _unverified_reference(self, request, executor):
         """Arquivo citado no pedido quando o modelo quer responder sem ter consultado nada neste turno."""
@@ -614,20 +643,31 @@ class Agent:
         message = self._chat(messages, _check_tools(content_only), "verificacao")
         requested = message.get("tool_calls") if isinstance(message, dict) else None
         seen = {(e["name"], json.dumps(e["arguments"] or {}, sort_keys=True)) for e in ran}
+        reported = {  # recusas que a resposta já mostra: pedi-las de novo não acrescenta nada
+            (e["name"], json.dumps(e["arguments"] or {}, sort_keys=True, default=str)) for e in executor.log if e.get("refused")
+        }
         for call in requested if isinstance(requested, list) else []:
             name, arguments = _function(call)
             if not isinstance(name, str) or name not in CAPABILITIES:
                 continue  # `concluir` e qualquer outra coisa encerram sem executar
             key = (name, json.dumps(arguments or {}, sort_keys=True, default=str))
-            if key in seen:
-                continue  # não repete o que já rodou neste pedido
+            if key in seen or key in reported:
+                continue  # não repete o que já rodou, nem o que já foi recusado e está na resposta
             if self._ungrounded_call([call], request, "verificação") is not None:
+                self._not_completed(name, arguments, "grounding")
                 continue  # não aceita nome inventado (a recusa fica no rastro)
             limit = CAPABILITIES[name].get("max_per_request")
             if limit is not None and sum(e["name"] == name for e in ran) >= limit:
                 continue  # a verificação não completa o pedido com uma execução além do limite
             seen.add(key)
-            executor.execute_for_model(name, arguments)
+            before = len(executor.log)
+            output = executor.execute_for_model(name, arguments)
+            if not output.get("ok"):
+                refused = False
+                for entry in executor.log[before:]:
+                    entry["complementar"] = True
+                    refused = refused or bool(entry.get("refused"))
+                self._not_completed(name, arguments, "politica" if refused else "validacao")
 
     def _ungrounded(self, requested, request):
         """Primeiro nome de arquivo/pasta pedido pelo modelo que não apareceu no pedido nem na sessão."""
@@ -665,9 +705,7 @@ class Agent:
         tools = _tools()
         names = [tool["function"]["name"] for tool in tools]
         calls = 0
-        # Recuperações (no máximo uma de cada, e a nova tentativa de formato só se nenhuma outra foi usada): o laço
-        # nunca vira uma cadeia de novas tentativas.
-        nudged = checked = measure_nudged = format_retried = False
+        nudged = checked = measure_nudged = False
         if is_repeat_request(request):
             # o código decide, sem o modelo: repete a última consulta com os argumentos originais, ou pergunta
             return self._repeat(executor, calls)
@@ -708,7 +746,7 @@ class Agent:
                 return self._verify(reference, executor, calls, request)
 
             raw = _function(direct)[1].get("texto") if answers_directly and isinstance(_function(direct)[1], dict) else text
-            if (answers_directly or (not requested and not asks)) and not (measure_nudged or format_retried) and self._repeats_a_value(raw, request, executor):
+            if (answers_directly or (not requested and not asks)) and not measure_nudged and self._repeats_a_value(raw, request, executor):
                 measure_nudged = True
                 self._event("nova_tentativa", motivo="valor sem consulta neste pedido")
                 messages.append({"role": "user", "content": MEASURE_NUDGE})
@@ -722,21 +760,14 @@ class Agent:
                 return AgentResult(text, "answer", "model", calls, executor.log)
 
             if not requested:
-                if not asks and not (nudged or measure_nudged or format_retried):
-                    # P0.4: texto sem ferramenta não é resposta final na primeira vez (C09, C10, C24, S7)
-                    format_retried = True
-                    self._event("nova_tentativa", motivo="resposta em texto sem ferramenta")
-                    messages.append({"role": "user", "content": FORMAT_RETRY})
-                    continue
-                if format_retried:
-                    self._event("recuperacao_sem_sucesso", motivo="resposta em texto sem ferramenta")
                 # Texto sem consulta executada nunca leva dados: pergunta sem números ou explicação
                 # conceitual (as mesmas regras do `responder`); o resto vira a pergunta padrão.
                 if text.endswith("?") and not any(c.isdigit() for c in text):
                     self._channel = "texto_esclarecimento"
                     return AgentResult(text, "clarification", "model", calls, executor.log)
                 if _names_only_a_tool(text, names):
-                    # só o nome de uma ferramenta, sem nada executado: não é resultado nem explicação
+                    # só o nome de uma ferramenta ou uma chamada malformada: não é resultado nem explicação
+                    self._event("formato_invalido", motivo="texto só com nome de ferramenta ou chamada malformada")
                     return AgentResult(NOT_DONE, "failure", "code", calls, executor.log)
                 explanation = _accept_direct(text, request)
                 if explanation is not None and not executor.log:

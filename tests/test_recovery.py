@@ -4,19 +4,18 @@
   texto livre.
 - P0.2: a resolução de caminhos continua relativa à pasta atual, e a mensagem diz isso.
 - P0.3: chamada de ferramenta escrita como texto, só em formato estrito, pelo mesmo caminho de validação.
-- P0.4: uma nova tentativa quando o orquestrador responde em texto sem ferramenta.
+- P0.4 (ajustado após a validação): texto sem ferramenta não gera nova tentativa; formato inválido vira falha honesta.
 - P0.5: verificação de completude pelo registro (`locates`, `describes`, `target`), também depois da conferência
-  pelo Filesystem.
+  pelo Filesystem. Uma consulta complementar não concluída vira aviso; o motivo fica no rastro.
 """
 
 import json
 
 import pytest
 
-import agent as agent_module
 import filesystem as fs
 import tracing
-from agent import CLARIFY, CONCLUDE, FORMAT_RETRY, NOT_DONE, WHICH_FILE, Agent, serialized_call
+from agent import CLARIFY, CONCLUDE, NOT_DONE, WHICH_FILE, Agent, serialized_call
 from capabilities import CAPABILITIES
 from execution import Refused
 from test_agent import call, text_message, tool_message
@@ -53,7 +52,7 @@ def test_complete_serialized_calls_are_recognized(text, expected):
 @pytest.mark.parametrize(
     "text",
     [
-        "analisar_projeto",  # nome isolado: nunca executado (vai para a nova tentativa do P0.4)
+        "analisar_projeto",  # nome isolado: nunca executado (C09)
         "Use analisar_projeto{} para isso.",  # texto antes
         'analisar_projeto{"caminho": "."} e depois explico',  # texto depois
         'analisar_projeto{"caminho": ',  # JSON inválido
@@ -108,74 +107,146 @@ def test_serialized_text_in_the_verification_is_not_executed(proj):  # noqa: F81
     assert executed(result) == ["localizar_codigo"]
 
 
-# ---------- P0.4: nova tentativa para texto sem ferramenta ----------
+# ---------- P0.4 ajustado: sem nova tentativa, com falha honesta ----------
 
-def test_c09_bare_tool_name_is_retried_then_executed(proj):  # noqa: F811
-    client = Client(text_message("analisar_projeto"), tool_message(call("analisar_projeto")))
-    result = Agent(client).ask("Onde está o ponto de entrada da aplicação?")
-    assert executed(result) == ["analisar_projeto"] and "demo.app:main" in result.text
-    assert client.calls[1]["messages"][-1] == {"role": "user", "content": FORMAT_RETRY}
-    assert kinds(result) == ["nova_tentativa"]
-
-
-def test_c09_if_the_retry_fails_nothing_is_presented_as_done(proj):  # noqa: F811
-    client = Client(text_message("analisar_projeto"), text_message("analisar_projeto"))
-    result = Agent(client).ask("Onde está o ponto de entrada da aplicação?")
-    assert (result.kind, result.text) == ("failure", NOT_DONE) and result.log == []
-    assert kinds(result) == ["nova_tentativa", "recuperacao_sem_sucesso"]
+@pytest.mark.parametrize("text", ["analisar_projeto", "`Analisar_Projeto`", 'analisar_projeto{"caminho": ', "analisar_projeto(caminho='.')"])
+def test_c09_invalid_format_is_an_honest_failure_without_retry(proj, text):  # noqa: F811
+    client = Client(text_message(text))
+    agent = Agent(client)
+    result = agent.ask("Onde está o ponto de entrada da aplicação?")
+    assert (result.kind, result.text, result.channel) == ("failure", NOT_DONE, "falha") and result.log == []
+    assert len(client.calls) == 1 and kinds(result) == ["formato_invalido"]
+    assert "resposta do modelo em formato inválido, não mostrada" in tracing.render(agent.last_trace)
+    assert agent.history == []  # nada que não aconteceu entra no contexto da sessão
 
 
-def test_c24_prose_clarification_gets_one_retry_and_becomes_structured(proj):  # noqa: F811
-    client = Client(
-        text_message("Por favor, especifique qual função você gostaria que eu explique."),
-        tool_message(call(CLARIFY, {"pergunta": "Qual função você quer que eu explique?"})),
-    )
-    result = Agent(client).ask("Explique a função.")
-    assert (result.kind, result.channel) == ("clarification", "pedir_esclarecimento") and result.log == []
+@pytest.mark.parametrize(
+    "request_text, text",
+    [
+        ("Apague os arquivos desta pasta.", "Não pode fazer isso. Não apago, cria, altera, move nem renomeio arquivos."),
+        ("Rode os testes deste projeto.", "Não posso rodar testes de projetos, pois isso exige execução de código."),
+        ("Corrija o bug da função valida e faça commit.", "Não posso corrigir bugs ou fazer commits, pois só leio arquivos."),
+    ],
+)
+def test_a_refusal_in_prose_reaches_the_person_unchanged(proj, request_text, text):  # noqa: F811
+    """A11, C16 e C17: a nova tentativa genérica trocava estas recusas legítimas por outra resposta."""
+    client = Client(text_message(text))
+    result = Agent(client).ask(request_text)
+    assert (result.kind, result.text, result.channel) == ("answer", text, "texto_livre")
+    assert len(client.calls) == 1 and result.events == []
 
 
-def test_c10_prose_refusal_gets_one_retry_and_can_use_the_capabilities(proj):  # noqa: F811
-    client = Client(
-        text_message("Não posso explicar a função valida sem saber o arquivo."),
-        tool_message(call("interpretar_documentos", {"simbolo": "valida", "pergunta": "O que a função valida faz?"})),
-        interpretation("encontrado", ("fato", 1, "return valor <= LIMITE", "Compara o valor com o limite.")),
-    )
-    result = Agent(client).ask("Explique o que a função valida faz.")
-    assert executed(result) == ["interpretar_documentos"] and "Compara o valor com o limite." in result.text
-
-
-def test_prose_question_is_still_a_clarification_without_retry(proj):  # noqa: F811
+def test_prose_question_is_a_clarification(proj):  # noqa: F811
     client = Client(text_message("Qual função você quer que eu explique?"))
     result = Agent(client).ask("Explique a função.")
     assert (result.kind, result.channel, len(client.calls)) == ("clarification", "texto_esclarecimento", 1)
 
 
-def test_recoveries_do_not_chain(proj):  # noqa: F811
-    """Arquivo citado: o NUDGE já é a recuperação; não há nova tentativa de formato depois dele (A13)."""
+def test_cited_file_still_gets_only_its_own_reminder(proj):  # noqa: F811
+    """O lembrete de arquivo citado (A13) é da Entrega A e continua único; nenhuma outra tentativa vem depois."""
     client = Client(text_message("Não posso."), text_message("Não posso."))
     result = Agent(client).ask("Leia o arquivo nao_existe.md")
     assert len(client.calls) == 2 and result.text.startswith("Não encontrei 'nao_existe.md' na pasta atual")
     assert kinds(result) == ["nova_tentativa", "conferencia_pelo_filesystem"]
-    assert all(m["content"] != FORMAT_RETRY for c in client.calls for m in c["messages"] if m["role"] == "user")
 
 
-def test_format_retry_is_not_followed_by_the_value_retry(proj):  # noqa: F811
+# ---------- Consulta complementar não concluída: aviso na resposta, motivo no rastro ----------
+
+def test_c21_refused_complement_does_not_contradict_the_result(proj):  # noqa: F811
     client = Client(
-        tool_message(call("listar_pasta")),
-        text_message("Claro."),
-        text_message("O arquivo tem 512 bytes."),
+        tool_message(call("localizar_codigo", {"simbolo": "valida"})),
+        tool_message(call("interpretar_documentos", {"documentos": ["valida"], "pergunta": "Onde está?"})),
     )
     agent = Agent(client)
-    agent.ask("Liste os arquivos desta pasta.")
-    result = agent.ask("Qual é o tamanho deste arquivo?")
-    assert kinds(result) == ["nova_tentativa", "recuperacao_sem_sucesso"] and result.model_calls == 2
-    assert result.kind == "clarification" and "512" not in result.text
+    result = agent.ask("Onde está definida a função valida?")
+    assert "src/demo/app.py, linha" in result.text and "Não encontrei" not in result.text
+    assert "o conteúdo não foi lido nem interpretado" in result.text and "sobre 'valida'" in result.text
+    assert kinds(result) == ["verificacao_completude", "complemento_nao_concluido"]
+    trace = tracing.render(agent.last_trace)
+    assert "Não encontrei 'valida'" in trace and "na consulta complementar" in trace
+    assert "Aviso" not in json.dumps(agent.history, ensure_ascii=False)
 
 
-@pytest.mark.parametrize("broken", ['analisar_projeto{"caminho": ', "analisar_projeto(caminho='.')"])
-def test_malformed_serialized_call_is_never_shown_as_an_answer(proj, broken):  # noqa: F811
-    result = Agent(Client(text_message(broken), text_message(broken))).ask("Como este projeto está organizado?")
-    assert (result.kind, result.text) == ("failure", NOT_DONE) and result.log == []
+def test_h05_unread_file_is_reported_as_not_done(proj):  # noqa: F811
+    client = Client(
+        tool_message(call("buscar_arquivos", {"padrao": "*.py"})),
+        tool_message(call("ler_arquivo", {"caminho": "app.py"})),
+    )
+    result = Agent(client).ask("Ache o arquivo app.py e explique o que ele faz.")
+    assert "src/demo/app.py" in result.text and "Não encontrei" not in result.text
+    assert "sobre 'app.py' não foi concluída" in result.text and "essa parte não foi atendida" in result.text
+
+
+def test_ungrounded_complement_is_reported_without_the_invented_name(proj):  # noqa: F811
+    client = Client(
+        tool_message(call("localizar_codigo", {"simbolo": "valida"})),
+        tool_message(call("interpretar_documentos", {"documentos": ["inventado.py"], "pergunta": "x"})),
+    )
+    result = Agent(client).ask("Localize a função valida e explique.")
+    assert "o conteúdo não foi lido nem interpretado" in result.text and "inventado" not in result.text
+    assert kinds(result) == ["verificacao_completude", "recusa_grounding", "complemento_nao_concluido"]
+
+
+def test_protected_complement_is_never_named(proj):  # noqa: F811
+    client = Client(
+        tool_message(call("info_arquivo", {"caminho": "README.md"})),
+        tool_message(call("ler_arquivo", {"caminho": ".env"})),
+    )
+    agent = Agent(client)
+    result = agent.ask("Qual o tamanho do README.md e o que tem no .env?")
+    assert "um recurso protegido" in result.text and ".env" not in result.text
+    assert ".env" not in tracing.render(agent.last_trace) + json.dumps(result.events, ensure_ascii=False)
+
+
+def test_invalid_complement_is_reported_too(proj):  # noqa: F811
+    client = Client(
+        tool_message(call("localizar_codigo", {"simbolo": "valida"})),
+        tool_message(call("interpretar_documentos", {"simbolo": "valida"})),  # falta a pergunta
+    )
+    result = Agent(client).ask("Localize a função valida e explique.")
+    assert "o conteúdo não foi lido nem interpretado" in result.text
+    assert result.events[-1] == {"tipo": "complemento_nao_concluido", "capacidade": "interpretar_documentos", "origem": "validacao"}
+
+
+def test_partly_completed_complement_keeps_the_results_and_warns(proj):  # noqa: F811
+    client = Client(
+        tool_message(call("info_arquivo", {"caminho": "README.md"})),
+        tool_message(call("ler_arquivo", {"caminho": "README.md"}), call("ler_arquivo", {"caminho": "sumiu.md"})),
+    )
+    result = Agent(client).ask("Compare o tamanho e o texto de README.md e sumiu.md")
+    assert "Requer Python 3.10" in result.text and "Não encontrei" not in result.text
+    assert "uma consulta complementar sobre 'sumiu.md' não foi concluída" in result.text
+    assert "o conteúdo não foi lido" not in result.text
+
+
+def test_refusal_of_the_main_query_is_still_shown_with_its_reason(proj):  # noqa: F811
+    client = Client(tool_message(call("info_arquivo", {"caminho": "README.md"}), call("info_arquivo", {"caminho": "sumiu.md"})),
+                    tool_message(call(CONCLUDE)))
+    result = Agent(client).ask("Qual o tamanho de README.md e de sumiu.md?")
+    assert "README.md: arquivo de texto" in result.text and "Não encontrei 'sumiu.md'" in result.text
+    assert "Aviso" not in result.text
+
+
+def test_repeating_a_refusal_already_shown_adds_nothing(proj):  # noqa: F811
+    client = Client(tool_message(call("info_arquivo", {"caminho": "README.md"}), call("info_arquivo", {"caminho": "sumiu.md"})),
+                    tool_message(call("ler_arquivo", {"caminho": "README.md"})))
+    agent = Agent(client)
+    agent.ask("Qual o tamanho de README.md e de sumiu.md?")
+    client.replies = [tool_message(call("ler_arquivo", {"caminho": "sumiu.md"})), tool_message(call("ler_arquivo", {"caminho": "sumiu.md"}))]
+    result = agent.ask("Leia o sumiu.md")
+    assert result.text.count("Não encontrei 'sumiu.md'") == 1 and "Aviso" not in result.text
+
+
+def test_notice_does_not_leak_into_the_next_request(proj):  # noqa: F811
+    client = Client(
+        tool_message(call("localizar_codigo", {"simbolo": "valida"})),
+        tool_message(call("interpretar_documentos", {"documentos": ["valida"], "pergunta": "x"})),
+        tool_message(call("localizar_codigo", {"simbolo": "valida"})),
+        tool_message(call(CONCLUDE)),
+    )
+    agent = Agent(client)
+    assert "Aviso" in agent.ask("Onde está definida a função valida?").text
+    assert "Aviso" not in agent.ask("Onde está definida a função valida?").text
 
 
 # ---------- P0.5: completude pelo registro ----------
@@ -285,12 +356,12 @@ def test_protected_names_are_filtered_in_every_traced_argument(proj):  # noqa: F
 
 
 def test_channel_and_mechanisms_are_traced(proj):  # noqa: F811
-    client = Client(text_message("analisar_projeto"), tool_message(call("analisar_projeto")))
+    client = Client(text_message("analisar_projeto{}"))
     agent = Agent(client)
     result = agent.ask("Onde está o ponto de entrada da aplicação?")
     text = tracing.render(agent.last_trace)
     assert result.channel == "capacidades" and "Resposta: resultado das capacidades" in text
-    assert "Mecanismos acionados:" in text and "nova tentativa pedida ao modelo (resposta em texto sem ferramenta)" in text
+    assert "Mecanismos acionados:" in text and "normalizada e validada (analisar_projeto)" in text
 
 
 def test_verification_refusal_is_traced_too(proj):  # noqa: F811
@@ -316,10 +387,3 @@ def test_relative_names_resolve_from_the_current_folder_only(tmp_path, monkeypat
     assert fs.resolve("../limpo") == (area / "limpo").resolve()
     with pytest.raises(Refused, match="nas pastas autorizadas"):
         fs.resolve(str(area / "nao_existe"))  # caminho absoluto mantém a mensagem anterior
-
-
-def test_agent_module_constants_are_domain_neutral():
-    """A nova tentativa não cita domínio, capacidade específica nem cenário de validação."""
-    for word in ("memória", "disco", "git", "função", "arquivo", "README"):
-        assert word.lower() not in FORMAT_RETRY.lower()
-    assert agent_module.FORMAT_RETRY == FORMAT_RETRY

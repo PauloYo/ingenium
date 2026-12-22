@@ -11,8 +11,9 @@ o escape de controles não substitui essa filtragem.
 
 Também mostra (P0.1, diagnóstico de 2026-12-22) as chamadas recusadas antes do executor porque o nome não foi citado
 na conversa (grounding), a origem de cada recusa (política, validação ou grounding), o canal da resposta e os
-mecanismos de recuperação acionados (nova tentativa, chamada textual normalizada, conferência pelo Filesystem,
-verificação de completude).
+mecanismos acionados (nova tentativa, chamada textual normalizada, formato inválido, conferência pelo Filesystem,
+verificação de completude, consulta complementar não concluída). O motivo de uma consulta complementar recusada
+aparece aqui, e não na resposta, que traz só um aviso.
 """
 
 from filesystem import is_sensitive
@@ -37,9 +38,10 @@ CHANNELS = {
 EVENTS = {
     "chamada_textual_normalizada": "chamada de ferramenta escrita como texto, normalizada e validada",
     "nova_tentativa": "nova tentativa pedida ao modelo",
-    "recuperacao_sem_sucesso": "a nova tentativa também veio sem ferramenta",
+    "formato_invalido": "resposta do modelo em formato inválido, não mostrada",
     "conferencia_pelo_filesystem": "arquivo citado conferido pelo Filesystem",
     "verificacao_completude": "verificação de completude",
+    "complemento_nao_concluido": "consulta complementar não concluída",
 }
 
 
@@ -101,6 +103,8 @@ def build(log, roles, usage, capabilities, events=(), channel=None):
                     reason = "Acesso bloqueado: recurso protegido (nome omitido)"  # a mensagem original cita o nome
             else:
                 status, reason, origin = "chamada inválida (barrada antes de executar)", entry.get("error"), "validacao"
+        if entry.get("complementar"):
+            status += ", na consulta complementar"
         actions.append(
             {
                 "capacidade": clean(name, 60),
@@ -116,7 +120,8 @@ def build(log, roles, usage, capabilities, events=(), channel=None):
         kind = event.get("tipo")
         if kind in EVENTS:
             detail = {"chamada_textual_normalizada": event.get("capacidade"), "nova_tentativa": event.get("motivo"),
-                      "recuperacao_sem_sucesso": event.get("motivo"), "verificacao_completude": event.get("motivo"),
+                      "formato_invalido": event.get("motivo"), "complemento_nao_concluido": event.get("capacidade"),
+                      "verificacao_completude": event.get("motivo"),
                       "conferencia_pelo_filesystem": safe_name(event.get("referencia", ""))}.get(kind)
             mechanisms.append({"tipo": kind, "detalhe": clean(detail, 120) if detail else None})
     calls = []

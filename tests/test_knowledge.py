@@ -557,11 +557,9 @@ def test_a07_value_repeated_from_history_gets_one_nudge_to_query(docs):
 
 
 def test_value_without_any_earlier_query_is_still_a_clarification(docs):
-    # sem consulta anterior, não há aviso de valor repetido: só a nova tentativa genérica (P0.4), uma vez
-    client = Client(text_message("Você tem 10 GB livres."), text_message("Você tem 10 GB livres."))
+    client = Client(text_message("Você tem 10 GB livres."))
     result = Agent(client).ask("Quanto ainda tenho livre?")
-    assert result.kind == "clarification" and len(client.calls) == 2
-    assert [e["tipo"] for e in result.events] == ["nova_tentativa", "recuperacao_sem_sucesso"]
+    assert result.kind == "clarification" and len(client.calls) == 1 and result.events == []
 
 
 def test_b17_previous_answer_about_an_older_version_is_not_sent(docs):
