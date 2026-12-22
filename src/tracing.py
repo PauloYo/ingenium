@@ -42,6 +42,7 @@ EVENTS = {
     "conferencia_pelo_filesystem": "arquivo citado conferido pelo Filesystem",
     "verificacao_completude": "verificação de completude",
     "complemento_nao_concluido": "consulta complementar não concluída",
+    "referencia_localizada": "nome completado com o caminho que uma consulta localizou",
 }
 
 
@@ -122,6 +123,7 @@ def build(log, roles, usage, capabilities, events=(), channel=None):
             detail = {"chamada_textual_normalizada": event.get("capacidade"), "nova_tentativa": event.get("motivo"),
                       "formato_invalido": event.get("motivo"), "complemento_nao_concluido": event.get("capacidade"),
                       "verificacao_completude": event.get("motivo"),
+                      "referencia_localizada": f"{event.get('nome')} em {event.get('caminho')}, por {event.get('capacidade')}",
                       "conferencia_pelo_filesystem": safe_name(event.get("referencia", ""))}.get(kind)
             mechanisms.append({"tipo": kind, "detalhe": clean(detail, 120) if detail else None})
     calls = []

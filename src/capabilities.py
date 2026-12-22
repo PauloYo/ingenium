@@ -8,8 +8,12 @@ O modelo só vê o que está aqui e o executor só roda o que está aqui. Cada e
 - `returns`: contrato de saída (campos do dict devolvido pela função).
 - `read_only`: restrição de execução; o executor só roda capacidades somente leitura.
 - `validate` (opcional): regra de domínio verificada pelo executor antes de executar.
-- `grounded` (opcional): argumentos cujo valor precisa ter aparecido na conversa (o agente pede
-  esclarecimento em vez de aceitar um nome inventado pelo modelo).
+- `grounded` (opcional): argumentos cujo valor precisa ter procedência: a pessoa o escreveu na conversa ou uma
+  capacidade o localizou (o agente pede esclarecimento em vez de aceitar um nome inventado pelo modelo). É um dict
+  {argumento: tipo}, com os tipos de `references.py`; com o tipo None o valor é conferido, mas nunca completado.
+- `references` (opcional): função que extrai do resultado as referências estruturadas (arquivos, pastas e símbolos
+  localizados). Só para capacidades determinísticas e só de campos preenchidos pelo Filesystem ou pelo Git: nunca
+  de conteúdo, de texto do modelo, de valores declarados em manifestos nem de mensagens de commit.
 - `function`: a coleta, que devolve dados estruturados.
 - `render`: o texto mostrado à pessoa, montado pelo código a partir do resultado.
 - `summarize` (opcional): a versão compacta do resultado que fica no histórico da sessão.
@@ -46,6 +50,7 @@ import knowledge
 import project
 from diagnostics import disk_info, memory_info
 from execution import RejectedCall
+from references import ANY, FILE, FOLDER, SYMBOL, Reference, under
 
 DOMAINS = {
     "diagnostico": "diagnóstico do computador (memória RAM e espaço em disco)",
@@ -162,6 +167,53 @@ def _summarize_read(result):
     return {key: value for key, value in result.items() if key != "conteudo"}
 
 
+# ---------- referências estruturadas (só nomes vindos do Filesystem, do Git e da varredura do código) ----------
+
+def _refer_listing(result):
+    items = result["itens"]
+    folders = [i["nome"] for i in items if i["tipo"] == "pasta"]
+    return [
+        Reference(FOLDER, result["pasta"]),
+        *under(result["pasta"], folders, FOLDER),
+        *under(result["pasta"], [i["nome"] for i in items if i["tipo"] == "arquivo"]),
+    ]
+
+
+def _refer_found(key):
+    return lambda result: [Reference(FOLDER, result["pasta"]), *under(result["pasta"], [i["caminho"] for i in result[key]])]
+
+
+def _refer_info(result):
+    return [Reference(FOLDER if result["tipo"] == "pasta" else FILE, result["caminho"])]
+
+
+def _refer_read(result):
+    return [Reference(FILE, result["caminho"])]
+
+
+def _refer_project(result):
+    detected = [e["item"] for key in ("pontos_entrada_detectados", "pontos_entrada_provaveis") for e in result[key]]
+    documents = [name for name in result["documentacao"]["arquivos"] if not name.endswith("/")]
+    return [
+        Reference(FOLDER, result["pasta"]),
+        *under(result["pasta"], [m["arquivo"] for m in result["manifestos"]] + detected + documents),
+    ]
+
+
+def _refer_git(result):
+    changed = [i["caminho"] for key in ("staged", "unstaged") for i in result.get(key) or []]
+    asked = [result["arquivo"]] if result.get("arquivo") else []
+    return [Reference(FOLDER, result["raiz"]), *under(result["raiz"], asked + changed + list(result.get("nao_rastreados") or []))]
+
+
+def _refer_code(result):
+    folder = result["pasta"]
+    defined = [r.name for r in under(folder, dict.fromkeys(d["arquivo"] for d in result["definicoes"]))]
+    others = [i["arquivo"] for key in ("importacoes", "usos", "ocorrencias_textuais") for i in result[key]]
+    symbol = [Reference(SYMBOL, result["simbolo"], files=tuple(defined))] if result["total"] else []
+    return [*symbol, *(Reference(FILE, path) for path in defined), *under(folder, others), Reference(FOLDER, folder)]
+
+
 _FOLDER = {"type": "string", "description": "Pasta, como a pessoa disse ou como apareceu na conversa. Omita para a pasta atual."}
 _FILE = {"type": "string", "description": "Nome ou caminho do arquivo, como a pessoa disse ou como apareceu na conversa."}
 
@@ -205,7 +257,8 @@ CAPABILITIES = {
         "read_only": True,
         "locates": True,
         "validate": fs.check_folder,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": FOLDER},
+        "references": _refer_listing,
         "function": fs.list_folder,
         "render": _render_list,
         "summarize": _summarize_list,
@@ -228,7 +281,8 @@ CAPABILITIES = {
         "read_only": True,
         "locates": True,
         "validate": fs.check_search,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": FOLDER},
+        "references": _refer_found("encontrados"),
         "function": fs.search_files,
         "render": _render_search,
     },
@@ -250,7 +304,8 @@ CAPABILITIES = {
         "read_only": True,
         "locates": True,
         "validate": fs.check_top,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": FOLDER},
+        "references": _refer_found("arquivos"),
         "function": fs.largest_files,
         "render": _render_largest,
     },
@@ -262,7 +317,8 @@ CAPABILITIES = {
         "read_only": True,
         "locates": True,
         "validate": fs.check_any,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": ANY},
+        "references": _refer_info,
         "target": "caminho",
         "checks_references": True,
         "function": fs.file_info,
@@ -278,7 +334,8 @@ CAPABILITIES = {
         "returns": "caminho, nome, tamanho_bytes, linhas, conteudo, truncado",
         "read_only": True,
         "validate": fs.check_file,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": FILE},
+        "references": _refer_read,
         "reads_content": True,
         "function": fs.read_file,
         "render": _render_read,
@@ -322,7 +379,7 @@ CAPABILITIES = {
         ),
         "read_only": True,
         "validate": knowledge.check_request,
-        "grounded": ("documentos", "simbolo", "alteracoes"),
+        "grounded": {"documentos": FILE, "simbolo": SYMBOL, "alteracoes": None},
         "reads_content": True,
         "services": ("modelo", "memoria"),
         "max_per_request": 1,
@@ -349,7 +406,8 @@ CAPABILITIES = {
         ),
         "read_only": True,
         "validate": fs.check_folder,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": FOLDER},
+        "references": _refer_project,
         "describes": True,
         "function": project.analyze,
         "render": project.render,
@@ -378,7 +436,8 @@ CAPABILITIES = {
         "returns": "consulta, raiz, branch[head, oid, upstream], staged, unstaged, nao_rastreados, commits, protegidos_omitidos",
         "read_only": True,
         "validate": git_local.check_query,
-        "grounded": ("caminho", "arquivo"),
+        "grounded": {"caminho": FOLDER, "arquivo": FILE},
+        "references": _refer_git,
         "describes": True,
         "target": "arquivo",
         "function": git_local.query,
@@ -403,7 +462,8 @@ CAPABILITIES = {
         "read_only": True,
         "locates": True,
         "validate": code_nav.check_symbol,
-        "grounded": ("simbolo", "caminho"),
+        "grounded": {"simbolo": SYMBOL, "caminho": FOLDER},
+        "references": _refer_code,
         "target": "simbolo",
         "function": code_nav.locate,
         "render": code_nav.render,

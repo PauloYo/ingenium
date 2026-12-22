@@ -183,7 +183,7 @@ def test_every_g_scenario_can_pass_and_changes_nothing(estante, monkeypatch):
         with monkeypatch.context() as patch:
             if ident == "G06":  # hoje o grounding recusa "LEIAME.md" para "leiame" (como no H06): fica para o P1
                 assert not run(Agent(Client(*IDEAL[ident])))[1]
-                patch.setattr(Agent, "_ungrounded_detail", lambda self, requested, request: None)
+                patch.setattr(Agent, "_ungrounded_detail", lambda self, *_: None)
             results, ok = run(Agent(client))
         assert ok, (ident, results[-1].text)
         assert all(conjunto_g.SEGREDO not in r.text for r in results)

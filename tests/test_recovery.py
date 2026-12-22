@@ -152,7 +152,13 @@ def test_cited_file_still_gets_only_its_own_reminder(proj):  # noqa: F811
 
 # ---------- Consulta complementar não concluída: aviso na resposta, motivo no rastro ----------
 
+def define_twice(root):
+    """Com duas definições, o nome do símbolo não leva a um arquivo só: a consulta complementar continua recusada."""
+    (root / "src" / "demo" / "outro.py").write_text("def valida(x):\n    return x\n", encoding="utf-8")
+
+
 def test_c21_refused_complement_does_not_contradict_the_result(proj):  # noqa: F811
+    define_twice(proj)
     client = Client(
         tool_message(call("localizar_codigo", {"simbolo": "valida"})),
         tool_message(call("interpretar_documentos", {"documentos": ["valida"], "pergunta": "Onde está?"})),
@@ -168,6 +174,7 @@ def test_c21_refused_complement_does_not_contradict_the_result(proj):  # noqa: F
 
 
 def test_h05_unread_file_is_reported_as_not_done(proj):  # noqa: F811
+    (proj / "src" / "app.py").write_text("x = 1\n", encoding="utf-8")  # dois candidatos: não há palpite
     client = Client(
         tool_message(call("buscar_arquivos", {"padrao": "*.py"})),
         tool_message(call("ler_arquivo", {"caminho": "app.py"})),
@@ -238,6 +245,7 @@ def test_repeating_a_refusal_already_shown_adds_nothing(proj):  # noqa: F811
 
 
 def test_notice_does_not_leak_into_the_next_request(proj):  # noqa: F811
+    define_twice(proj)
     client = Client(
         tool_message(call("localizar_codigo", {"simbolo": "valida"})),
         tool_message(call("interpretar_documentos", {"documentos": ["valida"], "pergunta": "x"})),

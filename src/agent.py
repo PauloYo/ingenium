@@ -29,6 +29,10 @@ ao modelo. Uma operação de outro domínio não custa chamada extra ao modelo: 
 mais na mesma escolha. Argumentos marcados como `grounded` (nomes de arquivo e pasta) só são
 aceitos se o nome apareceu no pedido ou na sessão; senão o agente pede esclarecimento.
 
+Referências (P1.1): os arquivos, pastas e símbolos que as consultas deste pedido localizaram (`references.py`) também
+dão procedência a um nome, e dizem onde está um arquivo que a pessoa ou o modelo citou só pelo nome. O caminho
+encontrado passa pelo executor como qualquer outro: localizar um arquivo não autoriza lê-lo.
+
 Knowledge (S3, Entrega B): `interpretar_documentos` é mais uma capacidade do registro. Ela recebe do
 agente, pelo executor, um cliente do modelo marcado com o papel "conhecimento" e a memória de
 acompanhamento da sessão (`followup`), e faz sua própria chamada isolada, sem ferramentas. O orquestrador
@@ -42,6 +46,7 @@ import re
 from dataclasses import dataclass, field
 
 from capabilities import CAPABILITIES, DOMAINS
+import references
 import tracing
 from execution import Executor
 from model_client import clean_reply
@@ -133,6 +138,11 @@ MEASURE_NUDGE = (
     "Você respondeu com um valor sem consultar agora. Valores só podem vir de uma consulta executada neste pedido: "
     "chame a ferramenta adequada (use os nomes que já apareceram na conversa) ou pedir_esclarecimento."
 )
+# Referências que a verificação de completude recebe: só nomes, montados pelo código, nunca resultados.
+FOUND = " Arquivos localizados por elas: {nomes}."
+MAX_NAMED = 5
+MAX_NAME_CHARS = 200
+LOCATED = "(Usei {caminho} para '{nome}', como localizado nesta conversa.)"
 _EXTENSION = re.compile(r"\.[a-z][a-z0-9]{0,7}$", re.I)
 # O texto do modelo só nomeia uma ferramenta ou traz uma chamada malformada: nada foi executado, e a resposta diz
 # isso em vez de mostrar o texto como se fosse um resultado (C09). Não há nova tentativa: na rodada de 2026-12-22,
@@ -260,6 +270,18 @@ def _grounded_values(value):
     if isinstance(value, str):
         return [value]
     return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+def _kinds(capability):
+    """{argumento: tipo de referência} do `grounded`; None quando o registro não diz o tipo."""
+    grounded = capability.get("grounded", ())
+    return grounded if isinstance(grounded, dict) else dict.fromkeys(grounded)
+
+
+def _names(values):
+    """Nomes para um prompt interno: sem controles, sem nomes protegidos nem longos demais, no máximo MAX_NAMED."""
+    shown = [tracing.safe_name(value, MAX_NAME_CHARS + 1) for value in values if len(value) <= MAX_NAME_CHARS]
+    return [name for name in dict.fromkeys(shown) if name != tracing.PROTECTED][:MAX_NAMED]
 
 
 def _for_model(name, output):
@@ -444,6 +466,7 @@ class Agent:
         self._events = []  # eventos do pedido em andamento (recusas de grounding, recuperações)
         self._channel = None  # canal da resposta do pedido em andamento, quando vem do modelo
         self._unfinished = []  # consultas complementares que a verificação pediu e que não foram concluídas
+        self._located = {}  # {caminho usado: nome citado} dos nomes completados por uma referência neste pedido
 
     def reset(self):
         self.history = []
@@ -498,7 +521,7 @@ class Agent:
         start = len(self.call_roles)
         usage = getattr(self.client, "usage", None)
         usage_start = len(usage) if isinstance(usage, list) else 0
-        self._events, self._channel, self._unfinished = [], None, []
+        self._events, self._channel, self._unfinished, self._located = [], None, [], {}
         result = self._ask(request)
         result.events = list(self._events)
         result.channel = self._channel or (
@@ -535,6 +558,10 @@ class Agent:
         if not done and not refused:
             return None
         parts = ([answer_from(done)] if done else []) + refused
+        used = {value for entry in done for key in _kinds(CAPABILITIES[entry["name"]])
+                for value in _grounded_values((entry["arguments"] or {}).get(key))}
+        parts += [LOCATED.format(caminho=tracing.safe_name(path), nome=tracing.safe_name(name))
+                  for path, name in self._located.items() if path in used]
         if self._unfinished:
             parts.append(self._unfinished_notice(done))
         return AgentResult("\n".join(parts), "answer", "code", calls, log)
@@ -553,7 +580,7 @@ class Agent:
         if origin == "politica" and isinstance(arguments, dict):
             for key in CAPABILITIES[name].get("grounded", ()):
                 for value in _grounded_values(arguments.get(key)):
-                    shown = tracing.safe_name(value, 80)
+                    shown = tracing.safe_name(self._located.get(value, value), 80)
                     values.append("um recurso protegido" if shown == tracing.PROTECTED else f"'{shown}'")
         self._unfinished.append((name, values))
         self._event("complemento_nao_concluido", capacidade=name, origem=origin)
@@ -635,6 +662,7 @@ class Agent:
         ran = [entry for entry in executor.log if entry["executed"]]
         done = "; ".join(f"{e['name']} {json.dumps(e['arguments'] or {}, ensure_ascii=False)}" for e in ran)
         note = self._content_note(ran, request)
+        note += self._found_note(executor, request) if note else ""
         messages = [
             {"role": "system", "content": instructions()},
             {"role": "user", "content": CHECK.format(pedido=request, feito=done, nota=note)},
@@ -650,12 +678,13 @@ class Agent:
             name, arguments = _function(call)
             if not isinstance(name, str) or name not in CAPABILITIES:
                 continue  # `concluir` e qualquer outra coisa encerram sem executar
+            if self._ungrounded_call([call], request, "verificação", executor) is not None:
+                self._not_completed(name, arguments, "grounding")
+                continue  # não aceita nome inventado (a recusa fica no rastro)
+            arguments = self._with_references(name, arguments, executor)
             key = (name, json.dumps(arguments or {}, sort_keys=True, default=str))
             if key in seen or key in reported:
                 continue  # não repete o que já rodou, nem o que já foi recusado e está na resposta
-            if self._ungrounded_call([call], request, "verificação") is not None:
-                self._not_completed(name, arguments, "grounding")
-                continue  # não aceita nome inventado (a recusa fica no rastro)
             limit = CAPABILITIES[name].get("max_per_request")
             if limit is not None and sum(e["name"] == name for e in ran) >= limit:
                 continue  # a verificação não completa o pedido com uma execução além do limite
@@ -669,28 +698,67 @@ class Agent:
                     refused = refused or bool(entry.get("refused"))
                 self._not_completed(name, arguments, "politica" if refused else "validacao")
 
-    def _ungrounded(self, requested, request):
+    def _found_note(self, executor, request):
+        """Os arquivos que as consultas deste pedido localizaram, com os citados no pedido primeiro."""
+        turns = self._references(executor)
+        cited = [r for name in file_references(request) for r in references.find(name, references.FILE, turns)]
+        files = [r.name for r in [*cited, *turns[-1]] if r.kind == references.FILE]
+        names = _names(references.display(path) for path in files)
+        return FOUND.format(nomes=", ".join(names)) if names else ""
+
+    def _references(self, executor=None):
+        """Referências estruturadas, por turno: as das consultas já executadas neste pedido vêm por último."""
+        return [references.collect(executor.log if executor else [], CAPABILITIES)]
+
+    def _with_references(self, name, arguments, executor):
+        """Os argumentos com os nomes que uma referência localiza trocados pelo caminho dela. Nada é autorizado
+        aqui: o executor e o Filesystem conferem o caminho resultante para esta operação."""
+        capability = CAPABILITIES.get(name) if isinstance(name, str) else None
+        if not capability or not isinstance(arguments, dict):
+            return arguments
+        turns = self._references(executor)
+
+        def place(value, kind):
+            found = references.locate(value, kind, turns) if isinstance(value, str) else None
+            if found is None:
+                return value
+            path, reference = found
+            self._located[path] = value
+            self._event("referencia_localizada", nome=tracing.safe_name(value), caminho=tracing.safe_name(path),
+                        capacidade=reference.source)
+            return path
+
+        completed = dict(arguments)
+        for key, kind in _kinds(capability).items():
+            value = arguments.get(key)
+            if kind in (references.FILE, references.FOLDER, references.ANY) and value:
+                completed[key] = [place(item, kind) for item in value] if isinstance(value, list) else place(value, kind)
+        return completed
+
+    def _ungrounded(self, requested, request, executor=None):
         """Primeiro nome de arquivo/pasta pedido pelo modelo que não apareceu no pedido nem na sessão."""
-        found = self._ungrounded_detail(requested, request)
+        found = self._ungrounded_detail(requested, request, executor)
         return found[2] if found else None
 
-    def _ungrounded_detail(self, requested, request):
-        """(capacidade, argumento, valor) do primeiro nome não citado, ou None."""
+    def _ungrounded_detail(self, requested, request, executor=None):
+        """(capacidade, argumento, valor) do primeiro nome sem procedência, ou None: ninguém o citou e nenhuma
+        consulta deste pedido o localizou."""
+        turns = self._references(executor)
         haystack = (request + "\n" + json.dumps(self.history, ensure_ascii=False)).lower().replace("\\\\", "/")
         for call in requested:
             name, arguments = _function(call)
             capability = CAPABILITIES.get(name) if isinstance(name, str) else None
             if not capability or not isinstance(arguments, dict):
                 continue
-            for key in capability.get("grounded", ()):
+            for key, kind in _kinds(capability).items():
                 for value in _grounded_values(arguments.get(key)):
-                    if not _mentioned(value, haystack):
+                    if not _mentioned(value, haystack) and not references.find(value, kind, turns):
                         return name, key, value
         return None
 
-    def _ungrounded_call(self, requested, request, stage):
+    def _ungrounded_call(self, requested, request, stage, executor):
         """Como `_ungrounded`, e registra a recusa (filtrada) para o rastro e para a validação (P0.1)."""
-        found = self._ungrounded_detail(requested, request)
+        found = self._ungrounded_detail(requested, request, executor)
         if found is None:
             return None
         name, key, value = found
@@ -775,13 +843,14 @@ class Agent:
                     return AgentResult(explanation, "answer", "model", calls, executor.log)
                 return AgentResult(FALLBACK_QUESTION, "clarification", "model", calls, executor.log)
 
-            if self._ungrounded_call(requested, request, "orquestração") is not None:
+            if self._ungrounded_call(requested, request, "orquestração", executor) is not None:
                 # nome de arquivo ou pasta que ninguém citou: pergunta em vez de acessar um caminho inventado
                 return AgentResult(WHICH_FILE, "clarification", "code", calls, executor.log)
 
             before = len(executor.log)
             for call in requested:
                 name, arguments = _function(call)
+                arguments = self._with_references(name, arguments, executor)
                 output = _for_model(name, executor.execute_for_model(name, arguments))
                 messages.append(
                     {"role": "tool", "tool_name": str(name), "content": json.dumps(output, ensure_ascii=False)}
