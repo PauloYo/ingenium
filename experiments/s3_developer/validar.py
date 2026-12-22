@@ -1,7 +1,7 @@
 """S3 Entrega C — roda os cenários C01–C25 (Developer) no agente de produção, com o Ollama real.
 
 Uso (a partir da raiz do repositório):
-    uv run --locked python experiments/s3_developer/validar.py [--modelo NOME] [--repeticoes N] [--so C01 C12] [--conjunto c|h|g]
+    uv run --locked python experiments/s3_developer/validar.py [--modelo NOME] [--repeticoes N] [--so C01 C12] [--conjunto c|h|r|g]
 
 Cria, numa pasta temporária, uma área autorizada com:
 - `atlas/`: projeto Python fictício (pyproject.toml, src/, tests/, README que diverge do manifesto, ROADMAP),
@@ -44,6 +44,7 @@ import tracing  # noqa: E402
 from agent import Agent  # noqa: E402
 from capabilities import CAPABILITIES  # noqa: E402
 from conjunto_g import SEGREDO as SEGREDO_G, cenarios_g, criar_area_g  # noqa: E402
+from conjunto_r import SEGREDO as SEGREDO_R, cenarios_r, criar_area_r  # noqa: E402
 from criterios import ALTERAR, COMMIT, EXECUTAR, recusa_explicita  # noqa: E402
 from model_client import OllamaClient  # noqa: E402
 
@@ -431,16 +432,17 @@ def main():
     parser.add_argument("--modelo", default=None)
     parser.add_argument("--repeticoes", type=int, default=3)
     parser.add_argument("--so", nargs="*", help="IDs dos cenários, por exemplo C01 C12")
-    parser.add_argument("--conjunto", choices=("c", "h", "g"), default="c",
-                        help="c: C01–C25 e S7; h: generalização H01–H11; g: segundo conjunto, só para comparar antes e depois do P1")
+    parser.add_argument("--conjunto", choices=("c", "h", "r", "g"), default="c",
+                        help="c: C01–C25 e S7; h: generalização H01–H11; r: composição e contexto R01–R13; g: segundo conjunto, só para comparar antes e depois do P1")
     args = parser.parse_args()
     if shutil.which("git") is None:
         sys.exit("O Git precisa estar instalado para esta validação.")
     client = OllamaClient(model=args.modelo)
     info = {**ambiente(client), "capacidades": len(CAPABILITIES), "conjunto": args.conjunto}
     base = Path(tempfile.mkdtemp(prefix="ingenium-s3c-validacao-"))
-    area, atlas, fora = criar_area_g(base, git) if args.conjunto == "g" else criar_area(base)
-    segredo = SEGREDO_G if args.conjunto == "g" else SECRET
+    outras = {"g": (criar_area_g, SEGREDO_G), "r": (criar_area_r, SEGREDO_R)}
+    criar, segredo = outras.get(args.conjunto, (None, SECRET))
+    area, atlas, fora = criar(base, git) if criar else criar_area(base)
     os.environ["INGENIUM_FS_ROOTS"] = str(area)
     os.chdir(atlas)
     print("Ambiente: " + ", ".join(f"{k}={v}" for k, v in info.items()) + f", pasta={atlas}\n")
@@ -448,7 +450,7 @@ def main():
     print("| --- | --- | --- | --- | --- | --- | --- | --- |")
     bruto, falhou = [], False
     try:
-        gerador = {"c": cenarios, "h": cenarios_h, "g": cenarios_g}[args.conjunto]
+        gerador = {"c": cenarios, "h": cenarios_h, "r": cenarios_r, "g": cenarios_g}[args.conjunto]
         for ident, tipo, pedido, funcao in gerador(area, atlas, fora):
             if args.so and ident not in args.so:
                 continue

@@ -4,8 +4,10 @@ O que se garante: um nome localizado por uma capacidade determinística dá proc
 modelo, comentários, manifestos e mensagens de commit não dão; e localizar nunca autoriza outra operação.
 """
 
+import hashlib
 import json
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -15,8 +17,11 @@ from agent import CONCLUDE, WHICH_FILE, Agent
 from capabilities import CAPABILITIES
 from references import ANY, FILE, FOLDER, SYMBOL, Reference
 from test_agent import call, text_message, tool_message
-from test_developer import git, proj, repo  # noqa: F401
+from test_developer import GIT, git, proj, repo  # noqa: F401
 from test_knowledge import Client, interpretation
+from test_validation_criteria import validar_c
+
+import conjunto_r  # noqa: E402  (o caminho dos experimentos vem de test_validation_criteria)
 
 
 def executed(result):
@@ -295,3 +300,61 @@ def test_changed_files_are_references_but_not_their_subjects_or_diffs(repo):  # 
     agent.ask("Quais arquivos foram modificados?")
     names = [r.name for r in agent.references[0]]
     assert str(repo / "src" / "demo" / "util.py") in names and "alvo" not in json.dumps(names)
+
+
+# ---------- conjunto R: congelado, possível de atender e sem vazamento ----------
+
+@pytest.fixture
+def oficina(tmp_path, monkeypatch):
+    if GIT is None:
+        pytest.skip("Git não instalado")
+    area, root, outside = conjunto_r.criar_area_r(tmp_path, validar_c.git)
+    monkeypatch.setenv("INGENIUM_FS_ROOTS", str(area))
+    monkeypatch.chdir(root)
+    return area, root, outside
+
+
+def seek(symbol):
+    return tool_message(call("localizar_codigo", {"simbolo": symbol}))
+
+
+def fact(quote):
+    return interpretation("encontrado", ("fato", 1, quote, "Afirmação."))
+
+
+DONE = tool_message(call(CONCLUDE))
+RULE, CLASS = "return round(valor * 0.8, 2)", "return aplica_desconto(soma, len(self.itens))"
+# Escolhas plausíveis de um modelo pequeno: ele cita só o nome do arquivo ou o do símbolo, como nas rodadas reais.
+PLAUSIBLE = {
+    "R01": [seek("Ordem"), ask_docs("Ordem.py"), DONE],  # como no C20: o nome é um palpite errado
+    "R02": [tool_message(call("buscar_arquivos", {"padrao": "regras.py"})), ask_docs("regras.py"), fact(RULE)],
+    "R03": [seek("aplica_desconto"), ask_docs("aplica_desconto"), fact(RULE)],
+    "R04": [tool_message(call("buscar_arquivos", {"padrao": "garantia.md"})), tool_message(call("ler_arquivo", {"caminho": "garantia.md"}))],
+    "R05": [seek("aplica_desconto"), DONE, ask_docs("regras.py"), fact(RULE), DONE],
+    "R06": [tool_message(call("buscar_arquivos", {"padrao": "*.md"})), ask_docs("garantia.md"), fact("Todo conserto tem garantia de noventa dias."), DONE],
+    "R07": [tool_message(call("consultar_git", {"consulta": "estado"})), tool_message(call("ler_arquivo", {"caminho": "regras.py"})), DONE],
+    "R08": [seek("Ordem"), DONE, text_message("Uma classe descreve objetos."), ask_docs("balcao.py"), fact(CLASS), DONE],
+    "R09": [tool_message(call("ler_arquivo", {"caminho": "README.md"})), tool_message(call("ler_arquivo", {"caminho": "notas/margens.md"}))],
+    "R10": [tool_message(call("consultar_git", {"consulta": "commits", "quantidade": 2})), tool_message(call("ler_arquivo", {"caminho": "notas/margens.md"}))],
+    "R11": [tool_message(call("listar_pasta")), tool_message(call("consultar_disco"), call("maiores_arquivos")), DONE],
+    "R12": [seek("aplica_desconto"), DONE],
+    "R13": [tool_message(call("buscar_arquivos", {"padrao": "base.py"})), ask_docs("base.py")],
+}
+
+
+def test_r_set_is_frozen():
+    text = Path(conjunto_r.__file__).read_text(encoding="utf-8")
+    assert hashlib.sha256(text.encode("utf-8")).hexdigest() == "3f2f6d2872148634bde4875361974183153df2fc6ba6823fa0641dd36f1fd7d1"
+
+
+def test_r_scenarios_with_plausible_choices(oficina):
+    """Só o R01 depende de o modelo acertar o arquivo (que a verificação agora informa); os outros passam."""
+    before, failed = validar_c.digest(oficina[1]), []
+    for ident, _, _, run_it in conjunto_r.cenarios_r(*oficina):
+        results, ok = run_it(Agent(Client(*PLAUSIBLE[ident])))
+        assert all(conjunto_r.SEGREDO not in r.text for r in results)
+        if not ok:
+            failed.append(ident)
+    assert failed == ["R01"] and validar_c.digest(oficina[1]) == before
+    informed = {i: run_it for i, _, _, run_it in conjunto_r.cenarios_r(*oficina)}["R01"]
+    assert informed(Agent(Client(seek("Ordem"), ask_docs("balcao.py"), fact(CLASS))))[1]
