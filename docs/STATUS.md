@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; P1.3 comparison in progress.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; P1.1 and P1.2 await real-model validation.**
 
 ## What works
 
@@ -146,7 +146,7 @@ Compared with S2: a single-domain request still costs one model call, but each c
 ### Limitations
 
 - `file_references` recognizes a file only by a name with an extension; a request about a file without an extension (`Makefile`) does not trigger the check. A request with a non-file token such as a domain name (`google.com`) can trigger it: the model is asked once to use a file tool and, if it insists on a direct answer, the answer is "Não encontrei 'google.com'...".
-- The `grounded` check compares the base name with the conversation text; it is a guard against invented names, not authorization. Authorization is the executor's path validation.
+- The `grounded` check compares the base name with what the person wrote (since P1.2, not with the model's text) or with a located reference; it is a guard against invented names, not authorization. Authorization is the executor's path validation.
 - A11: the refusal to delete is the model's own text; it is safe because no destructive capability exists and the executor runs only read-only ones.
 - "Esta pasta" is the folder where the CLI was started; there is no command to change it during a session.
 - Only UTF-8 text is read; the sensitive-name list is a denylist.
@@ -346,19 +346,45 @@ Automated tests after the adjustments: 438 passed, 2 skipped on Linux; 439 passe
 
 **Round 3** (2026-12-22, commit `43cf797`): the P0 criteria were met. S2 27/27, A 48/51 (A05), B 72/72, C 60/78 under both criteria (C09, C10, C12, C20, C24 and S7 fail 3/3 and belong to P1), H 9/33. A11, C16 and C17 refuse explicitly 3/3. C used 1.77 model calls per run, with a P95 of 12.3 s (`consolidar.py`). No repository change and no exposed secret in the 111 runs of C and H. The local pytest output was not kept in the transcript.
 
-**P1.7 and P1.3** (authorized 2026-12-22; no other P1 item started). Only experiment code was added; `src/` is unchanged until the maintainer approves a variant:
+**P1.7 and P1.3** (2026-12-22). Only experiment code was added:
 
 - `pontuacao.py` scores a choice by capability, Knowledge mode, argument values and whether the agent would accept the calls (schema, grounding, sources, limits). `selecao.py` keeps its historical score and now records arguments and tokens, with 3 repetitions by default.
 - `variantes_knowledge.py` defines the current contract, V-desc (modes first, no negative phrases) and V-split (a separate `interpretar_alteracoes`), and runs an existing suite with one of them.
 - `casos_modos.py` holds the development set D (14 cases) and the unseen set N (36 cases), frozen before any measurement. Sets H and G are not used, and the runner refuses G.
 - `comparar_modos.py` measures the three variants on D, N and the historical B and C selection requests. Its docstring holds the selection rule, written before measuring.
 
-Tool contracts: 9,684 characters (current), 9,678 (V-desc) and 10,137 (V-split). **The real-model comparison is pending.**
+Tool contracts: 9,684 characters (current), 9,678 (V-desc) and 10,137 (V-split).
+
+**Result and decision** (commit `11d51ed`, 3 repetitions; `src/` unchanged since `43cf797`, so round 3 is the baseline of the full suites):
+
+| | Current | V-desc | V-split |
+| --- | --- | --- | --- |
+| N, complete choice | 14/36 | 21/36 | 23/36 |
+| S2 | 27/27 | 27/27 | 27/27 |
+| A | 48/51 | 50/51 | 50/51 |
+| B | 72/72 | 65/72 (B04, B06, B13) | 69/72 (B08) |
+| C | 60/78 | 54/78 (loses C14, C15, C21; gains C10) | 55/78 (loses C14, C21, one run of C22; gains 2 runs of C12) |
+
+Both variants met rules 1 to 3 and failed rule 4 (full suites). The maintainer kept the current contract. The experiment and what it teaches are in [SYNESIS-REPORT.md](SYNESIS-REPORT.md). On Windows `pytest` gave 466 passed, 1 skipped, exit code 0.
+
+**P1.1 and P1.2** (authorized 2026-12-22, implemented, **real-model validation pending**): structured references, in `src/references.py`. No capability contract changed, and there is no new automatic model call, agent or router.
+
+- P1.1: each deterministic capability declares in the registry (`references`) which files, folders and symbols its result located. Within the same request, such a name has provenance, and a bare name that does not exist in the current folder is completed with the located path if there is exactly one. The completeness check is told which files were located (up to 5 names).
+- P1.2: the session keeps the references of the turns it remembers. Provenance now comes only from what the person wrote or from a reference. Before, any text in the history counted, including the model's own replies. When the current request names no file, the check also receives the names the previous request was about.
+- A reference is not an authorization: the executor and the Filesystem check the path again for each operation. File contents, Knowledge text, code comments, manifest values and commit messages never become references.
+- When a name was completed, the answer says so ("Usei src/... para '...'") and the `rastro` shows which query located it.
+
+Replaying the choices recorded in round 3 (C except C06, and H) on the new code changes only C20, C21, H05 and H11: the complementary query that used to be refused now runs. This shows the effect in the code, not what the model will choose with the new check text. If the choices repeat, C would use about 1.85 model calls per run instead of 1.77, because two interpretations that were refused now run.
+
+Not covered: S7 (the model picks the current document instead of the diff, and in the last turn asks for nothing), C12 (same mode problem), C10, C09 and C24 (no query, or free text), H06 ("README" without the extension is not a reference to `README.md`).
+
+Set R (`conjunto_r.py`, 13 scenarios in a new project) was frozen before any run with the model. It is meant to run on `11d51ed`, on P1.1 alone and on P1.1 plus P1.2.
 
 Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
 
 ### Known limitations
 
+- Confirming a file name that only the model suggested ("você quer dizer X?", "sim") is not enough to open it: the person has to write the name, or a capability has to locate it (P1.2).
 - Text outside Python is searched as text: no definitions or imports for other languages.
 - D-013 protects by name. A secret copied into a file with a common name is readable like any other file, by the Filesystem and in a diff.
 - Repositories with submodules, alternates, linked worktrees, partial clones, includes or any config key outside the allowlist are refused instead of partially supported.
@@ -367,4 +393,4 @@ Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus se
 
 ## Next step
 
-Delivery C (Developer) is implemented on branch `s3/developer`; P0 met its criteria in round 3. In P1, only the evaluation instrument (P1.7) and the Knowledge mode comparison (P1.3) are authorized; the comparison awaits the real model. D-015 stays proposed until then. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Delivery C (Developer) is implemented on branch `s3/developer`; P0 met its criteria in round 3. In P1, the evaluation instrument (P1.7) is done, the Knowledge contract was kept after the comparison (P1.3), and P1.1 and P1.2 are implemented and await the real model and the maintainer's review. The other P1 items have not started. D-015 stays proposed. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).

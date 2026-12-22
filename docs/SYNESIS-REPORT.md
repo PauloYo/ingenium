@@ -64,6 +64,23 @@ The first P0 version gave the model one extra, domain-neutral chance whenever it
 - Measure any recovery on its own: how many failures it converts, which correct answers it changes and what it costs.
 - Behavioural criteria check what the person is told, not only that nothing changed.
 
+## Learning: a better first choice is not a better answer
+
+P1.3 compared three ways of offering the Knowledge modes (documents, symbol, local changes): the current contract, V-desc (same tool, modes first) and V-split (a separate tool for changes). The unseen set N and the selection rule were frozen before measuring, on commit `11d51ed`, 3 repetitions.
+
+**Observed:**
+
+- On the first call, both variants were clearly better: 21 and 23 of 36 complete choices in N against 14, almost all in requests about changes (6 and 8 of 11 against 0). They also did not lose more than allowed in the historical selection sets.
+- On the full suites, both were worse: B 65 and 69 of 72 against 72, and C 54 and 55 of 78 against 60. The losses were mostly in requests that have nothing to do with changes (C14, C21, B04, B08, B13).
+- C12 shows the gap: with both variants the model chose the right mode, but V-desc still failed 3 of 3 and V-split 1 of 3, because the facts it wrote about the diff were discarded by the quote check.
+- Input tokens and latency were close (median 2,759, 2,767 and 2,882 tokens per call).
+
+**Decision** (maintainer, 2026-12-22): keep the current contract. No candidate met every criterion set beforehand. The evaluation instrument stays.
+
+**What this does not show:** N measures only the first call, on one small project, with one 4B model. The full suites were used in earlier rounds to develop the current contract, so they may favour it. The experiment does not say that modes should never be split.
+
+**Practice adopted:** a selection gain is a reason to run the full suites, not to change a contract. Text changes for a small model are global: they move choices in requests that the text does not mention.
+
 ## 3. Does any domain already justify its own agent?
 
 Provisional answer: no. Each domain fits one orchestrator choice plus, at most, one isolated Knowledge call. An agent would be worth reconsidering if a domain needed several reasoning steps with intermediate tool use, its own tools, or more context than one call holds. **Pending**: confirm with the C measurements (calls per request, verification rate) and with selection accuracy at 11 capabilities. If accuracy drops markedly, the first remedy to evaluate is selecting tools by domain before the call, not a separate agent; a router is not added in advance (spec, section 10).
