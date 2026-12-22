@@ -20,8 +20,16 @@ O modelo só vê o que está aqui e o executor só roda o que está aqui. Cada e
 - `locates` (opcional): a capacidade localiza ou descreve arquivos, pastas ou código sem ler nem interpretar o
   conteúdo. Se um pedido cita um arquivo e só rodaram capacidades com essa marca, o agente faz a verificação de
   completude (o pedido pode ser "encontre X e explique").
-- `reads_content` (opcional): a capacidade lê o conteúdo de arquivos; na verificação disparada pela marca
-  `locates`, só essas capacidades são oferecidas.
+- `describes` (opcional): a capacidade descreve um projeto ou um repositório pela estrutura, pelos manifestos ou
+  pelos metadados do Git, sem ler nem interpretar o conteúdo dos documentos (analisar_projeto, consultar_git).
+  Para a verificação de completude ela conta como `locates`; as duas marcas ficam separadas porque a finalidade
+  é outra (descrever não é localizar), e nenhuma delas presume que o pedido também quer interpretação.
+- `target` (opcional): o argumento que nomeia o recurso sobre o qual o pedido fala (o símbolo procurado, o arquivo
+  consultado), e não o escopo da busca (a pasta). Se o valor desse argumento aparece no próprio pedido e só rodaram
+  capacidades `locates`/`describes`, a verificação de completude confere se falta alguma parte (por exemplo,
+  "localize a classe X e explique"), como já acontece quando o pedido cita um arquivo pelo nome.
+- `reads_content` (opcional): a capacidade lê o conteúdo de arquivos; na verificação disparada porque nada leu o
+  conteúdo, só essas capacidades (e `concluir`) são oferecidas.
 - `max_per_request` e `limit_message` (opcionais): quantas vezes a capacidade roda por pedido.
 - `followup` (opcional): versão compacta do resultado repassada só à próxima execução da mesma capacidade
   (nunca ao modelo orquestrador).
@@ -255,6 +263,7 @@ CAPABILITIES = {
         "locates": True,
         "validate": fs.check_any,
         "grounded": ("caminho",),
+        "target": "caminho",
         "checks_references": True,
         "function": fs.file_info,
         "render": _render_info,
@@ -341,6 +350,7 @@ CAPABILITIES = {
         "read_only": True,
         "validate": fs.check_folder,
         "grounded": ("caminho",),
+        "describes": True,
         "function": project.analyze,
         "render": project.render,
         "summarize": project.summarize,
@@ -369,6 +379,8 @@ CAPABILITIES = {
         "read_only": True,
         "validate": git_local.check_query,
         "grounded": ("caminho", "arquivo"),
+        "describes": True,
+        "target": "arquivo",
         "function": git_local.query,
         "render": git_local.render,
         "summarize": git_local.summarize,
@@ -392,6 +404,7 @@ CAPABILITIES = {
         "locates": True,
         "validate": code_nav.check_symbol,
         "grounded": ("simbolo", "caminho"),
+        "target": "simbolo",
         "function": code_nav.locate,
         "render": code_nav.render,
         "summarize": code_nav.summarize,

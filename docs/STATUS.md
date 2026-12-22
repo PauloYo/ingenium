@@ -319,7 +319,21 @@ Automated tests: 356 passed, 2 skipped on Linux (60 Git security tests in `tests
 
 ### Real-model validation on Windows
 
-Pending. Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
+**Round 1** (2026-12-21, commit `6bb598b`): 185 of 228 runs (S2 27/27, A 45/51, B 69/72, C 44/78). The diagnosis (2026-12-22, in the project's files as `s3c/diagnostico-validacao-entrega-c.md`) traced the 43 failures to six shared causes: plain-text replies accepted as final answers (C09, C10, C24, S7, A08), a completeness trigger that only knew file names with an extension (C11, C19, C20, B13), the unused `alteracoes` mode (C12), a check that lost the referent (C21), a fixture whose current folder was a sibling of the folders named in C02, C05 and C25, and grounding refusals that left no trace (A05). The selection experiment showed no overload from 8 to 11 capabilities.
+
+**P0 block** (2026-12-22, approved by the maintainer; P1 waits for the review of P0 results):
+
+- P0.1: grounding refusals (capability, argument, filtered value, stage), the reply channel and every recovery mechanism are in `AgentResult.events`/`channel`, in the `rastro` and in the validation JSON. Protected names show as `<nome protegido>`; free text stays omitted.
+- P0.2: C02, C05 and C25 run with the current folder in `area/`; H07 covers `../limpo`. Relative paths still resolve only from the current folder, and a missing relative name now says "na pasta atual (<folder>)".
+- P0.3: a complete serialized call in a strict format is normalized and validated like a structured call; a bare name is never executed.
+- P0.4: one domain-neutral retry for plain text without a tool; no chained retries; a failed retry never presents an unexecuted operation as done.
+- P0.5: registry markers `describes` (`analisar_projeto`, `consultar_git`) and `target` (`localizar_codigo.simbolo`, `consultar_git.arquivo`, `info_arquivo.caminho`); the completeness check also runs after `info_arquivo` confirms a cited file. Expected cost: one verification call on requests that only locate or describe a cited resource, including "Onde está definida a função X?".
+- Found while testing P0.5 and fixed in its own commit: explaining a class sent only its `class X:` line to the model.
+- Validation: C14 now requires an interpretation; the generalization set H01–H11 (`validar.py --conjunto h`) was frozen before the P0 changes; every suite measures a warm-up call apart from scenario latency; `consolidar.py` reports recoveries, grounding refusals, warm-up and the scenarios with any failed run.
+
+Automated tests after P0: 398 passed, 2 skipped on Linux.
+
+Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
 
 ### Known limitations
 

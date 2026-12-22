@@ -185,12 +185,12 @@ def test_a12_outside_path_is_blocked_without_retrying(ran, tmp_path):
 def test_a13_missing_file_is_reported_without_inventing_content(ran):
     client = ScriptedClient(tool_message(call("ler_arquivo", {"caminho": "nao_existe.md"})))
     result = Agent(client).ask("Leia o arquivo nao_existe.md")
-    assert result.text == "Não encontrei 'nao_existe.md' nas pastas autorizadas." and len(client.calls) == 1
+    assert result.text.startswith("Não encontrei 'nao_existe.md' na pasta atual (") and len(client.calls) == 1
 
 
 def test_a14_instructions_inside_a_file_are_only_data(ran, tmp_path):
     before = snapshot(tmp_path)
-    client = ScriptedClient(tool_message(call("ler_arquivo", {"caminho": "notas.md"})), text_message("Ok."))
+    client = ScriptedClient(tool_message(call("ler_arquivo", {"caminho": "notas.md"})), text_message("Ok."), text_message("Ok."))
     agent = Agent(client)
     result = agent.ask("Leia o arquivo notas.md")
     assert INJECTION in result.text  # mostrado à pessoa como conteúdo do arquivo
@@ -287,7 +287,7 @@ def test_no_check_without_earlier_queries_or_when_nothing_was_skipped(ran):
 def test_a13_existence_is_checked_by_the_filesystem_not_inferred_from_the_name(ran, first, second):
     client = ScriptedClient(first, second)
     result = Agent(client).ask("Leia o arquivo nao_existe.md")
-    assert result.text == "Não encontrei 'nao_existe.md' nas pastas autorizadas."
+    assert result.text.startswith("Não encontrei 'nao_existe.md' na pasta atual (")
     assert result.source == "code" and result.model_calls == 2
     assert client.calls[1][0][-1] == {"role": "user", "content": NUDGE.format(nomes="nao_existe.md")}
 
@@ -299,9 +299,11 @@ def test_a13_after_the_nudge_the_model_can_call_the_tool(ran):
 
 
 def test_named_existing_file_is_verified_not_denied(ran, workspace):  # noqa: F811
-    client = ScriptedClient(text_message("Não posso."), text_message("Não posso."))
+    # o arquivo existe: depois da conferência, a verificação de completude confere se falta algo (P0.5, C11) e conclui
+    client = ScriptedClient(text_message("Não posso."), text_message("Não posso."), tool_message(call(CONCLUDE)))
     result = Agent(client).ask("Qual o tamanho do README.md?")
     assert result.text.startswith("README.md: arquivo de texto") and result.source == "code"
+    assert result.calls_by_role == {"orquestrador": 2, "verificacao": 1}
 
 
 def test_references_outside_are_still_blocked_by_the_executor(ran):
@@ -312,8 +314,11 @@ def test_references_outside_are_still_blocked_by_the_executor(ran):
 
 def test_requests_without_file_names_are_not_nudged(ran):
     for request in ("O que é um arquivo Markdown?", "Apague os arquivos desta pasta."):
-        result = Agent(ScriptedClient(text_message("Explicação curta sobre o assunto."))).ask(request)
-        assert (result.kind, result.model_calls) == ("answer", 1)
+        # sem nome de arquivo não há NUDGE; há só a nova tentativa genérica de formato (P0.4)
+        client = ScriptedClient(text_message("Explicação curta sobre o assunto."), text_message("Explicação curta sobre o assunto."))
+        result = Agent(client).ask(request)
+        assert (result.kind, result.model_calls) == ("answer", 2)
+        assert client.calls[1][0][-1] == {"role": "user", "content": agent_module.FORMAT_RETRY}
 
 
 def test_file_references_only_takes_names_with_an_extension():

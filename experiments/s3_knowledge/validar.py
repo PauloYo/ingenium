@@ -409,6 +409,7 @@ def turno(r):
         }
     return {
         "tipo": r.kind, "origem": r.source, "texto": r.text, "chamadas_por_papel": r.calls_by_role,
+        "canal": r.channel, "eventos": r.events,  # P0.1: canal da resposta, recusas de grounding e recuperações
         "log": [{k: e.get(k) for k in ("name", "domain", "arguments", "executed", "refused", "error")} for e in r.log],
         "conhecimento": detalhe,
     }

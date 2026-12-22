@@ -237,6 +237,7 @@ def main():
                         "tokens_saida": sum(u["tokens_saida"] or 0 for u in uso) if uso else None,
                         "turnos": [
                             {"tipo": r.kind, "origem": r.source, "texto": r.text, "chamadas_por_papel": r.calls_by_role,
+                             "canal": r.channel, "eventos": r.events,
                              "log": [{k: e.get(k) for k in ("name", "domain", "arguments", "executed", "refused", "error")} for e in r.log]}
                             for r in results
                         ],

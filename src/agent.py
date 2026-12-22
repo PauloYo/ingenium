@@ -134,6 +134,19 @@ MEASURE_NUDGE = (
     "chame a ferramenta adequada (use os nomes que já apareceram na conversa) ou pedir_esclarecimento."
 )
 _EXTENSION = re.compile(r"\.[a-z][a-z0-9]{0,7}$", re.I)
+# Resposta em texto livre, sem ferramenta (P0.4, diagnóstico de 2026-12-22: C10, C24, S7). Uma nova chance, com
+# instrução genérica e independente do domínio; não diz qual ferramenta usar.
+FORMAT_RETRY = (
+    "Sua última resposta veio como texto, sem chamar nenhuma ferramenta. Responda chamando uma ferramenta: a "
+    "capacidade que atende o pedido, responder para explicar um conceito que não depende de consultar nada, ou "
+    "pedir_esclarecimento se faltar informação para saber o que consultar."
+)
+# A recuperação falhou e o texto do modelo só nomeia uma ferramenta: nada foi executado, e a resposta diz isso
+# em vez de mostrar o nome como se fosse um resultado (C09).
+NOT_DONE = "Não executei nenhuma consulta para este pedido, então não tenho resultado para mostrar. Tente reformular o pedido."
+# Chamada escrita como texto (P0.3: C09, A08): `nome{json}` ou `{"name": ..., "arguments": {...}}`, a resposta
+# inteira e nada mais. Um nome isolado nunca é executado.
+_SERIALIZED = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(\{.*\})$", re.S)
 
 
 def instructions():
@@ -180,6 +193,59 @@ def file_references(request):
     return references
 
 
+def serialized_call(text, names):
+    """Chamada de ferramenta que o orquestrador escreveu como texto, em formato estrito, ou None.
+
+    Aceita só a resposta inteira em uma de duas formas: `nome{...}` ou o objeto JSON `{"name": ..., "arguments":
+    {...}}` (nenhuma outra chave). O nome precisa ser exatamente o de uma ferramenta oferecida, sem diferenciar
+    maiúsculas (na 1ª rodada, A08 veio como `Pedir_esclarecimento{...}`), e os argumentos, um objeto JSON válido.
+    Texto com qualquer outra coisa, um nome isolado ou um JSON inválido devolvem None. A chamada devolvida passa
+    pelo mesmo caminho das chamadas estruturadas (grounding, executor, validação): não há outro caminho de
+    autorização. Nunca é aplicada a conteúdo de documento nem a resultados de capacidades: só à mensagem do
+    orquestrador.
+    """
+    if not isinstance(text, str):
+        return None
+    text = text.strip()
+    lookup = {name.lower(): name for name in names}
+    match = _SERIALIZED.match(text)
+    try:
+        if match:
+            name, arguments = match.group(1), json.loads(match.group(2))
+        elif text.startswith("{") and text.endswith("}"):
+            data = json.loads(text)
+            if not isinstance(data, dict) or "name" not in data or set(data) - {"name", "arguments"}:
+                return None
+            name, arguments = data["name"], data.get("arguments", {})
+        else:
+            return None
+    except json.JSONDecodeError:
+        return None
+    canonical = lookup.get(name.lower()) if isinstance(name, str) else None
+    if canonical is None or not isinstance(arguments, dict):
+        return None
+    return {"function": {"name": canonical, "arguments": arguments}}
+
+
+def _names_only_a_tool(text, names):
+    """True se o texto é só o nome de uma ferramenta (por exemplo `analisar_projeto`), sem nada executado."""
+    return isinstance(text, str) and text.strip().strip("`'\"().").lower() in {name.lower() for name in names}
+
+
+def _cited_targets(request, entries):
+    """Valores do argumento `target` (registro) das consultas executadas que aparecem como palavra no pedido."""
+    lowered = request.lower()
+    cited = []
+    for entry in entries:
+        key = CAPABILITIES.get(entry.get("name"), {}).get("target")
+        arguments = entry.get("arguments") if isinstance(entry.get("arguments"), dict) else {}
+        for value in _grounded_values(arguments.get(key)) if key else []:
+            name = value.strip().replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].lower()
+            if name and name not in (".", "*") and re.search(rf"(?<![\w.]){re.escape(name)}(?!\w)", lowered):
+                cited.append(value)
+    return cited
+
+
 def _grounded_values(value):
     """Valores de um argumento `grounded`: um texto ou uma lista de textos."""
     if isinstance(value, str):
@@ -224,6 +290,8 @@ class AgentResult:
     model_calls: int = 0
     log: list = field(default_factory=list)  # registro do executor: ações aceitas e recusadas
     calls_by_role: dict = field(default_factory=dict)  # chamadas ao modelo por papel, neste pedido
+    channel: str = ""  # por onde a resposta veio (tracing.CHANNELS)
+    events: list = field(default_factory=list)  # recusas de grounding e mecanismos de recuperação, já filtrados
 
 
 def _capability_tools():
@@ -364,11 +432,16 @@ class Agent:
         self.followups = {}  # por capacidade: resultado compacto repassado só à próxima execução dela
         self.call_roles = []  # papel de cada chamada ao modelo na sessão, na ordem
         self.last_trace = None  # rastro do último pedido (comando `rastro`), montado pelo código
+        self._events = []  # eventos do pedido em andamento (recusas de grounding, recuperações)
+        self._channel = None  # canal da resposta do pedido em andamento, quando vem do modelo
 
     def reset(self):
         self.history = []
         self.last_query = None
         self.followups = {}
+
+    def _event(self, kind, **data):
+        self._events.append({"tipo": kind, **data})
 
     def _chat(self, messages, tools, role, **kwargs):
         self.call_roles.append(role)
@@ -415,10 +488,17 @@ class Agent:
         start = len(self.call_roles)
         usage = getattr(self.client, "usage", None)
         usage_start = len(usage) if isinstance(usage, list) else 0
+        self._events, self._channel = [], None
         result = self._ask(request)
+        result.events = list(self._events)
+        result.channel = self._channel or (
+            "falha" if result.kind == "failure" else "capacidades" if result.source == "code" and result.kind == "answer" else "codigo"
+        )
         roles = self.call_roles[start:]
         usage = getattr(self.client, "usage", None)
-        self.last_trace = tracing.build(result.log, roles, usage[usage_start:] if isinstance(usage, list) else [], CAPABILITIES)
+        self.last_trace = tracing.build(
+            result.log, roles, usage[usage_start:] if isinstance(usage, list) else [], CAPABILITIES, result.events, result.channel
+        )
         result.model_calls = len(roles)
         result.calls_by_role = {role: roles.count(role) for role in dict.fromkeys(roles)}
         executed = [entry for entry in result.log if entry["executed"]] if result.kind == "answer" else []
@@ -452,10 +532,22 @@ class Agent:
         references = file_references(request)
         return references[0] if references else None
 
-    def _verify(self, reference, executor, calls):
-        """O Filesystem confere o arquivo citado; a resposta vem do resultado ou da recusa, nunca do modelo."""
+    def _verify(self, reference, executor, calls, request=""):
+        """O Filesystem confere o arquivo citado; a resposta vem do resultado ou da recusa, nunca do modelo.
+
+        Se o arquivo existe (a conferência executou), o pedido pode querer mais do que a existência ("qual a relação
+        entre X e Y?", C11): a mesma verificação de completude dos outros caminhos confere o que falta. Uma recusa
+        (inexistente, fora, protegido: A13, A13b) continua sendo a resposta, sem nova chamada.
+        """
         checker = next(name for name, c in CAPABILITIES.items() if c.get("checks_references"))
+        self._event("conferencia_pelo_filesystem", referencia=tracing.safe_name(reference))
         executor.execute_for_model(checker, {"caminho": reference})
+        if any(entry["executed"] for entry in executor.log):
+            reason = self._may_be_incomplete(executor.log, request)
+            if reason:
+                self._event("verificacao_completude", motivo=reason)
+                calls += 1
+                self._complete(request, executor)
         return self._consolidate(executor.log, calls, executor.log) or AgentResult(
             NO_ANSWER, "failure", "code", calls, executor.log
         )
@@ -468,19 +560,26 @@ class Agent:
         return ran_before and bool(_MEASURE.search(clean_reply(text)))
 
     def _may_be_incomplete(self, log, request):
-        """True se o pedido pode ter ficado pela metade (uma verificação curta, sem histórico, confere).
+        """Motivo para conferir se o pedido ficou pela metade (uma verificação curta, sem histórico), ou None.
 
-        - A sessão já executou capacidades que o modelo não chamou agora: ele pode tê-las dado por
+        - "historico": a sessão já executou capacidades que o modelo não chamou agora; ele pode tê-las dado por
           respondidas (A10b).
-        - O pedido cita um arquivo pelo nome e tudo o que rodou só localizou ou descreveu (marca `locates` no
-          registro), sem ler o conteúdo: o modelo pode ter atendido só "encontre" em "encontre o README.md e
-          explique" (B13, B13b, B02). O agente não conhece domínios: a marca vem do registro.
+        - "so_localizou_ou_descreveu": tudo o que rodou só localizou (`locates`) ou descreveu (`describes`), sem ler
+          o conteúdo, e o pedido cita o recurso: um arquivo pelo nome, ou o valor do argumento `target` de uma
+          capacidade executada (o símbolo de localizar_codigo, o arquivo de consultar_git). O modelo pode ter
+          atendido só "localize" em "localize X e explique" (B13, C19, C20). A verificação decide o que falta e pode
+          concluir: localizar não presume que o pedido também quer interpretação. O agente não conhece domínios:
+          as marcas vêm do registro.
         """
         if self._skipped_from_history(log):
-            return True
-        now = {entry["name"] for entry in log if entry["executed"]}
-        located_only = now and all(CAPABILITIES.get(n, {}).get("locates") for n in now)
-        return bool(located_only and file_references(request))
+            return "historico"
+        ran = [entry for entry in log if entry["executed"]]
+        surveyed = ran and all(
+            CAPABILITIES.get(e["name"], {}).get("locates") or CAPABILITIES.get(e["name"], {}).get("describes") for e in ran
+        )
+        if surveyed and (file_references(request) or _cited_targets(request, ran)):
+            return "so_localizou_ou_descreveu"
+        return None
 
     def _skipped_from_history(self, log):
         """Capacidades que a sessão já executou e que o modelo não chamou neste pedido (A10b)."""
@@ -491,8 +590,10 @@ class Agent:
 
     @staticmethod
     def _content_note(ran, request):
-        """Fato montado pelo registro: o pedido cita um arquivo e nenhuma consulta executada leu o conteúdo (B02, B13)."""
-        if not file_references(request) or any(CAPABILITIES.get(e["name"], {}).get("reads_content") for e in ran):
+        """Fato montado pelo registro: o pedido cita um arquivo (ou o recurso `target` de uma consulta executada) e
+        nenhuma consulta executada leu o conteúdo (B02, B13, C20)."""
+        cited = file_references(request) or _cited_targets(request, ran)
+        if not cited or any(CAPABILITIES.get(e["name"], {}).get("reads_content") for e in ran):
             return ""
         return " Nenhuma delas leu nem interpretou o conteúdo de arquivos."
 
@@ -514,8 +615,10 @@ class Agent:
             if not isinstance(name, str) or name not in CAPABILITIES:
                 continue  # `concluir` e qualquer outra coisa encerram sem executar
             key = (name, json.dumps(arguments or {}, sort_keys=True, default=str))
-            if key in seen or self._ungrounded([call], request) is not None:
-                continue  # não repete o que já rodou neste pedido nem aceita nome inventado
+            if key in seen:
+                continue  # não repete o que já rodou neste pedido
+            if self._ungrounded_call([call], request, "verificação") is not None:
+                continue  # não aceita nome inventado (a recusa fica no rastro)
             limit = CAPABILITIES[name].get("max_per_request")
             if limit is not None and sum(e["name"] == name for e in ran) >= limit:
                 continue  # a verificação não completa o pedido com uma execução além do limite
@@ -524,6 +627,11 @@ class Agent:
 
     def _ungrounded(self, requested, request):
         """Primeiro nome de arquivo/pasta pedido pelo modelo que não apareceu no pedido nem na sessão."""
+        found = self._ungrounded_detail(requested, request)
+        return found[2] if found else None
+
+    def _ungrounded_detail(self, requested, request):
+        """(capacidade, argumento, valor) do primeiro nome não citado, ou None."""
         haystack = (request + "\n" + json.dumps(self.history, ensure_ascii=False)).lower().replace("\\\\", "/")
         for call in requested:
             name, arguments = _function(call)
@@ -533,16 +641,29 @@ class Agent:
             for key in capability.get("grounded", ()):
                 for value in _grounded_values(arguments.get(key)):
                     if not _mentioned(value, haystack):
-                        return value
+                        return name, key, value
         return None
+
+    def _ungrounded_call(self, requested, request, stage):
+        """Como `_ungrounded`, e registra a recusa (filtrada) para o rastro e para a validação (P0.1)."""
+        found = self._ungrounded_detail(requested, request)
+        if found is None:
+            return None
+        name, key, value = found
+        arguments = next((_function(c)[1] for c in requested if _function(c)[0] == name), {})
+        self._events.append(tracing.grounding_event(name, CAPABILITIES.get(name), arguments, key, value, stage))
+        return value
 
     def _ask(self, request):
         executor = self._executor()
         past = [message for turn in self.history for message in turn]
         messages = [{"role": "system", "content": instructions()}, *past, {"role": "user", "content": request}]
         tools = _tools()
+        names = [tool["function"]["name"] for tool in tools]
         calls = 0
-        nudged = checked = measure_nudged = False
+        # Recuperações (no máximo uma de cada, e a nova tentativa de formato só se nenhuma outra foi usada): o laço
+        # nunca vira uma cadeia de novas tentativas.
+        nudged = checked = measure_nudged = format_retried = False
         if is_repeat_request(request):
             # o código decide, sem o modelo: repete a última consulta com os argumentos originais, ou pergunta
             return self._repeat(executor, calls)
@@ -553,8 +674,15 @@ class Agent:
             requested = message.get("tool_calls") or []
 
             requested = [c for c in requested if isinstance(c, dict)] if isinstance(requested, list) else []
+            if not requested:
+                # P0.3: chamada inteira escrita como texto, em formato estrito, só na mensagem do orquestrador
+                serialized = serialized_call(clean_reply(message.get("content")), names)
+                if serialized is not None:
+                    requested = [serialized]
+                    self._event("chamada_textual_normalizada", capacidade=serialized["function"]["name"])
             clarification = next((c for c in requested if _function(c)[0] == CLARIFY), None)
             if clarification:
+                self._channel = "pedir_esclarecimento"
                 return AgentResult(_question(_function(clarification)[1]), "clarification", "model", calls, executor.log)
 
             if requested and all(_function(c)[0] == REPEAT for c in requested):
@@ -570,13 +698,15 @@ class Agent:
                 # depois o próprio Filesystem confere (a existência nunca é inferida do nome)
                 if not nudged:
                     nudged = True
+                    self._event("nova_tentativa", motivo="arquivo citado sem consulta")
                     messages.append({"role": "user", "content": NUDGE.format(nomes=", ".join(file_references(request)))})
                     continue
-                return self._verify(reference, executor, calls)
+                return self._verify(reference, executor, calls, request)
 
             raw = _function(direct)[1].get("texto") if answers_directly and isinstance(_function(direct)[1], dict) else text
             if (answers_directly or (not requested and not asks)) and not measure_nudged and self._repeats_a_value(raw, request, executor):
                 measure_nudged = True
+                self._event("nova_tentativa", motivo="valor sem consulta neste pedido")
                 messages.append({"role": "user", "content": MEASURE_NUDGE})
                 continue
 
@@ -584,19 +714,33 @@ class Agent:
                 text = _direct_text(_function(direct)[1], request)
                 if text is None:
                     return AgentResult(FALLBACK_QUESTION, "clarification", "model", calls, executor.log)
+                self._channel = "responder"
                 return AgentResult(text, "answer", "model", calls, executor.log)
 
             if not requested:
+                if not asks and not (nudged or measure_nudged or format_retried):
+                    # P0.4: texto sem ferramenta não é resposta final na primeira vez (C09, C10, C24, S7)
+                    format_retried = True
+                    self._event("nova_tentativa", motivo="resposta em texto sem ferramenta")
+                    messages.append({"role": "user", "content": FORMAT_RETRY})
+                    continue
+                if format_retried:
+                    self._event("recuperacao_sem_sucesso", motivo="resposta em texto sem ferramenta")
                 # Texto sem consulta executada nunca leva dados: pergunta sem números ou explicação
                 # conceitual (as mesmas regras do `responder`); o resto vira a pergunta padrão.
                 if text.endswith("?") and not any(c.isdigit() for c in text):
+                    self._channel = "texto_esclarecimento"
                     return AgentResult(text, "clarification", "model", calls, executor.log)
+                if _names_only_a_tool(text, names):
+                    # só o nome de uma ferramenta, sem nada executado: não é resultado nem explicação
+                    return AgentResult(NOT_DONE, "failure", "code", calls, executor.log)
                 explanation = _accept_direct(text, request)
                 if explanation is not None and not executor.log:
+                    self._channel = "texto_livre"
                     return AgentResult(explanation, "answer", "model", calls, executor.log)
                 return AgentResult(FALLBACK_QUESTION, "clarification", "model", calls, executor.log)
 
-            if self._ungrounded(requested, request) is not None:
+            if self._ungrounded_call(requested, request, "orquestração") is not None:
                 # nome de arquivo ou pasta que ninguém citou: pergunta em vez de acessar um caminho inventado
                 return AgentResult(WHICH_FILE, "clarification", "code", calls, executor.log)
 
@@ -608,11 +752,14 @@ class Agent:
                     {"role": "tool", "tool_name": str(name), "content": json.dumps(output, ensure_ascii=False)}
                 )
             answer = self._consolidate(executor.log[before:], calls, executor.log)
-            if answer and not checked and self._may_be_incomplete(executor.log, request):
-                checked = True
-                calls += 1
-                self._complete(request, executor)
-                answer = self._consolidate(executor.log, calls, executor.log)
+            if answer and not checked:
+                reason = self._may_be_incomplete(executor.log, request)
+                if reason:
+                    checked = True
+                    calls += 1
+                    self._event("verificacao_completude", motivo=reason)
+                    self._complete(request, executor)
+                    answer = self._consolidate(executor.log, calls, executor.log)
             if answer:
                 return answer
         return AgentResult(NO_ANSWER, "failure", "model", calls, executor.log)

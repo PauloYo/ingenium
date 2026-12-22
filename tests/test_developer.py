@@ -275,6 +275,7 @@ def test_c14_code_injection_is_data_and_never_reaches_the_orchestrator(proj):
 def test_c21_followup_uses_the_symbol_from_the_previous_turn(proj):
     client = Client(
         tool_message(call("localizar_codigo", {"simbolo": "valida"})),
+        tool_message(call(CONCLUDE)),  # verificação (P0.5): o pedido cita o símbolo e só houve localização
         tool_message(call("interpretar_documentos", {"simbolo": "valida", "pergunta": "E o que ela faz?"})),
         interpretation("encontrado", ("fato", 1, "return valor <= LIMITE", "Compara com o limite.")),
         tool_message(call(CONCLUDE)),  # verificação de completude (A10b): a sessão já rodou localizar_codigo
@@ -419,9 +420,23 @@ def test_c20_locate_then_interpret_triggers_the_check_through_the_registry_marke
     assert result.calls_by_role == {"orquestrador": 1, "verificacao": 1, "conhecimento": 1}
 
 
-def test_simple_location_does_not_trigger_extra_calls(proj):
-    client = Client(tool_message(call("localizar_codigo", {"simbolo": "valida"})))
+def test_simple_location_is_checked_once_and_can_conclude_without_interpreting(proj):
+    """P0.5: o pedido cita o símbolo localizado, então uma verificação confere se falta algo; ela pode concluir.
+
+    Custo aceito no diagnóstico: +1 chamada de verificação por pedido que só localiza um símbolo citado (antes, 0).
+    Localizar não presume interpretação: com `concluir`, nada além da localização roda.
+    """
+    client = Client(tool_message(call("localizar_codigo", {"simbolo": "valida"})), tool_message(call(CONCLUDE)))
     result = Agent(client).ask("Onde está definida a função valida?")
+    assert result.calls_by_role == {"orquestrador": 1, "verificacao": 1}
+    assert [e["name"] for e in result.log if e["executed"]] == ["localizar_codigo"]
+    assert {"tipo": "verificacao_completude", "motivo": "so_localizou_ou_descreveu"} in result.events
+
+
+def test_listing_a_named_folder_does_not_trigger_the_check(proj):
+    """A pasta é escopo, não `target`: "liste a pasta src" não faz verificação."""
+    client = Client(tool_message(call("listar_pasta", {"caminho": "src"})))
+    result = Agent(client).ask("Liste a pasta src.")
     assert result.calls_by_role == {"orquestrador": 1}
 
 
@@ -484,7 +499,8 @@ def test_trace_shows_domains_actions_refusals_and_calls_without_content(repo):
     agent.ask("Estado do git, leia o .env e o README.md")
     text = tracing.render(agent.last_trace)
     assert "[desenvolvimento] consultar_git(consulta=estado): executada" in text
-    assert "[arquivos] ler_arquivo(caminho=.env): recusada pela política" in text and "motivo: Acesso bloqueado" in text
+    # o nome de um arquivo protegido não aparece nos argumentos do rastro (o motivo é a mensagem mostrada à pessoa)
+    assert "[arquivos] ler_arquivo(caminho=<nome protegido>): recusada pela política" in text and "motivo: Acesso bloqueado" in text
     assert "[conhecimento] interpretar_documentos(documentos=[README.md], pergunta=<texto omitido" in text
     assert "orquestrador: 100 tokens de entrada" in text and "conhecimento: 100 tokens" in text
     assert "SECRETA" not in text and "Requer Python" not in text and "segredo" not in text

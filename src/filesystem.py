@@ -127,6 +127,9 @@ def resolve(caminho=None, kind=None):
         # realpath sem exigir existência: diz se o caminho pedido ficaria fora, sem confirmar se existe
         if _root_of(Path(os.path.realpath(target)), roots) is None:
             raise Refused(f"Acesso bloqueado: '{text}' está fora das pastas autorizadas.") from None
+        if not Path(text).is_absolute():
+            # caminho relativo: é resolvido a partir da pasta atual, não procurado nas outras pastas autorizadas
+            raise Refused(f"Não encontrei '{text}' na pasta atual ({base}).") from None
         raise Refused(f"Não encontrei '{text}' nas pastas autorizadas.") from None
     root = _root_of(real, roots)
     if root is None:

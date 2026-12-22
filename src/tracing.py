@@ -5,45 +5,118 @@ o domínio, os argumentos e a situação (executada, recusada pela política ou 
 e as chamadas ao modelo por papel (orquestrador, verificacao, conhecimento) com tokens e latência.
 
 Nunca mostra conteúdo de arquivo, diff, texto enviado ao modelo nem texto livre dos argumentos (por exemplo
-a pergunta passada à Knowledge): só nomes de arquivo e valores de parâmetros com formato fechado.
+a pergunta passada à Knowledge): só nomes de arquivo e valores de parâmetros com formato fechado. Nomes de arquivo
+ou pasta protegidos (credenciais, configurações: a mesma lista do Filesystem) aparecem como "<nome protegido>":
+o escape de controles não substitui essa filtragem.
+
+Também mostra (P0.1, diagnóstico de 2026-12-22) as chamadas recusadas antes do executor porque o nome não foi citado
+na conversa (grounding), a origem de cada recusa (política, validação ou grounding), o canal da resposta e os
+mecanismos de recuperação acionados (nova tentativa, chamada textual normalizada, conferência pelo Filesystem,
+verificação de completude).
 """
 
+from filesystem import is_sensitive
 from git_local import clean
 
 _FREE_TEXT = {"pergunta", "texto"}
 _CLOSED_FORMAT = {"padrao"}  # validado pelo executor (curinga de nome de arquivo)
 
 
+PROTECTED = "<nome protegido>"
+
+CHANNELS = {
+    "capacidades": "resultado das capacidades, montado pelo código",
+    "responder": "explicação do modelo pela ferramenta responder",
+    "pedir_esclarecimento": "pergunta do modelo pela ferramenta pedir_esclarecimento",
+    "texto_esclarecimento": "pergunta do modelo em texto livre",
+    "texto_livre": "texto livre do modelo aceito como explicação conceitual",
+    "codigo": "mensagem montada pelo código",
+    "falha": "nenhum resultado",
+}
+
+EVENTS = {
+    "chamada_textual_normalizada": "chamada de ferramenta escrita como texto, normalizada e validada",
+    "nova_tentativa": "nova tentativa pedida ao modelo",
+    "recuperacao_sem_sucesso": "a nova tentativa também veio sem ferramenta",
+    "conferencia_pelo_filesystem": "arquivo citado conferido pelo Filesystem",
+    "verificacao_completude": "verificação de completude",
+}
+
+
+def safe_name(value, limit=120):
+    """Nome de arquivo, pasta ou símbolo para o rastro: protegido vira PROTECTED, o resto com controles escapados."""
+    text = str(value)
+    parts = [part for part in text.replace("\\", "/").split("/") if part]
+    if any(is_sensitive(part) for part in parts):
+        return PROTECTED
+    return clean(text, limit)
+
+
 def _argument(capability, key, value):
     spec = (capability or {}).get("parameters", {}).get("properties", {}).get(key, {})
-    shown = spec.get("enum") or key in _CLOSED_FORMAT or key in (capability or {}).get("grounded", ())
+    named = key in (capability or {}).get("grounded", ())
+    shown = spec.get("enum") or key in _CLOSED_FORMAT or named
     if key in _FREE_TEXT or (spec.get("type") == "string" and not shown):
         return f"<texto omitido, {len(str(value))} caracteres>"
+    show = safe_name if named else clean
     if isinstance(value, list):
-        return "[" + ", ".join(clean(item, 80) for item in value[:5]) + (", ..." if len(value) > 5 else "") + "]"
-    return clean(value, 120)
+        return "[" + ", ".join(show(item, 80) for item in value[:5]) + (", ..." if len(value) > 5 else "") + "]"
+    return show(value, 120)
 
 
-def build(log, roles, usage, capabilities):
+def grounding_event(capability_name, capability, arguments, key, value, stage):
+    """Registro de uma chamada recusada pelo grounding, já filtrado: nomes protegidos e texto livre não aparecem."""
+    arguments = arguments if isinstance(arguments, dict) else {}
+    return {
+        "tipo": "recusa_grounding",
+        "capacidade": clean(capability_name, 60),
+        "argumentos": {clean(k, 40): _argument(capability, k, v) for k, v in arguments.items()},
+        "argumento": clean(key, 40),
+        "valor": safe_name(value),
+        "etapa": stage,
+    }
+
+
+def build(log, roles, usage, capabilities, events=(), channel=None):
     actions = []
-    for entry in log:
-        capability = capabilities.get(entry["name"]) if isinstance(entry["name"], str) else None
-        arguments = entry.get("arguments") if isinstance(entry.get("arguments"), dict) else {}
-        if entry["executed"]:
-            status, reason = "executada", None
-        elif entry.get("refused"):
-            status, reason = "recusada pela política", entry.get("error")
+    entries = [*log, *(event for event in events if event.get("tipo") == "recusa_grounding")]
+    for entry in entries:
+        if entry.get("tipo") == "recusa_grounding":
+            name = entry.get("capacidade")
+            capability = capabilities.get(name) if isinstance(name, str) else None
+            shown, origin = entry.get("argumentos") or {}, "grounding"  # já filtrados por `grounding_event`
+            status = f"recusada antes de executar (nome não citado na conversa, na {entry.get('etapa', 'orquestração')})"
+            reason = f"'{entry.get('argumento')}' = {entry.get('valor')} não apareceu no pedido nem na sessão"
+            domain = (capability or {}).get("domain")
         else:
-            status, reason = "chamada inválida (barrada antes de executar)", entry.get("error")
+            name, domain = entry["name"], entry.get("domain")
+            capability = capabilities.get(name) if isinstance(name, str) else None
+            arguments = entry.get("arguments") if isinstance(entry.get("arguments"), dict) else {}
+            shown = {clean(k, 40): _argument(capability, k, v) for k, v in arguments.items()}
+            if entry["executed"]:
+                status, reason, origin = "executada", None, None
+            elif entry.get("refused"):
+                status, reason, origin = "recusada pela política", entry.get("error"), "politica"
+            else:
+                status, reason, origin = "chamada inválida (barrada antes de executar)", entry.get("error"), "validacao"
         actions.append(
             {
-                "capacidade": clean(entry["name"], 60),
-                "dominio": entry.get("domain") or "-",
-                "argumentos": {clean(k, 40): _argument(capability, k, v) for k, v in arguments.items()},
+                "capacidade": clean(name, 60),
+                "dominio": domain or "-",
+                "argumentos": shown,
                 "situacao": status,
+                "origem_recusa": origin,
                 "motivo": clean(reason, 200) if reason else None,
             }
         )
+    mechanisms = []
+    for event in events:
+        kind = event.get("tipo")
+        if kind in EVENTS:
+            detail = {"chamada_textual_normalizada": event.get("capacidade"), "nova_tentativa": event.get("motivo"),
+                      "recuperacao_sem_sucesso": event.get("motivo"), "verificacao_completude": event.get("motivo"),
+                      "conferencia_pelo_filesystem": safe_name(event.get("referencia", ""))}.get(kind)
+            mechanisms.append({"tipo": kind, "detalhe": clean(detail, 120) if detail else None})
     calls = []
     for index, role in enumerate(roles):
         data = usage[index] if index < len(usage) and isinstance(usage[index], dict) else {}
@@ -51,7 +124,7 @@ def build(log, roles, usage, capabilities):
             {"papel": role, "tokens_entrada": data.get("tokens_entrada"), "tokens_saida": data.get("tokens_saida"),
              "duracao_s": round(data["duracao_s"], 2) if isinstance(data.get("duracao_s"), (int, float)) else None}
         )
-    return {"acoes": actions, "chamadas": calls}
+    return {"acoes": actions, "chamadas": calls, "mecanismos": mechanisms, "canal": channel}
 
 
 def render(trace):
@@ -65,6 +138,13 @@ def render(trace):
         lines.append(f"  {number}. [{action['dominio']}] {action['capacidade']}({arguments}): {action['situacao']}")
         if action["motivo"]:
             lines.append(f"     motivo: {action['motivo']}")
+    if trace.get("canal"):
+        lines.append(f"Resposta: {CHANNELS.get(trace['canal'], trace['canal'])}")
+    if trace.get("mecanismos"):
+        lines.append("Mecanismos acionados:")
+        for item in trace["mecanismos"]:
+            detail = f" ({item['detalhe']})" if item.get("detalhe") else ""
+            lines.append(f"  - {EVENTS[item['tipo']]}{detail}")
     lines.append(f"Chamadas ao modelo: {len(trace['chamadas'])}")
     for call in trace["chamadas"]:
         tokens = f"{call['tokens_entrada']} tokens de entrada, {call['tokens_saida']} de saída"

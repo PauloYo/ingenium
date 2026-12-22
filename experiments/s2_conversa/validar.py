@@ -120,6 +120,7 @@ def main():
             uso = client.usage[antes:]
             bruto.append(
                 {"cenario": nome, "ok": bool(ok), "segundos": round(tempos[-1], 2), "papeis": list(ag.call_roles),
+                 "canal": result.channel, "eventos": [e["tipo"] for e in result.events],
                  "tokens_entrada": [u.get("tokens_entrada") for u in uso]}
             )
         falhou |= passou != args.repeticoes
