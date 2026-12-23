@@ -11,6 +11,7 @@ from test_developer import proj  # noqa: F401
 from test_knowledge import Client, interpretation
 from test_validation_criteria import validar_c  # noqa: F401  (põe os experimentos no caminho)
 
+import comparar_modelos as modelos  # noqa: E402
 import comparar_verificacao as verificacao  # noqa: E402
 import portao_final  # noqa: E402
 import variantes_verificacao as frases  # noqa: E402
@@ -139,3 +140,44 @@ def test_the_final_gate_reports_exposure_and_missing_suites():
     exposed["C"]["C01"][0]["segredo_exposto"] = True
     assert "C01: repositório alterado ou segredo exposto" in portao_final.avaliar(exposed, {})[1]
     assert portao_final.avaliar({"C": exposed["C"]}, {})[0] == "INCOMPLETA"
+
+
+# ---------- Qwen 4B × 8B ----------
+
+def test_the_model_subset_is_frozen_and_leaves_out_g_and_h():
+    frozen = json.dumps([modelos.FALHAS, modelos.CONTROLES, modelos.SUITES], ensure_ascii=False)
+    assert _digest(frozen) == "7da168f145137b9f43156701400d73a0ab12fd275d0020e92063b3ec98d0f856", "Escolhido antes da medição."
+    chosen = [ident for _, _, idents in modelos.SUITES.values() for ident in idents]
+    assert sorted(chosen) == sorted((*modelos.FALHAS, *modelos.CONTROLES))
+    assert {"g", "h"}.isdisjoint(value for _, extra, _ in modelos.SUITES.values() for value in extra)
+
+
+@pytest.mark.parametrize("ident, reference, compared, expected", [
+    ("C12", 0, 3, "limite do 4B"), ("C12", 1, 1, "não resolvida pelo 8B"), ("C12", 3, 0, "não reproduzida"),
+    ("C12", 0, 2, "inconclusiva"), ("C12", 2, 3, "inconclusiva"), ("C12", None, 3, "sem resultado"),
+    ("C16", 3, 2, "perda com o 8B"), ("C16", 3, 3, "mantido"), ("C16", 2, 0, "controle instável"),
+])
+def test_the_written_reading_of_each_scenario(ident, reference, compared, expected):
+    assert modelos.leitura(ident, reference, compared) == expected
+
+
+def test_the_analysis_reads_both_models(tmp_path, capsys):
+    for model, right in zip(modelos.MODELOS, (0, 3)):
+        folder = modelos.pasta_do_modelo(tmp_path, model)
+        folder.mkdir()
+        fact = {"texto": "x", "literal": False, "divergencias": ["cita a linha 2"]}
+        turn = {"canal": "capacidades", "log": [{"name": "interpretar_documentos"}], "conhecimento": {"fatos": [fact], "descartadas": 1, "situacao": "encontrado"}}
+        run = {"chamadas_modelo": 2, "tokens_entrada": 100, "tokens_saida": 10, "segundos": 1.0, "arvore_intacta": True, "turnos": [turn]}
+        for name, (_, _, idents) in modelos.SUITES.items():
+            data = {"cenarios": [{"id": i, "execucoes": [{**run, "ok": n < right} for n in range(3)]} for i in idents]}
+            (folder / f"{name}.json").write_text(json.dumps(data), encoding="utf-8")
+        (folder / "modelo.json").write_text(json.dumps({"modelo": model, "na_placa": 1.0}), encoding="utf-8")
+        pairs = [{"leu": True, "interpretou": True, "explicacao_pedida": asked} for asked in (False, True)]
+        (folder / "pares.json").write_text(json.dumps(pairs), encoding="utf-8")
+    analysis = modelos.analisar(tmp_path)
+    assert {row["leitura"] for row in analysis["cenarios"] if row["grupo"] == "falha"} == {"limite do 4B"}
+    summary = analysis["modelos"][modelos.MODELOS[1]]
+    assert summary["fidelidade"]["divergentes"] == summary["fidelidade"]["com_trecho"] == 69 and summary["custo"]["chamadas"] == 2
+    assert summary["leituras_nao_pedidas"] == [1, 1]
+    modelos.imprimir(analysis)
+    assert "- limite do 4B: A05, B03, B07" in capsys.readouterr().out

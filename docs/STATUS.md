@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; P1.1 and P1.2 validated and kept provisionally; P1.6 closed with the current contract kept; final corrections implemented, real-model validation pending.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; P1.1 and P1.2 validated and kept provisionally; P1.6 closed with the current contract kept; final corrections validated, gate not met, correction proposed.**
 
 ## What works
 
@@ -401,7 +401,7 @@ Set R (`conjunto_r.py`, 13 scenarios in a new project) was frozen before any run
 - `experiments/observacao.py` records model texts and why the code refused them, in validation runs only (S2 and the experiments). It also provides a seeded Knowledge marker for the experiments. The product keeps the random marker and records no text.
 - C21 now requires an explanation in natural language, supported by the lines of the function, and no known false statement. The previous criterion is still reported. On the recorded answers, the new criterion gives 1/3 for round 3 and 2/3 for `f1424e2`, both 3/3 before.
 
-**Final corrections of delivery C** (plan approved 2026-12-23, one commit per block, **real-model run pending**). No new model call, agent, router or keyword rule, and the capability contracts are unchanged:
+**Final corrections of delivery C** (plan approved 2026-12-23, one commit per block, **run on Windows on commit `6d53a10`: the gate was not met**). No new model call, agent, router or keyword rule, and the capability contracts are unchanged:
 
 - **A. Long explanations.** State, empty and measurement checks still cover the whole text. If only the length exceeds 600 characters, the text is cut at the last complete sentence and the person is told that the omitted part may carry caveats.
 - **B. A record is not access to content.** An interpretation that only the completeness check asked for stays out of the orchestrator's history and in the trace. One that the person asked for is recorded as content not kept. The trace separates queries, references, content not kept, and hypotheses. A text answer that names a known file without a query gets a notice, which is an extra safeguard, not a guarantee. Known risk: R05 may drop from 3/3.
@@ -409,6 +409,12 @@ Set R (`conjunto_r.py`, 13 scenarios in a new project) was frozen before any run
 - **D. P1.4.** F1: removed and added lines come from Git, with the same filters, escaped and limited. F4: "Trecho localizado em", with literal quotes told apart from explanations. F3: a claim whose line or file reference does not match is shown apart, as not supported. Between turns only the question and literal excerpts of re-read, unchanged sources are passed. F2 (AST facts) and F5 (model checker) stay postponed.
 
 What this does not solve: a wrong explanation with a right excerpt, or a cropped literal quote that changes the meaning, is labelled but not detected; C12 and S7 (the model does not choose the local changes); C20 (the explanation still comes without an excerpt). `portao_final.py` checks the approved criteria, including the 1.8 limit, against the `f1424e2` run.
+
+**Result** (2026-12-23, `6d53a10`; 631 passed, 2 skipped): S2 27/27, A 48/51, B 68/72, C 59/78 (57/78 with the current C21 criterion), R 31/39, 1.85 calls per run in C, no change to the repository and no exposed secret. R08 went from 0/3 to 3/3 and R05 from 3/3 to 0/3.
+
+- **Block C rejected.** The new phrase cut unrequested reads from 20/24 to 6/24 but lost requested explanations (16/24 to 2/24). The current phrase stays, with no further text adjustments; telling "locate" from "locate and explain" apart goes to Nexus.
+- **B07 (0/3) comes from block B**: the note "não guardado; consulte de novo" in the history was repeated to the person as an answer. **C21 and R05** also come from block B: without the complementary interpretation in the history, the model reads the raw file in the second turn. **B03 (2/3) is model variance**: its prompts are identical before and after. Block D changes no orchestrator prompt.
+- `comparar_modelos.py` compares the reference 4B model with `qwen3:8b` on a frozen subset (13 failures, 10 controls and the 24 locate/explain requests), prepared and **not run yet**. The default model does not change.
 
 Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
 
@@ -423,4 +429,4 @@ Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus se
 
 ## Next step
 
-Delivery C (Developer) is implemented on branch `s3/developer`; P0 met its criteria in round 3. In P1, the evaluation instrument (P1.7) is done, the Knowledge contract was kept after the comparison (P1.3), and P1.1 and P1.2 are kept provisionally after the validation. P1.6 is closed with the current contract. The final corrections (blocks A to D, including P1.4) are implemented and await one validation round with the real model. What remains after it is classified as blocking, documented limitation, Incrementum or Nexus. P1.5 has not started. D-015 stays proposed. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Delivery C (Developer) is implemented on branch `s3/developer`; P0 met its criteria in round 3. In P1, the evaluation instrument (P1.7) is done, the Knowledge contract was kept after the comparison (P1.3), and P1.1 and P1.2 are kept provisionally after the validation. P1.6 is closed with the current contract. The final corrections (blocks A to D, including P1.4) were validated and did not meet the gate; the fix for the context between turns and the 4B × 8B comparison await a decision. What remains is classified as blocking, documented limitation, Incrementum or Nexus. P1.5 has not started. D-015 stays proposed. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
