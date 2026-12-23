@@ -384,7 +384,7 @@ def test_the_trace_keeps_the_complementary_interpretation_and_separates_what_rem
     assert "interpretar_documentos(documentos=[src/demo/app.py]" in trace and "executada, na consulta complementar" in trace
     assert "conteúdo consultado e não guardado: src/demo/app.py (uma nova pergunta exige nova consulta)" in trace
     assert "referências disponíveis: " in trace and "não dão acesso ao conteúdo" in trace
-    assert "1 afirmação(ões) com trecho localizado, 1 hipótese(s) sem verificação" in trace
+    assert "1 afirmação(ões) com trecho localizado (0 com referência divergente), 1 hipótese(s) sem verificação" in trace
     assert "não entrou no histórico da conversa" in trace and "Deposita valores." not in trace
 
 

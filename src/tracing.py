@@ -154,7 +154,8 @@ def _context_lines(context):
         lines.append(f"  - conteúdo consultado e não guardado: {names} (uma nova pergunta exige nova consulta)")
     if context.get("afirmacoes_com_trecho") or context.get("hipoteses"):
         lines.append(
-            f"  - interpretação do modelo: {context['afirmacoes_com_trecho']} afirmação(ões) com trecho localizado, "
+            f"  - interpretação do modelo: {context['afirmacoes_com_trecho']} afirmação(ões) com trecho localizado "
+            f"({context['divergentes']} com referência divergente), "
             f"{context['hipoteses']} hipótese(s) sem verificação"
         )
     if context.get("fora_do_historico"):

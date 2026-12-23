@@ -389,7 +389,9 @@ def test_shown_changes_keep_the_protections_and_the_limit(repo):
 def test_wrong_line_in_a_diff_claim_is_a_divergence(repo):
     (repo / "src" / "demo" / "util.py").write_text("from demo.app import valida\n\nX = valida(2)\n", encoding="utf-8")
     right, wrong = (("fato", 1, "+X = valida(2)", f"Na linha {n} de src/demo/util.py, X mudou.") for n in (3, 1))
-    _, result = diff_answer(interpretation("encontrado", right, wrong))
+    agent, result = diff_answer(interpretation("encontrado", right, wrong))
+    trace = tracing.render(agent.last_trace)
+    assert "2 afirmação(ões) com trecho localizado (1 com referência divergente)" in trace and "não guardado: alterações locais" in trace
     supported, divergent = result.text.split("com referência divergente")
     assert "Na linha 3 de" in supported and "Na linha 1 de" in divergent
     assert "cita a linha 1, mas o trecho localizado está na linha 3" in divergent

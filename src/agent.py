@@ -625,10 +625,12 @@ class Agent:
         names = [value for entry in read for key in _kinds(CAPABILITIES[entry["name"]])
                  for value in _grounded_values((entry["arguments"] or {}).get(key))]
         interpreted = [entry for entry in read if _interprets(entry["name"])]
+        claims = [claim for entry in interpreted for claim in entry["result"].get("fatos") or []]
         return {
             "referencias": len(located),
-            "conteudo_nao_guardado": [tracing.safe_name(name) for name in dict.fromkeys(names)],
-            "afirmacoes_com_trecho": sum(len(e["result"].get("fatos") or []) for e in interpreted),
+            "conteudo_nao_guardado": ["alterações locais" if name == "*" else tracing.safe_name(name) for name in dict.fromkeys(names)],
+            "afirmacoes_com_trecho": len(claims),
+            "divergentes": sum(bool(claim.get("divergencias")) for claim in claims),
             "hipoteses": sum(len(e["result"].get("inferencias") or []) for e in interpreted),
             "fora_do_historico": any(map(_outside_history, interpreted)),
         }
