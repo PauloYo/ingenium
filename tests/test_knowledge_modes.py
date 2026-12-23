@@ -216,7 +216,8 @@ def test_split_answers_from_the_diff_and_keeps_the_followup(enter):
         assert "Alterações identificadas pelo Git" in first.text and "O mapa saiu da lista." in first.text
         second = agent.ask("E quais são as pendências do GUIA.md?")
         assert "Falta sinalizar a trilha." in second.text
-        assert "O mapa saiu da lista." in client.calls[3]["messages"][-1]["content"]  # a resposta anterior chega à próxima interpretação
+        follow_up = client.calls[3]["messages"][-1]["content"]
+        assert "Pergunta anterior: O que mudou?" in follow_up and "O mapa saiu da lista." not in follow_up  # sem a frase do modelo
 
 
 @needs_git

@@ -70,12 +70,12 @@ def em_linguagem_natural(texto):
 
 def explicacoes_sustentadas(fatos, arquivo, linhas, sentido):
     """Os fatos que explicam: em linguagem natural, com trecho conferido dentro das `linhas` de `arquivo` e com o
-    sentido esperado. Uma citação literal do código, sozinha, não conta."""
+    sentido esperado. Uma citação literal do código, sozinha, não conta, nem uma afirmação com referência divergente."""
     primeira, ultima = linhas
     return [
         f for f in fatos
         if arquivo in f["documento"] and f["linhas"][0] >= primeira and f["linhas"][1] <= ultima
-        and em_linguagem_natural(f["texto"]) and re.search(sentido, f["texto"], re.I)
+        and not f.get("divergencias") and em_linguagem_natural(f["texto"]) and re.search(sentido, f["texto"], re.I)
     ]
 
 

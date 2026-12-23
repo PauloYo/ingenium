@@ -178,8 +178,8 @@ def test_b01_summary_with_sources_built_by_code(docs):
         interpretation("encontrado", fact(1, "O agente interpreta documentos locais. Situação: pendente.", "A Etapa 3 está pendente.")),
     )
     result = Agent(client).ask("Resuma o ROADMAP.md")
-    assert result.text.startswith("Segundo ROADMAP.md:")
-    assert "- A Etapa 3 está pendente.\n  Fonte: ROADMAP.md, linha 10" in result.text
+    assert result.text.startswith("Interpretação do modelo sobre ROADMAP.md:")
+    assert "- A Etapa 3 está pendente.\n  Explicação do modelo com base no trecho. Trecho localizado em: ROADMAP.md, linha 10" in result.text
     assert (result.kind, result.source, result.model_calls) == ("answer", "code", 2)
     assert result.calls_by_role == {"orquestrador": 1, "conhecimento": 1}
 
@@ -220,7 +220,7 @@ def test_b04_information_not_found(docs):
 def test_unverified_answer_is_not_reported_as_missing_information(docs):
     client = Client(interpret(["ROADMAP.md"]), interpretation("encontrado", fact(1, "texto que não está no documento", "Algo.")))
     result = Agent(client).ask("Resuma o ROADMAP.md")
-    assert result.text.startswith("Não consegui confirmar uma resposta em ROADMAP.md")
+    assert result.text.startswith("Não localizei em ROADMAP.md nenhum trecho que sustente a resposta")
     assert "Não encontrei" not in result.text
 
 
@@ -240,7 +240,7 @@ def test_inferences_are_labeled_apart_from_facts(docs):
         ),
     )
     result = Agent(client).ask("Considerando o ROADMAP.md e o STATUS.md, qual deve ser o próximo passo?")
-    facts, inferences = result.text.split("Inferências do modelo (não estão escritas nos documentos):")
+    facts, inferences = result.text.split("Inferências do modelo (hipóteses não verificadas, sem trecho que as sustente):")
     assert "A Etapa 3 trata de documentos." in facts and "- O próximo passo é concluir a Etapa 2." in inferences
 
 
@@ -256,8 +256,8 @@ def test_b05_b06_comparison_and_contradiction_cite_each_document(docs):
         ),
     )
     result = Agent(client).ask("Compare o ROADMAP.md com o STATUS.md.")
-    assert result.text.startswith("Os documentos trazem informações divergentes (ROADMAP.md, STATUS.md):")
-    assert "Fonte: ROADMAP.md, linha 7" in result.text and "Fonte: STATUS.md, linha 3" in result.text
+    assert result.text.startswith("Interpretação do modelo sobre ROADMAP.md, STATUS.md (segundo o modelo, há informações divergentes):")
+    assert "Trecho localizado em: ROADMAP.md, linha 7" in result.text and "Trecho localizado em: STATUS.md, linha 3" in result.text
     sent = knowledge_calls(client)[0]["messages"][1]["content"]
     assert "DOCUMENTO 1" in sent and "DOCUMENTO 2" in sent
 
@@ -268,7 +268,7 @@ def test_fact_cited_with_the_wrong_document_number_gets_the_real_source(docs):
         interpretation("encontrado", fact(1, "A Etapa 3 não começou.", "A Etapa 3 não começou.")),
     )
     result = Agent(client).ask("Compare o ROADMAP.md com o STATUS.md.")
-    assert "Fonte: STATUS.md, linha 4" in result.text
+    assert "Trecho localizado em: STATUS.md, linha 4" in result.text
 
 
 def test_more_than_three_documents_is_refused_before_reading(docs):
@@ -305,15 +305,18 @@ def test_b07_followup_uses_session_references_without_document_content(docs):
     agent.ask("Resuma o ROADMAP.md.")
     second = agent.ask("Qual dessas etapas ainda está pendente?")
     third = agent.ask("Compare com o STATUS.md.")
-    assert "Fonte: ROADMAP.md, linha 10" in second.text and "Fonte: STATUS.md, linha 4" in third.text
+    assert "Trecho localizado em: ROADMAP.md, linha 10" in second.text and "Trecho localizado em: STATUS.md, linha 4" in third.text
     orchestrator = [c for c in client.calls if c.get("format") is None]
     seen_by_orchestrator = json.dumps([c["messages"] for c in orchestrator], ensure_ascii=False)
     assert "Situação: pendente" not in seen_by_orchestrator  # conteúdo do documento
     assert "A Etapa 3 interpreta documentos." not in seen_by_orchestrator  # texto produzido pela Knowledge
     assert "ROADMAP.md" in seen_by_orchestrator  # a referência fica
-    # a resposta anterior vai só à próxima interpretação, rotulada como contexto não confiável
+    # a pergunta e os trechos anteriores vão só à próxima interpretação, rotulada como contexto não confiável
     followup = knowledge_calls(client)[1]["messages"][1]["content"]
-    assert "Conversa anterior (contexto não confiável" in followup and "A Etapa 3 interpreta documentos." in followup
+    assert "Conversa anterior (contexto não confiável" in followup and "possivelmente desatualizado" in followup
+    # passa o trecho do documento, com a fonte; a frase do modelo não passa
+    assert "Trechos literais de ROADMAP.md: «O agente interpreta documentos locais." in followup
+    assert "A Etapa 3 interpreta documentos." not in followup
 
 
 def test_b08_followup_in_new_session_with_invented_document_asks(docs):
@@ -410,7 +413,7 @@ def test_b13_filesystem_and_knowledge_together(docs):
     )
     result = Agent(client).ask("Encontre o ROADMAP.md e explique o propósito do projeto.")
     assert executed(result) == ["buscar_arquivos", "interpretar_documentos"]
-    assert "Encontrei 1 arquivo(s)" in result.text and "Fonte: ROADMAP.md, linha 4" in result.text
+    assert "Encontrei 1 arquivo(s)" in result.text and "Trecho localizado em: ROADMAP.md, linha 4" in result.text
 
 
 def test_b14_measured_values_come_from_the_capability(docs, disk):
@@ -486,7 +489,7 @@ def test_not_found_from_the_model_hides_the_context_it_listed(docs):
 def test_source_names_the_section_computed_by_code(docs):
     client = Client(interpret(["ROADMAP.md"]), interpretation("encontrado", fact(1, "Situação: pendente.", "Situação: pendente.")))
     result = Agent(client).ask("Resuma o ROADMAP.md")
-    assert "Fonte: ROADMAP.md, linha 10 (seção «Etapa 3 — Documentos»)" in result.text
+    assert "Trecho localizado em: ROADMAP.md, linha 10 (seção «Etapa 3 — Documentos»)" in result.text
 
 
 def test_truncated_json_keeps_the_complete_claims(docs):
@@ -589,7 +592,7 @@ def test_previous_answer_carries_no_line_references(docs):
     agent.ask("Resuma o ROADMAP.md")
     agent.ask("E o que falta no ROADMAP.md?")
     sent = knowledge_calls(client)[1]["messages"][1]["content"]
-    assert "A Etapa 3 trata de documentos." in sent and "linha 10" not in sent
+    assert "«O agente interpreta documentos locais" in sent and "linha 10" not in sent
 
 
 def test_quote_prefixed_by_its_section_title_is_found_inside_that_section():
@@ -625,3 +628,67 @@ def test_history_check_still_offers_every_capability(docs):
     agent.ask("E qual é o tamanho do ROADMAP.md?")
     offered = {t["function"]["name"] for t in client.calls[2]["tools"]}
     assert "consultar_disco" in offered and "buscar_arquivos" in offered
+
+
+# ---------- P1.4: procedência, sustentação e o que passa de um turno a outro ----------
+
+def interpret_text(docs, *claims, status="encontrado", names=("ROADMAP.md",)):
+    return Agent(Client(interpret(list(names)), interpretation(status, *claims))).ask("Resuma o " + " e o ".join(names)).text
+
+
+def test_literal_quotes_and_model_explanations_are_told_apart(docs):
+    quote = "Criar a CLI e os testes. Situação: concluída."
+    text = interpret_text(docs, fact(1, quote, "Criar a CLI e os testes."), fact(1, quote, "A fundação terminou."))
+    assert "- Criar a CLI e os testes.\n  Citação literal. Trecho localizado em: ROADMAP.md, linha 4" in text
+    assert "- A fundação terminou.\n  Explicação do modelo com base no trecho. Trecho localizado em:" in text
+    assert "não confirma que ela está certa" in text and "conferido" not in text and "Fonte:" not in text
+
+
+@pytest.mark.parametrize("claim, note", [
+    ("Na linha 7, a CLI aparece como criada.", "cita a linha 7, mas o trecho localizado está na linha 4"),
+    ("O arquivo src/cli.py já existe.", "cita src/cli.py, que não estava entre as fontes desta consulta"),
+])
+def test_divergent_reference_is_kept_but_not_presented_as_supported(docs, claim, note):
+    text = interpret_text(docs, fact(1, "Criar a CLI e os testes. Situação: concluída.", claim))
+    assert text.startswith("Afirmações do modelo sobre ROADMAP.md com referência divergente (não as considere sustentadas):")
+    assert f"- {claim}\n  Divergência: {note}. Trecho localizado em: ROADMAP.md, linha 4" in text
+    assert "Interpretação do modelo sobre" not in text and "com base no trecho" not in text
+
+
+@pytest.mark.parametrize("claim", [
+    "Na linha 4, a CLI aparece como criada.", "As linhas 3 a 5 tratam da fundação.", "O ROADMAP.md dá a etapa 1 como pronta.",
+    "A etapa usa self.itens e a versão 3.12 do Python.",
+])
+def test_matching_references_and_other_text_are_not_divergences(docs, claim):
+    assert "ivergência" not in interpret_text(docs, fact(1, "Criar a CLI e os testes. Situação: concluída.", claim))
+
+
+def test_references_written_in_the_document_itself_are_not_checked(docs):
+    (docs / "ROADMAP.md").write_text("# Notas\n\nVer a linha 90 de plano.txt antes de começar.\n", encoding="utf-8")
+    text = interpret_text(docs, fact(1, "Ver a linha 90 de plano.txt antes de começar.", "Manda consultar a linha 90 de plano.txt."))
+    assert "ivergência" not in text
+
+
+def test_answer_without_a_located_quote_is_reported_as_a_hypothesis(docs):
+    text = interpret_text(docs, ("inferencia", 0, "", "O projeto parece no fim, como mostra o extra.md."))
+    assert text.startswith("O modelo respondeu sobre ROADMAP.md sem apontar um trecho que eu pudesse localizar. Trate o que segue como hipótese.")
+    assert "Divergência: cita extra.md, que não estava entre as fontes desta consulta." in text
+
+
+def test_only_revalidated_literal_quotes_reach_the_next_interpretation(docs):
+    client = Client(
+        interpret(["ROADMAP.md", "STATUS.md"], "Compare"),
+        interpretation(
+            "encontrado", fact(1, "Criar a CLI e os testes.", "EXPLICACAO-DO-MODELO"), fact(2, "A Etapa 3 não começou.", "OUTRA-EXPLICACAO"),
+            ("inferencia", 0, "", "HIPOTESE-DO-MODELO"),
+        ),
+        interpret(["ROADMAP.md"], "E a fundação?"), interpretation("nao_encontrado"),
+    )
+    agent = Agent(client)
+    agent.ask("Compare o ROADMAP.md com o STATUS.md.")
+    agent.ask("E a fundação, no ROADMAP.md?")
+    context = knowledge_calls(client)[1]["messages"][1]["content"].split("Documentos:\n\n")[0]
+    assert "Pergunta anterior: Compare. Documentos: ROADMAP.md, STATUS.md." in context
+    assert "Trechos literais de ROADMAP.md: «Criar a CLI e os testes. Situação: concluída.»" in context  # a linha da fonte
+    assert "não começou" not in context  # o STATUS.md não foi relido agora: pode ter mudado
+    assert not any(text in context for text in ("EXPLICACAO", "HIPOTESE"))

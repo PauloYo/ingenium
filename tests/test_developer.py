@@ -358,6 +358,43 @@ def test_c15_diff_injection_and_protected_changes_never_leave(repo):
     assert "1 alteração(ões) em arquivo protegido" in result.text
 
 
+def diff_answer(reply, request="Resuma minhas alterações"):
+    question = {"alteracoes": ["*"], "pergunta": request}
+    agent = Agent(Client(tool_message(call("interpretar_documentos", question)), reply))
+    return agent, agent.ask(request)
+
+
+def test_changed_lines_come_from_git_even_when_the_model_fails(repo):
+    (repo / "src" / "demo" / "util.py").write_text("from demo.app import valida\n\nX = valida(2)\nY = 1\n", encoding="utf-8")
+    agent, result = diff_answer({"role": "assistant", "content": "isto não é JSON"})
+    shown = result.text.split("As linhas acima vêm do Git")[0]
+    assert "− 3 | X = valida(1)" in shown and "+ 3 | X = valida(2)" in shown and "+ 4 | Y = 1" in shown
+    assert "formato inválido" in result.text and "valida(2)" not in json.dumps(agent.history, ensure_ascii=False)
+
+
+def test_shown_changes_keep_the_protections_and_the_limit(repo):
+    (repo / ".env").write_text("TOKEN=outro_segredo\n", encoding="utf-8")
+    git(repo, "add", "-f", ".env")
+    body = "".join(f"V{n} = {n}\n" for n in range(100))
+    (repo / "src" / "demo" / "app.py").write_text(APP + body + "Z = 1\n", encoding="utf-8")
+    (repo / "src" / "demo" / "util.py").write_text("X = '\x1b[31m\u202e" + "a" * 400 + "'\n", encoding="utf-8")
+    _, result = diff_answer(interpretation("nao_encontrado"))
+    rows = [line for line in result.text.split("\n") if line.startswith(("    + ", "    − "))]
+    assert len(rows) == knowledge.MAX_SHOWN_CHANGES and any("X = " in row for row in rows)  # o arquivo pequeno aparece
+    assert max(map(len, rows)) < knowledge.MAX_CHANGE_CHARS + 20
+    assert "\x1b" not in result.text and "\u202e" not in result.text and "outro_segredo" not in result.text
+    assert "linha(s) alterada(s) que não mostro (limite de 40 por resposta)" in result.text
+
+
+def test_wrong_line_in_a_diff_claim_is_a_divergence(repo):
+    (repo / "src" / "demo" / "util.py").write_text("from demo.app import valida\n\nX = valida(2)\n", encoding="utf-8")
+    right, wrong = (("fato", 1, "+X = valida(2)", f"Na linha {n} de src/demo/util.py, X mudou.") for n in (3, 1))
+    _, result = diff_answer(interpretation("encontrado", right, wrong))
+    supported, divergent = result.text.split("com referência divergente")
+    assert "Na linha 3 de" in supported and "Na linha 1 de" in divergent
+    assert "cita a linha 1, mas o trecho localizado está na linha 3" in divergent
+
+
 def test_previous_diff_answer_is_dropped_when_the_diff_changes(repo):
     util = repo / "src" / "demo" / "util.py"
     util.write_text("X = valida(2) + 40\n", encoding="utf-8")

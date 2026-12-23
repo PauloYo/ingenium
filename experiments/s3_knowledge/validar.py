@@ -405,6 +405,7 @@ def turno(r):
         detalhe = {
             "situacao": res.get("situacao"), "situacao_modelo": res.get("situacao_modelo"),
             "documentos": res.get("documentos"), "fatos": res.get("fatos"), "inferencias": res.get("inferencias"),
+            "divergencias_inferencias": res.get("divergencias_inferencias"),
             "descartadas": res.get("descartadas"), "descartes": res.get("descartes"), "metricas": res.get("metricas"),
         }
     return {
