@@ -73,7 +73,7 @@ S3 is delivered in three parts, each reviewed before the next starts:
 | --- | --- |
 | A | Capability contracts in the registry, read-only Filesystem skills with authorized folders, and orchestration between diagnostics and files (one model choice, several capabilities per request, consolidated answer). |
 | B | Knowledge: interpret local text and Markdown documents (summarize, explain, answer questions, compare up to three) through the Filesystem, with sources checked by code and document content isolated from the orchestrator. No RAG, embeddings, indexes or persistent memory. |
-| C | Developer: understand local software projects read-only (manifests and structure, local Git state, history metadata and diffs, code navigation, code and diff interpretation through Knowledge) and validate all domains together (75 scenarios, three runs each), with cost and selection measured as the catalogue grows from 8 to 11 capabilities. Implemented and tested with a scripted model; real-model validation pending. |
+| C | Developer: understand local software projects read-only (manifests and structure, local Git state, history metadata and diffs, code navigation, code and diff interpretation through Knowledge) and validate all domains together (75 scenarios, three runs each), with cost and selection measured as the catalogue grows from 8 to 11 capabilities. Validated with the real model, with two exceptions accepted as known limitations; the final run of the unseen set G and the approval of D-015 are pending. |
 
 Domains are added as skills first; a domain becomes an agent only when it needs its own instructions, reasoning or context (D-012).
 

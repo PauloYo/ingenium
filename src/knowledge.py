@@ -16,7 +16,7 @@ escolhe as outras, e ela faz uma única chamada ao modelo, isolada (D-014, propo
    do localizado. Inferências do modelo são mostradas separadas e rotuladas. Nas alterações locais, as linhas
    removidas e adicionadas são mostradas pelo código, antes da interpretação e sem depender dela.
 5. Resposta: montada pelo código. O histórico do orquestrador guarda só referências (documentos, pergunta,
-   linhas consultadas) e a informação de que o conteúdo não foi guardado; nem o conteúdo nem o texto do modelo voltam ao orquestrador.
+   linhas consultadas); nem o conteúdo nem o texto do modelo voltam ao orquestrador.
 
 Entre turnos, a próxima interpretação recebe a pergunta anterior e só os trechos literais das fontes que ela mesma
 releu e que não mudaram; nunca as explicações nem as inferências do modelo.
@@ -59,8 +59,6 @@ MAX_CLAIM_CHARS = 500
 MAX_QUOTE_CHARS = 300
 MIN_QUOTE_CHARS = 12  # trechos curtos demais ("sim", "o S3") não comprovam nada
 FUZZY_RATIO = 0.9  # parte do trecho que precisa coincidir, quando a cópia não é exata
-
-NOT_KEPT = "não guardado; consulte de novo para responder sobre ele"  # o que o histórico diz no lugar do conteúdo
 
 STATUSES = ("encontrado", "nao_encontrado", "contraditorio", "parcial")
 
@@ -962,7 +960,7 @@ def _coverage_notes(result, missing):
 def render(result):
     names = ", ".join(d["rotulo"] for d in result["documentos"])
     if "fatos" not in result:  # versão do histórico: só referências
-        return f"Interpretei {names} (pergunta: «{result['pergunta']}»). Conteúdo {result['conteudo']}."
+        return f"Interpretei {names} (pergunta: «{result['pergunta']}»)."
     status = result["situacao"]
     out = _changes_header(result)
     if out:
@@ -1010,9 +1008,9 @@ def summarize(result):
              **({"head": d["head"]} if d.get("tipo") == "alteracoes" else {})}
             for d in result["documentos"]
         ],
+        # sem a situação, que é uma avaliação não verificada do modelo, e sem instruções: a frase "não guardado; consulte
+        # de novo" era repetida à pessoa como resposta (B07)
         "pergunta": result["pergunta"],
-        # sem a situação: "parcial" era lido como conhecimento do conteúdo ("a classe é parcialmente descrita", R08)
-        "conteudo": NOT_KEPT,
     }
 
 

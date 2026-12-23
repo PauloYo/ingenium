@@ -1,6 +1,7 @@
 """O que o histórico do orquestrador guarda de uma interpretação: três formatos, só para experimento (2026-12-23).
 
-Nada muda em `src/`. Todos guardam referências (documentos, linhas enviadas e pergunta); nenhum guarda conteúdo,
+`neutro` foi adotado no produto em 2026-12-23, depois da medição no commit `4ebb42d`. Os outros continuam aqui só para
+reproduzir a comparação. Todos guardam referências (documentos, linhas enviadas e pergunta); nenhum guarda conteúdo,
 trecho, explicação ou inferência. Nenhum tem frase nova.
 
 | Formato         | Interpretação pedida pela pessoa          | Pedida só pela verificação       |
@@ -10,7 +11,7 @@ trecho, explicação ou inferência. Nenhum tem frase nova.
 | `neutro_total`  | referências                               | referências, na mesma forma      |
 | `anterior`      | referências + situação dita pelo modelo    | fora do histórico                |
 
-`atual` é o produto e serve só de controle. A situação de `anterior` ("encontrado", "parcial") é uma avaliação do modelo
+`atual` é o que o produto fazia até `4ebb42d` e servia só de controle. A situação de `anterior` ("encontrado", "parcial") é uma avaliação do modelo
 que ninguém verificou: é o ponto fraco desse formato. O rastro e o que a próxima interpretação recebe não mudam.
 
 Uso: rodar uma suíte existente com um dos formatos, sem alterar a suíte nem adotar o formato:
@@ -30,6 +31,7 @@ import knowledge  # noqa: E402
 from variantes_verificacao import executar  # noqa: E402
 
 INTERPRETAR = "interpretar_documentos"
+NAO_GUARDADO = "não guardado; consulte de novo para responder sobre ele"
 CANDIDATOS = ("neutro", "neutro_total", "anterior")
 NOMES = ("atual", *CANDIDATOS)
 
@@ -42,19 +44,18 @@ def aplicada(nome):
     originais, fora = {k: capacidade[k] for k in ("summarize", "render")}, agent_module._outside_history
 
     def resumir(resultado):
-        resumo = knowledge.summarize(resultado)
-        del resumo["conteudo"]
-        return {**resumo, "situacao": resultado["situacao"]} if nome == "anterior" else resumo
+        extra = {"atual": {"conteudo": NAO_GUARDADO}, "anterior": {"situacao": resultado["situacao"]}}
+        return {**knowledge.summarize(resultado), **extra.get(nome, {})}
 
     def mostrar(resultado):
+        texto = knowledge.render(resultado)
         if "fatos" in resultado:  # a resposta que a pessoa vê não muda
-            return knowledge.render(resultado)
-        nomes = ", ".join(d["rotulo"] for d in resultado["documentos"])
-        situacao = f"; situação: {resultado['situacao']}" if nome == "anterior" else ""
-        return f"Interpretei {nomes} (pergunta: «{resultado['pergunta']}»{situacao})."
+            return texto
+        if nome == "anterior":
+            return texto.removesuffix(").") + f"; situação: {resultado['situacao']})."
+        return f"{texto} Conteúdo {resultado['conteudo']}." if nome == "atual" else texto
 
-    if nome != "atual":
-        capacidade.update(summarize=resumir, render=mostrar)
+    capacidade.update(summarize=resumir, render=mostrar)
     if nome == "neutro_total":
         agent_module._outside_history = lambda entry: False
     try:

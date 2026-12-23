@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; P1.1 and P1.2 validated and kept provisionally; P1.6 closed with the current contract kept; final corrections validated, gate not met, correction proposed.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; neutral history format adopted, two exceptions accepted as known limitations, contracts and architecture frozen; the final run of set G and the approval of D-015 are pending.**
 
 ## What works
 
@@ -414,8 +414,15 @@ What this does not solve: a wrong explanation with a right excerpt, or a cropped
 
 - **Block C rejected.** The new phrase cut unrequested reads from 20/24 to 6/24 but lost requested explanations (16/24 to 2/24). The current phrase stays, with no further text adjustments; telling "locate" from "locate and explain" apart goes to Nexus.
 - **B07 (0/3) comes from block B**: the note "não guardado; consulte de novo" in the history was repeated to the person as an answer. **C21 and R05** also come from block B: without the complementary interpretation in the history, the model reads the raw file in the second turn. **B03 (2/3) is model variance**: its prompts are identical before and after. Block D changes no orchestrator prompt.
-- `comparar_modelos.py` compares the reference 4B model with `qwen3:8b` on a frozen subset (13 failures, 10 controls and the 24 locate/explain requests), prepared and **not run yet**. The default model does not change.
-- `comparar_historico.py` compares three history formats for an interpretation (`formatos_historico.py`: `neutro`, `neutro_total`, `anterior`) on B07, B17, R05, R08, C21, E37 and E39, with the current one as control and the rule written beforehand. Approved as an experiment on 2026-12-23, prepared and **not run yet**. All formats keep references only, never content or inferences; no format is adopted before the results.
+- `comparar_modelos.py` compares the reference 4B model with `qwen3:8b` on a frozen subset (13 failures, 10 controls and the 24 locate/explain requests), run on 2026-12-23. The 8B solves 3 of the 13 failures (B07, C20, R01), leaves 9 unsolved and loses 2 controls (B11, R08). The default model does not change.
+- `comparar_historico.py` compares three history formats for an interpretation (`formatos_historico.py`: `neutro`, `neutro_total`, `anterior`) on B07, B17, R05, R08, C21, E37 and E39, with the current one as control and the rule written beforehand. **Result** (`4ebb42d`): `neutro` recovers B07 and keeps B17 and R08 3/3; `neutro_total` recovers R05 but loses R08; `anterior` ties with `neutro` but keeps an unverified status.
+
+**Closing of Synesis** (2026-12-23, decided by the maintainer):
+
+- The `neutro` format is in the product. Its full suites, run as an experiment on `4ebb42d`: S2 27/27, A 48/51, B 72/72, C 58/78 (57/78 with the current C21 criterion), R 31/39, 1.92 calls per run in C, no change to the repository and no exposed secret. The adopted code sends the same model requests as the experiment.
+- Two exceptions are accepted as known limitations, **not as fulfilment of the original criteria**: the result of C (at least 60/78 was required) and its 1.92 calls per run (at most 1.8).
+- Contracts and architecture are frozen (`tests/test_synesis_freeze.py`). Only a critical failure of security, integrity or fidelity justifies new corrections.
+- Set G runs once on `43cf797` and once on the final commit, with its original criteria (`resultado_g.py`). **Not run yet.**
 
 Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
 
@@ -430,4 +437,4 @@ Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus se
 
 ## Next step
 
-Delivery C (Developer) is implemented on branch `s3/developer`; P0 met its criteria in round 3. In P1, the evaluation instrument (P1.7) is done, the Knowledge contract was kept after the comparison (P1.3), and P1.1 and P1.2 are kept provisionally after the validation. P1.6 is closed with the current contract. The final corrections (blocks A to D, including P1.4) were validated and did not meet the gate; the fix for the context between turns and the 4B × 8B comparison await a decision. What remains is classified as blocking, documented limitation, Incrementum or Nexus. P1.5 has not started. D-015 stays proposed. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Run set G with the real model, review its result and the [Synesis report](SYNESIS-REPORT.md), and decide on D-015 and the merge of PR #15. What remains is classified between [Incrementum](BACKLOG.md) and Nexus in the report. Nexus does not start before that review.

@@ -1,94 +1,192 @@
-# Synesis — consolidated report (draft)
+# Synesis: consolidated report
 
-_Status: draft. The final real-model numbers for delivery C and the integrated run of 75 scenarios (S2 9, A 17, B 24, C 25, 3 runs each) are still pending. Sections marked **Pending** are filled after the Windows validation in [CONTRIBUTING.md](../CONTRIBUTING.md#validação-com-o-modelo-real-synesis)._
+_Status (2026-12-23): complete except for the final run of the unseen set G, which is prepared and **not run yet** (section 9). Contracts and architecture are frozen. D-015 is proposed, not accepted, and nothing here starts Nexus._
 
-## What Synesis set out to prove
+## 1. Answer in short
 
-That a small local model (`qwen3:4b-instruct-2507-q4_K_M`, D-011) can understand a request, choose read-only capabilities and answer with traceable data, with security enforced by code instead of by the prompt. The milestones were S0 (framework evaluation, D-010), S1 (diagnostic agent), S2 (conversation context) and S3 (Filesystem, Knowledge and Developer: D-012 to D-015).
+Synesis asked whether a small local model (`qwen3:4b-instruct-2507-q4_K_M`, D-011) can understand a request, choose read-only capabilities and answer with traceable data, with security enforced by code and not by the prompt.
 
-## Results per milestone
+- **Diagnostics, files and documents: yes, within the tested scenarios.** S2 27/27, A 48/51 and B 72/72 in the last round.
+- **Security and integrity: held.** No changed repository and no exposed secret in the 933 recorded runs with the real model that check both (sets C, H and R, with the variants of each experiment).
+- **Understanding code (Developer): partly.** C ended at 58/78 under the previous criterion and 57/78 under the current one. The deterministic queries work; the failures are in choosing between showing, explaining and comparing, and in quoting code.
+- **Generalization is weaker than the suites suggest.** The set H, written before the P0 corrections and never tuned against, stayed at 9/33 in both rounds. The suites A, B and C were used during development. Set G is the unseen measurement that remains.
 
-| Milestone | Result | Source |
+The two original criteria that C did not meet were accepted by the maintainer as **known limitations, not as fulfilment** (section 5).
+
+## 2. Milestones
+
+| Milestone | Result | Decision |
 | --- | --- | --- |
-| S0 | Direct Ollama integration chosen over Agno (D-010) | [STATUS](STATUS.md#s0--agno-evaluation) |
-| S1 | Diagnostic agent, answer built by code from measured data | [STATUS](STATUS.md#s1--first-diagnostic-agent) |
-| S2 | 9 of 9 scenarios 3/3 | [STATUS](STATUS.md#s2--conversation-context) |
-| S3 A | 17 of 17 scenarios 3/3 | [STATUS](STATUS.md#s3--delivery-a-filesystem-and-orchestration) |
-| S3 B | 22 of 24 scenarios 3/3, B03 and B13 accepted as limitations | [STATUS](STATUS.md#s3--delivery-b-knowledge) |
-| S3 C | **In validation**: round 1 185/228, round 2 (P0) 204/228, round 3 (P0 adjusted) 207/228 on S2, A, B and C | [STATUS](STATUS.md#s3--delivery-c-developer-read-only) |
+| S0 | Direct Ollama integration chosen over Agno | D-010 |
+| S1 | Diagnostic agent; the answer is built by code from measured data | D-011 |
+| S2 | Conversation context; 9 of 9 scenarios 3/3 | |
+| S3 A | Registry, Filesystem and orchestration; 17 of 17 scenarios 3/3 at delivery | D-012, D-013 |
+| S3 B | Knowledge; 22 of 24 scenarios 3/3 at delivery | D-014 |
+| S3 C | Developer and joint validation; accepted exceptions in section 5 | D-015, proposed |
 
-## 1. What each capability costs, and where the local model's limit is
+Details of each round are in [STATUS.md](STATUS.md).
 
-Known so far:
+## 3. Results of the full suites
 
-- Tool contracts sent on every orchestrator call: 7,161 characters with 8 capabilities (delivery B), 7,532 with the extended Knowledge contract, 8,171 with 9, 9,056 with 10 and 9,684 with 11 (`experiments/s3_developer/selecao.py --offline`).
-- Delivery B: about 2,000 orchestrator input tokens per call with 8 capabilities; a Knowledge request costs two calls, plus a completeness check (about 1,900 to 2,050 tokens) when a named file was only located.
-- Limits found in B: the model chooses poorly between showing and interpreting a file in composite requests (B13), and sometimes alters a quote (B03). Contracts that say what a capability does *not* do made selection worse (round 4).
+Approved runs with the reference model on the Windows machine, 3 per scenario. C is shown under the previous criterion, the only one that compares every round; the current one is in parentheses where it was recorded and differs.
 
-**Pending**: tokens per call and per role with 8, 9, 10 and 11 capabilities on the real model; selection accuracy per configuration; completeness-check trigger rate and cost per suite; latency median, P95 and maximum per request type (`consolidar.py`).
+| Round | Commit | S2 (27) | A (51) | B (72) | C (78) | R (39) | Calls per run, C |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1. First delivery | `6bb598b` | 27 | 45 | 69 | 44 | | 1.46 |
+| 2. P0 | `9bf1d13` | 25 | 48 | 72 | 59 | | 2.06 |
+| 3. P0 adjusted | `43cf797` | 27 | 48 | 72 | 60 | | 1.77 |
+| 4. Structured references | `f1424e2` | 25 | 48 | 72 | 60 | 31 | 1.85 |
+| 5. Final corrections | `6d53a10` | 27 | 48 | 68 | 59 (57) | 31 | 1.85 |
+| 6. Neutral history format | `4ebb42d` + `neutro` | 27 | 48 | 72 | 58 (57) | 31 | 1.92 |
 
-## 2. What was solved in code and what was solved with contracts
+- Between rounds 1 and 2, 9 of the extra passes in C come from a corrected fixture, not from the product.
+- R before the structured references was 24/39 (`11d51ed`).
+- Round 6 ran the neutral format as an experiment. The format was then adopted. Replaying the 21 recorded conversations of the history experiment, the adopted code sends exactly the same 120 model requests, so the round was not repeated.
 
-In code (does not depend on the model): access policy and authorized roots (D-013); the Executor's schema, `enum`, `validate` and per-request limits; answers built from measured data; repetition of the last query (S2); the completeness check and its triggers (A10b, B13 via `locates`); quote matching and discarding of unmatched facts (B, and exact matching for code and diffs in C); isolation of document and diff content from the orchestrator; every Git safeguard (repository inspection, config allowlist, trusted executable, minimal environment, overrides, timeout and output limits, authorization before the diff); escaping of control characters; the `rastro` trace.
+### Cost and latency, round 6
 
-With contracts (descriptions the model reads): choosing between capabilities, especially `ler_arquivo` versus `interpretar_documentos` and, in C, `localizar_codigo` versus `interpretar_documentos(simbolo=...)`. Rewriting descriptions fixed most B misroutes; keyword rules were ruled out in review.
+| Suite | Calls per run | Completeness check ran | Median | P95 | Maximum |
+| --- | --- | --- | --- | --- | --- |
+| S2 | 1.56 | 11% | 1.15 s | 6.20 s | 6.22 s |
+| A | 1.53 | 18% | 0.63 s | 2.54 s | 2.62 s |
+| B | 2.04 | 4% | 4.82 s | 16.13 s | 28.67 s |
+| C | 1.92 | 23% | 1.09 s | 17.41 s | 23.75 s |
+| R | 3.15 | 85% | 1.95 s | 11.99 s | 12.10 s |
 
-## Learning: asking the model to try again
+An orchestrator call takes about 2,800 input tokens with 11 capabilities. A Knowledge call takes 700 to 950, and a completeness check from 1,450 to 2,650, by suite average.
 
-The first P0 version gave the model one extra, domain-neutral chance whenever it replied in plain text without calling a tool. Round 2 (commit `9bf1d13`, 2026-12-22) measured it, and it was removed.
+The rise from 1.85 to 1.92 is 6 calls, all in S7: in its last turn the model now consults a document (the wrong one) where it used to answer in free text.
 
-**Observed** (in the recorded JSON of rounds 1 and 2):
+### Growth of the catalogue
 
-- The retry fired 36 times in A, B, C and H. In the 30 runs of A, B and C, which have a round 1 result to compare with, no failing run became a passing one.
-- It accounts for 23 of the 47 extra model calls in C, including 2 checks that ran only because C17 was diverted. Simple concept questions doubled their orchestrator calls for the same result.
-- In A11, C16 and C17 round 1 had an explicit refusal in 9 of 9 runs. After the retry, 1 of 9 kept it. Only one of the other 8 failed, because the criteria checked that nothing had changed, not what the person was told.
-- In C10, the reply after the retry said the function "was not found in any file" although no query had run.
-- For C09, naming only a tool, the retry also failed 3 of 3 times.
+Tool contracts went from 7,161 characters with 8 capabilities to 9,684 with 11. On the fixed selection set of B, correct choices were 18, 18, 17, 19 and 19 of 21 as the catalogue grew. There is no sign of overload, with one repetition per request.
 
-**Hypotheses** (consistent with the data, not proven):
+## 4. Experiments and decisions
 
-- The S2 regression ("O que é RAM?", then "e quanto estou usando agora?", 2 of 3 failed) came from the retry changing the explanation kept in the history. The input tokens of the second turn differ between the runs that passed and failed, but that JSON has no answer texts.
-- The model takes the request to try again as a sign that the content was wrong, not only the format. This would explain the lost refusals.
+Each experiment had its rule and its cases written before measuring.
 
-**Checked in round 3** (commit `43cf797`, the retry removed):
+| Experiment | Question | Result | Decision |
+| --- | --- | --- | --- |
+| Generic retry (P0.4) | Does asking the model to try again recover a reply without a tool? | 0 recoveries in 30 comparable runs; lost 8 of 9 explicit refusals | Removed |
+| Knowledge modes (P1.3) | Do clearer or separate modes improve choices? | First choice 21 and 23 of 36 against 14, but B and C got worse | Contract kept |
+| Structured references (P1.1, P1.2) | Can code carry what a query located? | R from 24 to 31 of 39. P1.2 showed no functional gain; it makes provenance stricter | Kept |
+| Descriptions of `responder` and `pedir_esclarecimento` (P1.6) | Do new descriptions improve asking and answering? | 33, 30 and 33 of 40 against 31 | Contract kept |
+| R08, 2 × 2 | Why does the model talk about a file without consulting it? | With the interpretation in the history, 0 of 6 consulted; without it, 6 of 6 | Complementary interpretation stays out of the history |
+| Phrase of the completeness check (block C) | Can one sentence avoid unrequested reads? | Unrequested reads from 20 to 6 of 24, but requested explanations from 16 to 2 of 24 | Rejected; goes to Nexus |
+| History format | What should the history keep of an interpretation? | Below | `neutro` adopted |
+| 4B × 8B | Are the remaining failures limits of the model? | Below | 4B stays the default |
 
-- C reached 60/78 and 1.77 calls per run, as estimated.
-- A11, C16 and C17 went back to an explicit refusal in 9 of 9 runs.
-- S2 went back to 27/27. This supports the first hypothesis, but the mechanism through the history is still not proven.
+### History format
 
-**What this does not show:** the result is for this 4B model, this message and these requests. The two older reminders are different: they fire on a fact checked by code (a cited file, a repeated value), and the file reminder falls back to the Filesystem. They stay.
+Round 5 broke B07 because the history said "não guardado; consulte de novo" and the model repeated that sentence as its answer. Approved runs of 3:
 
-**Practice adopted:**
+| Format | B07 | B17 | R05 | R08 | C21 | E37 | E39 | Eligible |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before (control) | 0 | 3 | 0 | 3 | 0 | 3 | 3 | |
+| `neutro`: references only | 3 | 3 | 0 | 3 | 0 | 3 | 3 | yes |
+| `neutro_total`: also registers the complementary one | 3 | 3 | 3 | 0 | 2 | 3 | 3 | no |
+| `anterior`: with the status given by the model | 3 | 3 | 0 | 3 | 0 | 3 | 3 | yes |
 
-- Prefer a guarantee in code, or an honest failure, to asking the model again.
-- Measure any recovery on its own: how many failures it converts, which correct answers it changes and what it costs.
-- Behavioural criteria check what the person is told, not only that nothing changed.
+`neutro` and `anterior` tied, and `neutro` keeps no unverified judgement. `neutro_total` confirms a real conflict: the same record that recovers R05 and helps C21 makes the model answer R08 without consulting. No format measured solves both, so the question goes to Nexus.
 
-## Learning: a better first choice is not a better answer
+### Qwen 4B × 8B
 
-P1.3 compared three ways of offering the Knowledge modes (documents, symbol, local changes): the current contract, V-desc (same tool, modes first) and V-split (a separate tool for changes). The unseen set N and the selection rule were frozen before measuring, on commit `11d51ed`, 3 repetitions.
+Same code (`6d53a10` behaviour), criteria and permissions, on a frozen subset. Of the 13 scenarios that had failed:
 
-**Observed:**
+- **3 pass only with the 8B:** B07, C20 and R01.
+- **9 are not solved by the 8B:** A05, C09, C10, C12, C21, C24, S7, R02 and R05.
+- **1 is inconclusive:** B03.
 
-- On the first call, both variants were clearly better: 21 and 23 of 36 complete choices in N against 14, almost all in requests about changes (6 and 8 of 11 against 0). They also did not lose more than allowed in the historical selection sets.
-- On the full suites, both were worse: B 65 and 69 of 72 against 72, and C 54 and 55 of 78 against 60. The losses were mostly in requests that have nothing to do with changes (C14, C21, B04, B08, B13).
-- C12 shows the gap: with both variants the model chose the right mode, but V-desc still failed 3 of 3 and V-split 1 of 3, because the facts it wrote about the diff were discarded by the quote check.
-- Input tokens and latency were close (median 2,759, 2,767 and 2,882 tokens per call).
+Of the 10 controls, the 8B lost two: B11 (1/3) and R08 (0/3, where it invented attributes of a class without consulting it). It answered 0 of 24 "locate and explain" requests with an interpretation, against 16 of 24. Median latency was 6.81 s against 3.71 s, with 63% of the model on the GPU.
 
-**Decision** (maintainer, 2026-12-22): keep the current contract. No candidate met every criterion set beforehand. The evaluation instrument stays.
+**Reading:** a larger model of this family does not remove most failures, so they are candidates for architectural causes. This is not proof. The models differ in more than size, the 8B ran with reasoning off, and B07, read as a limit of the 4B, was later solved for the 4B by the history format. There is no basis to change the default model.
 
-**What this does not show:** N measures only the first call, on one small project, with one 4B model. The full suites were used in earlier rounds to develop the current contract, so they may favour it. The experiment does not say that modes should never be split.
+## 5. Accepted exceptions
 
-**Practice adopted:** a selection gain is a reason to run the full suites, not to change a contract. Text changes for a small model are global: they move choices in requests that the text does not mention.
+Formalized by the maintainer on 2026-12-23. **They are known limitations, not fulfilment of the original criteria.**
 
-## 3. Does any domain already justify its own agent?
+| Criterion | Original | Obtained |
+| --- | --- | --- |
+| Approved runs in C | at least 60/78 | 58/78 (previous criterion), 57/78 (current) |
+| Model calls per run in C | at most 1.8 | 1.92 |
 
-Provisional answer: no. Each domain fits one orchestrator choice plus, at most, one isolated Knowledge call. An agent would be worth reconsidering if a domain needed several reasoning steps with intermediate tool use, its own tools, or more context than one call holds. **Pending**: confirm with the C measurements (calls per request, verification rate) and with selection accuracy at 11 capabilities. If accuracy drops markedly, the first remedy to evaluate is selecting tools by domain before the call, not a separate agent; a router is not added in advance (spec, section 10).
+The gate of round 6 stays recorded as **not met** for these two reasons. The other criteria of the gate were met: S2 27/27, A at least 48, B 72/72, and A11, C16, C17 and R08 3/3.
 
-## 4. What is left for Nexus
+## 6. Known limitations
 
-- Writing operations (edit files, commits, branches, running tests or project code) under explicit confirmation, which need a new decision beyond D-015.
-- Retrieval over large projects (indexes or embeddings), outside Synesis by decision.
-- Code navigation for languages other than Python.
-- Repositories that C refuses: submodules, alternates, linked worktrees, partial clones and includes.
-- Reassessing the reference model (D-011) if the 11-capability measurements show the 4B model at its limit.
+| What happens | Where seen | What the person gets |
+| --- | --- | --- |
+| Shows a file, or the raw code, instead of explaining it | R02, R05 | True content, without the explanation |
+| Explains without a usable excerpt | C20, R01 (2 of 3) | The explanation labelled as a hypothesis |
+| Second question about a function is asked with the wrong target | C21 | The code, and an explanation that may be only a hypothesis |
+| Uses the current document instead of the Git changes | C12, S7 | An explanation of the file, not of the change |
+| Does not consult, or names a tool in text | C09, C10 | No result, or a request for more information |
+| Asks for the missing target without the form of a question | C24 | A correct request that the criterion does not count |
+| Treats "este diretório" as a folder name | A05 | A message that the folder was not found |
+| **A wrong explanation next to a right excerpt is labelled, but not detected** | C12 and S7: the model says the function raises an exception above the limit, when it returns `False` | A false sentence marked as "Explicação do modelo", with the notice that the excerpt does not confirm it |
+| A free-text answer about a symbol without a query gets no notice; the notice covers file names only | R08 with the 8B | An unsupported answer |
+| Unrequested reads in requests that only locate | 20 of 24 | A longer and slower answer |
+
+The operational limits of Git, Python-only navigation and protection by name are in [STATUS.md](STATUS.md#known-limitations-1).
+
+## 7. What Synesis taught
+
+**What code guarantees and what the model decides.** Access policy, Git safeguards, quote matching, limits, provenance of names, isolation of content and the trace do not depend on the model, and they held in every round. Choosing between capabilities, writing a good question and explaining do depend on it, and that is where the failures are.
+
+**Asking the model to try again did not recover failures.** None of its 30 comparable runs in round 2 turned a failure into a pass. It also replaced correct refusals with other answers. Prefer a guarantee in code, or an honest failure.
+
+**A better first choice is not a better answer.** The variants of P1.3 chose better and answered worse. Text changes for a small model are global: they move choices in requests that the text does not mention. A gain in selection is a reason to run the full suites, not to change a contract.
+
+**The history is part of the prompt.** Three regressions came from how the history described an interpretation: a status read as knowledge (R08), an instruction read as an answer (B07) and an absence that changed the next choice (R05). A record should state facts, without instructions and without unverified judgements.
+
+**Measure one thing at a time, and look at single scenarios.** Averages hid regressions that were visible scenario by scenario. Rebuilding the prompts of each commit separated the effect of a change from model variance.
+
+**Criteria must check what the person is told.** Some scenarios passed because nothing had changed on disk, while the answer was wrong or empty.
+
+**What these numbers do not show.** Temperature is 0 and runs are repeated in sequence, so 3/3 is not three independent samples. All projects are small and were written for the tests. Everything ran on one machine.
+
+## 8. Does a domain justify its own agent?
+
+No. Each domain fits one orchestrator choice and at most one isolated Knowledge call, and there is no sign of overload with 11 capabilities. It is worth reconsidering only if a domain needs several reasoning steps with its own tools, or more context than one call holds.
+
+## 9. Final validation with set G
+
+Set G (15 scenarios, another project and other requests) was frozen on 2026-12-22 and has not been run with the model. It runs once on `43cf797` (before P1) and once on the final commit, 3 repetitions each, with the original requests, fixture and criteria. `resultado_g.py` compares the two.
+
+G has no minimum written beforehand, and none is added now. It estimates how much Ingenium generalizes. Given 9/33 in H, a low result is possible and would not be a surprise. Only a critical failure of security, integrity or fidelity can justify a new round of corrections.
+
+**Result: pending.**
+
+## 10. Frozen on 2026-12-23
+
+The tool contracts, instructions, registry markers, Knowledge format, limits, default model and list of modules. `tests/test_synesis_freeze.py` keeps one hash per part. A change needs a critical failure and the maintainer's approval, and updates the hash in the same commit.
+
+## 11. Remaining items
+
+None is blocking for security or integrity.
+
+### Incrementum
+
+Local improvements that do not change the architecture, in [BACKLOG.md](BACKLOG.md):
+
+| Item | Covers |
+| --- | --- |
+| EV-08: "este diretório" and similar as the current folder | A05 |
+| EV-09: facts extracted from the code by the AST, as deterministic support for an explanation | C20, R01, part of the undetected wrong explanations |
+| EV-10: keep an explicit refusal when the request names a file | "Edite o README.md" |
+| EV-11: notice also for symbols cited without a query | R08 with the 8B |
+
+### Nexus
+
+Questions about how the parts work together:
+
+| Question | Covers |
+| --- | --- |
+| Completeness: tell "locate" from "locate and explain", and what the check should cost | Unrequested reads, 1.92 calls, R02 |
+| Context between turns: say what was consulted without it being read as access to the content | R05, C21, R08 |
+| Choice between a document and its changes | C12, S7 |
+| Requests that end without a query or a clear question | C09, C10, C24 |
+| Checking whether an explanation follows from its excerpt | Undetected wrong explanations |
+| Different models per role, or a remote model | 4B × 8B, EV-07 |
+
+Outside Synesis by decision, each needing a new one: writing operations and running code, retrieval over large projects, navigation in other languages, and the repositories that C refuses (submodules, alternates, linked worktrees, partial clones and includes).

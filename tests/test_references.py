@@ -388,11 +388,11 @@ def test_the_trace_keeps_the_complementary_interpretation_and_separates_what_rem
     assert "não entrou no histórico da conversa" in trace and "Deposita valores." not in trace
 
 
-def test_a_requested_interpretation_is_remembered_as_content_not_kept(proj):  # noqa: F811
+def test_a_requested_interpretation_is_remembered_only_as_references(proj):  # noqa: F811
     agent = Agent(Client(ask_docs("src/demo/app.py"), EXPLAINED))
     agent.ask("Explique o src/demo/app.py.")
     history = json.dumps(agent.history, ensure_ascii=False)
-    assert "interpretar_documentos" in history and "não guardado; consulte de novo" in history
+    assert "Interpretei src/demo/app.py (pergunta: «" in history and "não guardado" not in history
     assert "situacao" not in history and "parcial;" not in history and "Deposita" not in history
     assert "não entrou no histórico" not in tracing.render(agent.last_trace)
 
