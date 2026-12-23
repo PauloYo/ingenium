@@ -358,3 +358,63 @@ def test_r_scenarios_with_plausible_choices(oficina):
     assert failed == ["R01"] and validar_c.digest(oficina[1]) == before
     informed = {i: run_it for i, _, _, run_it in conjunto_r.cenarios_r(*oficina)}["R01"]
     assert informed(Agent(Client(seek("Ordem"), ask_docs("balcao.py"), fact(CLASS))))[1]
+
+
+# ---------- o histórico não pode parecer acesso ao conteúdo (R08) ----------
+
+EXPLAINED = interpretation("parcial", ("fato", 1, "def deposita(self, valor):", "Deposita valores."), ("inferencia", 0, "", "Talvez valide."))
+
+
+def test_an_interpretation_only_the_check_asked_for_stays_out_of_the_history(proj):  # noqa: F811
+    client = Client(tool_message(call("localizar_codigo", {"simbolo": "Conta"})), ask_docs("app.py"), EXPLAINED, text_message("Um molde."))
+    agent = Agent(client)
+    result = agent.ask("Em que arquivo está a classe Conta?")
+    assert "Deposita valores." in result.text  # a pessoa continua vendo
+    agent.ask("O que é uma classe em Python?")
+    seen = json.dumps(client.calls[-1]["messages"][1:], ensure_ascii=False)
+    assert "interpretar_documentos" not in seen and "Interpretei" not in seen and "localizar_codigo" in seen
+    assert agent.followups["interpretar_documentos"]  # a próxima interpretação ainda sabe do que se falava
+
+
+def test_the_trace_keeps_the_complementary_interpretation_and_separates_what_remains(proj):  # noqa: F811
+    client = Client(tool_message(call("localizar_codigo", {"simbolo": "Conta"})), ask_docs("app.py"), EXPLAINED)
+    agent = Agent(client)
+    agent.ask("Em que arquivo está a classe Conta?")
+    trace = tracing.render(agent.last_trace)
+    assert "interpretar_documentos(documentos=[src/demo/app.py]" in trace and "executada, na consulta complementar" in trace
+    assert "conteúdo consultado e não guardado: src/demo/app.py (uma nova pergunta exige nova consulta)" in trace
+    assert "referências disponíveis: " in trace and "não dão acesso ao conteúdo" in trace
+    assert "1 afirmação(ões) com trecho localizado, 1 hipótese(s) sem verificação" in trace
+    assert "não entrou no histórico da conversa" in trace and "Deposita valores." not in trace
+
+
+def test_a_requested_interpretation_is_remembered_as_content_not_kept(proj):  # noqa: F811
+    agent = Agent(Client(ask_docs("src/demo/app.py"), EXPLAINED))
+    agent.ask("Explique o src/demo/app.py.")
+    history = json.dumps(agent.history, ensure_ascii=False)
+    assert "interpretar_documentos" in history and "não guardado; consulte de novo" in history
+    assert "situacao" not in history and "parcial;" not in history and "Deposita" not in history
+    assert "não entrou no histórico" not in tracing.render(agent.last_trace)
+
+
+def test_other_complementary_queries_stay_in_the_history(proj):  # noqa: F811
+    """Só o texto de modelo sai: uma medida ou leitura pedida pela verificação continua registrada."""
+    client = Client(tool_message(call("localizar_codigo", {"simbolo": "Conta"})), tool_message(call("ler_arquivo", {"caminho": "src/demo/app.py"})))
+    agent = Agent(client)
+    agent.ask("Localize a classe Conta e mostre o arquivo.")
+    assert "ler_arquivo" in json.dumps(agent.history, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("answer, warned", [
+    ("O app.py parece cuidar de contas.", True),
+    ("Uma classe é um molde de objetos.", False),
+    ("O arquivo webapp.py é outro.", False),
+])
+def test_text_that_cites_a_known_file_without_a_query_gets_a_notice(proj, answer, warned):  # noqa: F811
+    client = Client(tool_message(call("localizar_codigo", {"simbolo": "Conta"})), tool_message(call(CONCLUDE)), text_message(answer))
+    agent = Agent(client)
+    agent.ask("Em que arquivo está a classe Conta?")
+    result = agent.ask("E para que ela serve?")
+    assert ("Aviso: não consultei app.py neste pedido." in result.text) == warned
+    assert ("aviso_sem_consulta" in kinds(result)) == warned and result.model_calls == 1
+    assert "Aviso" not in json.dumps(agent.history, ensure_ascii=False)

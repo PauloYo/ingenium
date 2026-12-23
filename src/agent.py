@@ -147,6 +147,8 @@ MEASURE_NUDGE = (
 FOUND = " Arquivos localizados por elas: {nomes}."
 PREVIOUS = " O pedido anterior da pessoa, já respondido, era sobre: {nomes}."
 SHORTENED = "(Resposta encurtada: a explicação do modelo continuava, e a parte omitida pode ter ressalvas.)"
+# Rede de segurança, não garantia: só percebe um arquivo da sessão citado pelo nome numa resposta sem consulta.
+NOT_CONSULTED = "Aviso: não consultei {nomes} neste pedido."
 MAX_NAMED = 5
 MAX_NAME_CHARS = 200
 LOCATED = "(Usei {caminho} para '{nome}', como localizado nesta conversa.)"
@@ -189,6 +191,20 @@ def _summary(name, result):
     """Versão do resultado que fica no histórico (sem conteúdo de arquivo, listas cortadas)."""
     summarize = CAPABILITIES.get(name, {}).get("summarize")
     return summarize(result) if summarize else result
+
+
+def _interprets(name):
+    """True se o resultado da capacidade é texto de um modelo (ela usa o serviço `modelo`), e não um dado medido."""
+    return "modelo" in CAPABILITIES.get(name, {}).get("services", ())
+
+
+def _outside_history(entry):
+    """Interpretação que só a verificação pediu: a pessoa a vê, mas o histórico do orquestrador não a registra.
+
+    Com o registro, o modelo tomava a interpretação por acesso ao conteúdo e respondia sem consultar (R08: 0/6
+    consultas com o registro, 6/6 sem ele). A execução continua no rastro.
+    """
+    return bool(entry.get("complementar")) and _interprets(entry["name"])
 
 
 def answer_from(entries):
@@ -520,7 +536,9 @@ class Agent:
     def _remember(self, request, executed, text):
         """Guarda o turno: pedido, consultas executadas (com o resultado medido) e a resposta mostrada."""
         turn = [{"role": "user", "content": request}]
-        compact = [{**entry, "result": _summary(entry["name"], entry["result"])} for entry in executed]
+        compact = [
+            {**entry, "result": _summary(entry["name"], entry["result"])} for entry in executed if not _outside_history(entry)
+        ]
         for entry in compact:
             turn.append(
                 {
@@ -565,7 +583,8 @@ class Agent:
         roles = self.call_roles[start:]
         usage = getattr(self.client, "usage", None)
         self.last_trace = tracing.build(
-            result.log, roles, usage[usage_start:] if isinstance(usage, list) else [], CAPABILITIES, result.events, result.channel
+            result.log, roles, usage[usage_start:] if isinstance(usage, list) else [], CAPABILITIES, result.events, result.channel,
+            self._context([entry for entry in result.log if entry["executed"]]),
         )
         result.model_calls = len(roles)
         result.calls_by_role = {role: roles.count(role) for role in dict.fromkeys(roles)}
@@ -581,8 +600,38 @@ class Agent:
         if shown != text:
             self._event("resposta_encurtada", tamanho=len(text), limite=MAX_DIRECT_CHARS)
             notices.append(SHORTENED)
+        unread = self._cited_without_query(shown)
+        if unread:
+            self._event("aviso_sem_consulta", nomes=", ".join(unread))
+            notices.append(NOT_CONSULTED.format(nomes=", ".join(unread)))
         self._remembered = shown
         return AgentResult("\n".join([shown, *notices]), "answer", "model", calls, log)
+
+    def _cited_without_query(self, text):
+        """Arquivos da sessão que uma resposta em texto cita (respostas em texto nunca vêm de uma consulta)."""
+        paths = [r.name for turn in self.references for r in turn if r.kind == references.FILE] + self.focus
+        files = dict.fromkeys(path.replace("\\", "/").rsplit("/", 1)[-1] for path in paths)
+        lowered = text.lower()
+        return _names(
+            name for name in files
+            if _EXTENSION.search(name) and re.search(rf"(?<![\w.-]){re.escape(name.lower())}(?![\w-])", lowered)
+        )
+
+    def _context(self, executed):
+        """O que este pedido deixa para os próximos, para o rastro: referências, conteúdo lido e não guardado, e
+        interpretações (afirmações com trecho localizado e hipóteses)."""
+        located = references.collect(executed, CAPABILITIES)
+        read = [entry for entry in executed if CAPABILITIES.get(entry["name"], {}).get("reads_content")]
+        names = [value for entry in read for key in _kinds(CAPABILITIES[entry["name"]])
+                 for value in _grounded_values((entry["arguments"] or {}).get(key))]
+        interpreted = [entry for entry in read if _interprets(entry["name"])]
+        return {
+            "referencias": len(located),
+            "conteudo_nao_guardado": [tracing.safe_name(name) for name in dict.fromkeys(names)],
+            "afirmacoes_com_trecho": sum(len(e["result"].get("fatos") or []) for e in interpreted),
+            "hipoteses": sum(len(e["result"].get("inferencias") or []) for e in interpreted),
+            "fora_do_historico": any(map(_outside_history, interpreted)),
+        }
 
     def _repeat(self, executor, calls):
         if self.last_query is None:
@@ -737,11 +786,10 @@ class Agent:
             seen.add(key)
             before = len(executor.log)
             output = executor.execute_for_model(name, arguments)
+            for entry in executor.log[before:]:
+                entry["complementar"] = True
             if not output.get("ok"):
-                refused = False
-                for entry in executor.log[before:]:
-                    entry["complementar"] = True
-                    refused = refused or bool(entry.get("refused"))
+                refused = any(entry.get("refused") for entry in executor.log[before:])
                 self._not_completed(name, arguments, "politica" if refused else "validacao")
 
     def _found_note(self, executor, request):

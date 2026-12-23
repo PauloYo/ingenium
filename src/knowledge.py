@@ -14,7 +14,7 @@ escolhe as outras, e ela faz uma única chamada ao modelo, isolada (D-014, propo
    enviado e calcula as linhas da fonte. Fato sem trecho encontrado é descartado. Inferências do modelo são
    mostradas separadas e rotuladas.
 5. Resposta: montada pelo código. O histórico do orquestrador guarda só referências (documentos, pergunta,
-   situação, linhas consultadas); nem o conteúdo nem o texto do modelo voltam ao orquestrador.
+   linhas consultadas) e a informação de que o conteúdo não foi guardado; nem o conteúdo nem o texto do modelo voltam ao orquestrador.
 
 Encontrar o trecho prova que a informação existe na fonte, não que a interpretação está certa: a fidelidade
 semântica é medida na validação com o modelo real (experiments/s3_knowledge).
@@ -52,6 +52,8 @@ MAX_CLAIM_CHARS = 500
 MAX_QUOTE_CHARS = 300
 MIN_QUOTE_CHARS = 12  # trechos curtos demais ("sim", "o S3") não comprovam nada
 FUZZY_RATIO = 0.9  # parte do trecho que precisa coincidir, quando a cópia não é exata
+
+NOT_KEPT = "não guardado; consulte de novo para responder sobre ele"  # o que o histórico diz no lugar do conteúdo
 
 STATUSES = ("encontrado", "nao_encontrado", "contraditorio", "parcial")
 
@@ -853,7 +855,7 @@ def _coverage_notes(result, missing):
 def render(result):
     names = ", ".join(d["rotulo"] for d in result["documentos"])
     if "fatos" not in result:  # versão do histórico: só referências
-        return f"Interpretei {names} (pergunta: «{result['pergunta']}»; situação: {result['situacao']})."
+        return f"Interpretei {names} (pergunta: «{result['pergunta']}»). Conteúdo {result['conteudo']}."
     status = result["situacao"]
     out = _changes_header(result)
     if out:
@@ -910,7 +912,8 @@ def summarize(result):
             for d in result["documentos"]
         ],
         "pergunta": result["pergunta"],
-        "situacao": result["situacao"],
+        # sem a situação: "parcial" era lido como conhecimento do conteúdo ("a classe é parcialmente descrita", R08)
+        "conteudo": NOT_KEPT,
     }
 
 

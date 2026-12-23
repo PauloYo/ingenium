@@ -14,6 +14,10 @@ na conversa (grounding), a origem de cada recusa (política, validação ou grou
 mecanismos acionados (nova tentativa, chamada textual normalizada, formato inválido, conferência pelo Filesystem,
 verificação de completude, consulta complementar não concluída). O motivo de uma consulta complementar recusada
 aparece aqui, e não na resposta, que traz só um aviso.
+
+O contexto para os próximos pedidos separa quatro coisas que não se confundem: as consultas realizadas (a lista de
+ações), as referências disponíveis, o conteúdo consultado que não foi guardado, e o que é afirmação com trecho
+localizado ou hipótese do modelo.
 """
 
 from filesystem import is_sensitive
@@ -42,6 +46,7 @@ EVENTS = {
     "conferencia_pelo_filesystem": "arquivo citado conferido pelo Filesystem",
     "verificacao_completude": "verificação de completude",
     "complemento_nao_concluido": "consulta complementar não concluída",
+    "aviso_sem_consulta": "resposta em texto cita arquivo que não foi consultado neste pedido",
     "resposta_encurtada": "explicação do modelo encurtada no limite de caracteres",
     "referencia_localizada": "nome completado com o caminho que uma consulta localizou",
 }
@@ -81,7 +86,7 @@ def grounding_event(capability_name, capability, arguments, key, value, stage):
     }
 
 
-def build(log, roles, usage, capabilities, events=(), channel=None):
+def build(log, roles, usage, capabilities, events=(), channel=None, context=None):
     actions = []
     entries = [*log, *(event for event in events if event.get("tipo") == "recusa_grounding")]
     for entry in entries:
@@ -124,6 +129,7 @@ def build(log, roles, usage, capabilities, events=(), channel=None):
             detail = {"chamada_textual_normalizada": event.get("capacidade"), "nova_tentativa": event.get("motivo"),
                       "formato_invalido": event.get("motivo"), "complemento_nao_concluido": event.get("capacidade"),
                       "verificacao_completude": event.get("motivo"),
+                      "aviso_sem_consulta": event.get("nomes"),
                       "resposta_encurtada": f"{event.get('tamanho')} caracteres, limite {event.get('limite')}",
                       "referencia_localizada": f"{event.get('nome')} em {event.get('caminho')}, por {event.get('capacidade')}",
                       "conferencia_pelo_filesystem": safe_name(event.get("referencia", ""))}.get(kind)
@@ -135,7 +141,25 @@ def build(log, roles, usage, capabilities, events=(), channel=None):
             {"papel": role, "tokens_entrada": data.get("tokens_entrada"), "tokens_saida": data.get("tokens_saida"),
              "duracao_s": round(data["duracao_s"], 2) if isinstance(data.get("duracao_s"), (int, float)) else None}
         )
-    return {"acoes": actions, "chamadas": calls, "mecanismos": mechanisms, "canal": channel}
+    return {"acoes": actions, "chamadas": calls, "mecanismos": mechanisms, "canal": channel, "contexto": context}
+
+
+def _context_lines(context):
+    """O que fica para os próximos pedidos. Separa o que foi localizado, o que foi lido e o que é hipótese."""
+    lines = []
+    if context.get("referencias"):
+        lines.append(f"  - referências disponíveis: {context['referencias']} (dizem onde está, não dão acesso ao conteúdo)")
+    if context.get("conteudo_nao_guardado"):
+        names = ", ".join(context["conteudo_nao_guardado"])
+        lines.append(f"  - conteúdo consultado e não guardado: {names} (uma nova pergunta exige nova consulta)")
+    if context.get("afirmacoes_com_trecho") or context.get("hipoteses"):
+        lines.append(
+            f"  - interpretação do modelo: {context['afirmacoes_com_trecho']} afirmação(ões) com trecho localizado, "
+            f"{context['hipoteses']} hipótese(s) sem verificação"
+        )
+    if context.get("fora_do_historico"):
+        lines.append("  - a interpretação foi pedida só pela verificação e não entrou no histórico da conversa")
+    return ["Contexto para os próximos pedidos:", *lines] if lines else []
 
 
 def render(trace):
@@ -156,6 +180,7 @@ def render(trace):
         for item in trace["mecanismos"]:
             detail = f" ({item['detalhe']})" if item.get("detalhe") else ""
             lines.append(f"  - {EVENTS[item['tipo']]}{detail}")
+    lines.extend(_context_lines(trace.get("contexto") or {}))
     lines.append(f"Chamadas ao modelo: {len(trace['chamadas'])}")
     for call in trace["chamadas"]:
         tokens = f"{call['tokens_entrada']} tokens de entrada, {call['tokens_saida']} de saída"

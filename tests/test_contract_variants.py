@@ -324,10 +324,12 @@ def third_prompt(ag):
 
 @needs_git
 def test_factorial_cells(oficina):
+    """O bloco B aplica ao produto a condição que deu 6/6: a interpretação que só a verificação pediu não entra no
+    histórico, então as duas células de registro passam a gerar o mesmo prompt."""
     prompts = {(r, s): third_prompt(r08.preparar(r, s)) for r in r08.REGISTROS for s in r08.SEGUNDOS}
     for (record, second), messages in prompts.items():
         text = json.dumps(messages[1:], ensure_ascii=False)
-        assert ("interpretar_documentos" in text) == (record == "com_interpretacao")
+        assert "interpretar_documentos" not in text and messages == prompts[r08.REGISTROS[0], second]
         assert r08.TEXTOS[second] in [m["content"] for m in messages]
         assert "self.cliente" not in text  # o conteúdo do arquivo continua fora do histórico
     # o canal não chega ao histórico: com o mesmo texto, os dois canais geram o mesmo prompt
