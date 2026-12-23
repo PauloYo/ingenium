@@ -4,7 +4,7 @@ Este módulo é a única interface do Ingenium com o Git. Ele expõe funções P
 estatística e texto das alterações locais), nunca um comando: o modelo escolhe uma capacidade e argumentos
 tipados, e a linha de comando é montada aqui, a partir de uma lista fechada de operações.
 
-Garantias, impostas pelo código (D-015, proposta):
+Garantias, impostas pelo código (D-015):
 
 1. Pré-validação sem rodar o Git. Antes de qualquer subprocesso, o código encontra a raiz pelo caminho
    (só verifica se `.git` existe nos ancestrais) e recusa:

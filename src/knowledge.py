@@ -1,7 +1,7 @@
 """Knowledge (S3, Entrega B): interpreta documentos locais de texto e Markdown para responder uma pergunta.
 
 É uma capacidade do registro (`interpretar_documentos`), não um agente: o orquestrador a escolhe como
-escolhe as outras, e ela faz uma única chamada ao modelo, isolada (D-014, proposta). O fluxo:
+escolhe as outras, e ela faz uma única chamada ao modelo, isolada (D-014). O fluxo:
 
 1. Acesso: cada documento é lido pela interface `read_text` do Filesystem, com a política dele (pastas
    autorizadas, nomes protegidos, só texto UTF-8). Knowledge não abre arquivos por conta própria.
