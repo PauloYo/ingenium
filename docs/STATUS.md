@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; P1.1 and P1.2 await real-model validation.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; P1.1 and P1.2 validated and kept provisionally; P1.6 and R08 experiments prepared.**
 
 ## What works
 
@@ -367,7 +367,7 @@ Tool contracts: 9,684 characters (current), 9,678 (V-desc) and 10,137 (V-split).
 
 Both variants met rules 1 to 3 and failed rule 4 (full suites). The maintainer kept the current contract. The experiment and what it teaches are in [SYNESIS-REPORT.md](SYNESIS-REPORT.md). On Windows `pytest` gave 466 passed, 1 skipped, exit code 0.
 
-**P1.1 and P1.2** (authorized 2026-12-22, implemented, **real-model validation pending**): structured references, in `src/references.py`. No capability contract changed, and there is no new automatic model call, agent or router.
+**P1.1 and P1.2** (authorized 2026-12-22, implemented, validated with the real model, **kept provisionally, not yet accepted**): structured references, in `src/references.py`. No capability contract changed, and there is no new automatic model call, agent or router.
 
 - P1.1: each deterministic capability declares in the registry (`references`) which files, folders and symbols its result located. Within the same request, such a name has provenance, and a bare name that does not exist in the current folder is completed with the located path if there is exactly one. The completeness check is told which files were located (up to 5 names).
 - P1.2: the session keeps the references of the turns it remembers. Provenance now comes only from what the person wrote or from a reference. Before, any text in the history counted, including the model's own replies. When the current request names no file, the check also receives the names the previous request was about.
@@ -378,7 +378,28 @@ Replaying the choices recorded in round 3 (C except C06, and H) on the new code 
 
 Not covered: S7 (the model picks the current document instead of the diff, and in the last turn asks for nothing), C12 (same mode problem), C10, C09 and C24 (no query, or free text), H06 ("README" without the extension is not a reference to `README.md`).
 
-Set R (`conjunto_r.py`, 13 scenarios in a new project) was frozen before any run with the model. It is meant to run on `11d51ed`, on P1.1 alone and on P1.1 plus P1.2.
+Set R (`conjunto_r.py`, 13 scenarios in a new project) was frozen before any run with the model. It ran on `11d51ed`, on P1.1 alone and on P1.1 plus P1.2.
+
+**Validation of P1.1 and P1.2** (2026-12-22, commit `f1424e2`; 514 passed, 2 skipped on Windows):
+
+| | Before | P1.1 | P1.1 + P1.2 |
+| --- | --- | --- | --- |
+| R | 24/39 | 30/39 | 31/39 |
+| Full suites | S2 27/27, A 48/51, B 72/72, C 60/78 (round 3) | not run | S2 25/27, A 48/51, B 72/72, C 60/78 |
+| Model calls per run in C | 1.77 | not run | 1.85, above the 1.8 limit, which was not relaxed |
+
+- P1.1 recovers R03, R04 and R05. R08 goes from 3/3 to 0/3, with P1.1 alone: an interpretation nobody asked for now runs in the first turn, and in the third turn the model talks about the file without consulting it.
+- **P1.2: no incremental functional benefit has been demonstrated.** The extra run in R is R01, a single-turn scenario that P1.2 cannot affect. What P1.2 does provide is stricter provenance (the model's own text no longer makes a name acceptable), which is a security property covered by automated tests.
+- The S2 failures are in "three concepts in one session". Its prompts are identical with and without P1, and the model already varied there before.
+- The 6 extra calls in C are interpretations that the completeness check already asked for and that were refused. Three are useful (C20) and three were not asked for by the person (C21, first turn).
+
+**P1.6 and R08 experiments** (authorized 2026-12-23, prepared, **real-model run pending**). Only experiment code was added; `src/` is unchanged:
+
+- `variantes_contrato.py` has the current descriptions of `responder` and `pedir_esclarecimento` and three variants (one description each, and both). The texts are frozen. If no variant passes, the current contract stays and the texts are not adjusted for another try.
+- `conjunto_e.py` (set E, 40 cases in a new project) was frozen before any run. `comparar_contrato.py` measures it, with the current contract run twice to measure noise, and applies the decision rule in its docstring. `portao_contrato.py` applies the gate of the full suites: the 1.8 limit in C is not relaxed, and any drop from 3/3, even partial, has to be investigated.
+- `experimento_r08.py` separates, in a 2 × 2 design, the stored interpretation from the second turn's reply. The channel itself is not stored in the history, so what the second factor measures is the text each channel produced. A second part counts interpretations nobody asked for. The completeness check was not changed.
+- `experiments/observacao.py` records model texts and why the code refused them, in validation runs only (S2 and the experiments). It also provides a seeded Knowledge marker for the experiments. The product keeps the random marker and records no text.
+- C21 now requires an explanation in natural language, supported by the lines of the function, and no known false statement. The previous criterion is still reported. On the recorded answers, the new criterion gives 1/3 for round 3 and 2/3 for `f1424e2`, both 3/3 before.
 
 Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
 
@@ -393,4 +414,4 @@ Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus se
 
 ## Next step
 
-Delivery C (Developer) is implemented on branch `s3/developer`; P0 met its criteria in round 3. In P1, the evaluation instrument (P1.7) is done, the Knowledge contract was kept after the comparison (P1.3), and P1.1 and P1.2 are implemented and await the real model and the maintainer's review. The other P1 items have not started. D-015 stays proposed. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Delivery C (Developer) is implemented on branch `s3/developer`; P0 met its criteria in round 3. In P1, the evaluation instrument (P1.7) is done, the Knowledge contract was kept after the comparison (P1.3), and P1.1 and P1.2 are kept provisionally after the validation. The P1.6 and R08 experiments are prepared and await the real model. P1.4 and P1.5 have not started. D-015 stays proposed. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
