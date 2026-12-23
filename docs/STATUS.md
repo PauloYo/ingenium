@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; P1.1 and P1.2 validated and kept provisionally; P1.6 and R08 experiments prepared.**
+**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; P1.1 and P1.2 validated and kept provisionally; P1.6 closed with the current contract kept; final corrections implemented, real-model validation pending.**
 
 ## What works
 
@@ -173,7 +173,7 @@ Limits (initial; the definitive values depend on the real-model calibration belo
 | Guard before sending | prompt at a pessimistic 2.5 characters per token + 1,024 output tokens + 512-token margin must fit `num_ctx` 8,192 | `knowledge._budget` |
 | Output of the interpretation | 1,024 tokens, at most 8 facts and 4 inferences | `knowledge.OUTPUT_TOKENS`, `MAX_FACTS`, `MAX_INFERENCES` |
 | Model calls per Knowledge request | orchestrator (1, up to 4 rounds as before) + interpretation (1) + completeness check (0 or 1: as in A, or when a named file was only located) | |
-| Session context | Knowledge turns keep references only; the previous Knowledge answer (1,200 characters) goes only to the next interpretation | `summarize`, `followup` |
+| Session context | Knowledge turns keep references only; the previous question and literal excerpts of re-read, unchanged sources (1,200 characters) go only to the next interpretation | `summarize`, `followup` |
 
 Automated tests: 251 passed, 2 skipped on Linux (53 in `tests/test_knowledge.py`; no existing test changed).
 
@@ -393,13 +393,22 @@ Set R (`conjunto_r.py`, 13 scenarios in a new project) was frozen before any run
 - The S2 failures are in "three concepts in one session". Its prompts are identical with and without P1, and the model already varied there before.
 - The 6 extra calls in C are interpretations that the completeness check already asked for and that were refused. Three are useful (C20) and three were not asked for by the person (C21, first turn).
 
-**P1.6 and R08 experiments** (authorized 2026-12-23, prepared, **real-model run pending**). Only experiment code was added; `src/` is unchanged:
+**P1.6 and R08 experiments** (authorized and run on Windows on 2026-12-23, commit `838d480`; 589 passed, 2 skipped). Only experiment code was added. **P1.6 is closed: no variant met the rule** (right in 40 cases: current 31, `resp` 33, `escl` 30, `ambas` 33), so the current contract stays, with no further text adjustments. **R08: with the interpretation recorded in the history the model consulted 0/6 times; without it, 6/6.** In requests that only ask for a location, the check asked for something else in 10 of 12 runs. The two S2 failures were a 608-character explanation refused by the 600-character limit:
 
 - `variantes_contrato.py` has the current descriptions of `responder` and `pedir_esclarecimento` and three variants (one description each, and both). The texts are frozen. If no variant passes, the current contract stays and the texts are not adjusted for another try.
 - `conjunto_e.py` (set E, 40 cases in a new project) was frozen before any run. `comparar_contrato.py` measures it, with the current contract run twice to measure noise, and applies the decision rule in its docstring. `portao_contrato.py` applies the gate of the full suites: the 1.8 limit in C is not relaxed, and any drop from 3/3, even partial, has to be investigated.
 - `experimento_r08.py` separates, in a 2 × 2 design, the stored interpretation from the second turn's reply. The channel itself is not stored in the history, so what the second factor measures is the text each channel produced. A second part counts interpretations nobody asked for. The completeness check was not changed.
 - `experiments/observacao.py` records model texts and why the code refused them, in validation runs only (S2 and the experiments). It also provides a seeded Knowledge marker for the experiments. The product keeps the random marker and records no text.
 - C21 now requires an explanation in natural language, supported by the lines of the function, and no known false statement. The previous criterion is still reported. On the recorded answers, the new criterion gives 1/3 for round 3 and 2/3 for `f1424e2`, both 3/3 before.
+
+**Final corrections of delivery C** (plan approved 2026-12-23, one commit per block, **real-model run pending**). No new model call, agent, router or keyword rule, and the capability contracts are unchanged:
+
+- **A. Long explanations.** State, empty and measurement checks still cover the whole text. If only the length exceeds 600 characters, the text is cut at the last complete sentence and the person is told that the omitted part may carry caveats.
+- **B. A record is not access to content.** An interpretation that only the completeness check asked for stays out of the orchestrator's history and in the trace. One that the person asked for is recorded as content not kept. The trace separates queries, references, content not kept, and hypotheses. A text answer that names a known file without a query gets a notice, which is an extra safeguard, not a guarantee. Known risk: R05 may drop from 3/3.
+- **C. Phrase of the completeness check (experiment only).** `comparar_verificacao.py` compares one frozen phrase with the current one, once (24 requests, 2 repetitions). Production keeps the current phrase; if the new one does not meet the written rule, the limitation goes to Nexus.
+- **D. P1.4.** F1: removed and added lines come from Git, with the same filters, escaped and limited. F4: "Trecho localizado em", with literal quotes told apart from explanations. F3: a claim whose line or file reference does not match is shown apart, as not supported. Between turns only the question and literal excerpts of re-read, unchanged sources are passed. F2 (AST facts) and F5 (model checker) stay postponed.
+
+What this does not solve: a wrong explanation with a right excerpt, or a cropped literal quote that changes the meaning, is labelled but not detected; C12 and S7 (the model does not choose the local changes); C20 (the explanation still comes without an excerpt). `portao_final.py` checks the approved criteria, including the 1.8 limit, against the `f1424e2` run.
 
 Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
 
@@ -414,4 +423,4 @@ Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus se
 
 ## Next step
 
-Delivery C (Developer) is implemented on branch `s3/developer`; P0 met its criteria in round 3. In P1, the evaluation instrument (P1.7) is done, the Knowledge contract was kept after the comparison (P1.3), and P1.1 and P1.2 are kept provisionally after the validation. The P1.6 and R08 experiments are prepared and await the real model. P1.4 and P1.5 have not started. D-015 stays proposed. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Delivery C (Developer) is implemented on branch `s3/developer`; P0 met its criteria in round 3. In P1, the evaluation instrument (P1.7) is done, the Knowledge contract was kept after the comparison (P1.3), and P1.1 and P1.2 are kept provisionally after the validation. P1.6 is closed with the current contract. The final corrections (blocks A to D, including P1.4) are implemented and await one validation round with the real model. What remains after it is classified as blocking, documented limitation, Incrementum or Nexus. P1.5 has not started. D-015 stays proposed. Nexus does not start before the Synesis report is reviewed. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
