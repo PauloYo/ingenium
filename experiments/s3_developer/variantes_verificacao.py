@@ -50,17 +50,22 @@ def aplicada(nome):
         agent_module.Agent._content_note = staticmethod(original)
 
 
-def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in NOMES:
-        sys.exit(f"Uso: variantes_verificacao.py {{{'|'.join(NOMES)}}} SCRIPT [argumentos do script]")
-    frase, script, resto = sys.argv[1], sys.argv[2], sys.argv[3:]
+def executar(nomes, aplicar, rotulo):
+    """Roda uma suíte existente com a variante da linha de comando: SCRIPT.py VARIANTE SUITE [argumentos]."""
+    if len(sys.argv) < 3 or sys.argv[1] not in nomes:
+        sys.exit(f"Uso: {Path(sys.argv[0]).name} {{{'|'.join(nomes)}}} SCRIPT [argumentos do script]")
+    nome, script, resto = sys.argv[1], sys.argv[2], sys.argv[3:]
     conjuntos = {b for a, b in zip(resto, resto[1:]) if a == "--conjunto"} | {a.split("=", 1)[1] for a in resto if a.startswith("--conjunto=")}
     if conjuntos & CONGELADOS:
         sys.exit("Os conjuntos G e H estão congelados e não fazem parte desta rodada.")
-    print(f"Frase da verificação: {frase}\n", flush=True)
+    print(f"{rotulo}: {nome}\n", flush=True)
     sys.argv = [script, *resto]
-    with aplicada(frase):
+    with aplicar(nome):
         runpy.run_path(script, run_name="__main__")
+
+
+def main():
+    executar(NOMES, aplicada, "Frase da verificação")
 
 
 if __name__ == "__main__":
