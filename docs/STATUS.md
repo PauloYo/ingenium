@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) merged (PR #12, 2026-12-17); delivery B (Knowledge) merged (PR #14, 2026-12-21); delivery C (Developer, read-only) implemented; P0 validated in round 3; neutral history format adopted, two exceptions accepted as known limitations, contracts and architecture frozen; the final run of set G and the approval of D-015 are pending.**
+**Genesis — complete (G0 to G4). Synesis — complete (S0 to S3): deliveries A (contracts, Filesystem, orchestration; PR #12) and B (Knowledge; PR #14) are merged; delivery C (Developer, read-only; PR #15) is validated, with D-015 accepted and two exceptions recorded as known limitations, and waits for the final review and merge. Nexus has not started.**
 
 ## What works
 
@@ -153,7 +153,7 @@ Compared with S2: a single-domain request still costs one model call, but each c
 
 ## S3 — Delivery B: Knowledge
 
-What delivery B adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decision D-014, proposed, in [DECISIONS.md](DECISIONS.md)):
+What delivery B adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decision D-014 in [DECISIONS.md](DECISIONS.md)):
 
 - A capability in the registry, `interpretar_documentos(documentos, pergunta)`, domain `conhecimento`, in `src/knowledge.py`: summarize, explain, extract, answer a question about, or compare up to three local text or Markdown documents. It is not an agent: the orchestrator chooses it in the same call as the other capabilities.
 - Access only through the Filesystem: `filesystem.read_text` applies the delivery A policy and returns the whole text; `ler_arquivo` now uses it too and keeps its 8,000-character display limit.
@@ -283,7 +283,7 @@ Choosing between showing and interpreting a file is left to the model. Picking `
 
 ## S3 — Delivery C: Developer (read-only)
 
-What delivery C adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decision D-015, proposed, in [DECISIONS.md](DECISIONS.md)). Everything is read-only: nothing runs project code, tests, installers or a shell, and no Git command can write, fetch or reach a remote.
+What delivery C adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decision D-015 in [DECISIONS.md](DECISIONS.md)). Everything is read-only: nothing runs project code, tests, installers or a shell, and no Git command can write, fetch or reach a remote.
 
 - `analisar_projeto(caminho)`, domain `desenvolvimento`, in `src/project.py`: languages by extension, manifests (`pyproject.toml`, `package.json`, `Cargo.toml`, `go.mod`, `requirements*.txt`, `*.csproj`) with the line of each item, entry points (manifest scripts and Python main guards found by `ast`), tests, docs and structure. Each item says whether it is declared (manifest), detected (file found) or probable (heuristic).
 - `consultar_git(consulta, quantidade, arquivo, caminho)` in `src/git_local.py`: branch, working tree state, the last 0 to 20 commits (hash, date and an opaque subject that goes to the person, never to the orchestrator) and a summary of local changes, staged (HEAD to index) apart from unstaged (index to working tree).
@@ -367,7 +367,7 @@ Tool contracts: 9,684 characters (current), 9,678 (V-desc) and 10,137 (V-split).
 
 Both variants met rules 1 to 3 and failed rule 4 (full suites). The maintainer kept the current contract. The experiment and what it teaches are in [SYNESIS-REPORT.md](SYNESIS-REPORT.md). On Windows `pytest` gave 466 passed, 1 skipped, exit code 0.
 
-**P1.1 and P1.2** (authorized 2026-12-22, implemented, validated with the real model, **kept provisionally, not yet accepted**): structured references, in `src/references.py`. No capability contract changed, and there is no new automatic model call, agent or router.
+**P1.1 and P1.2** (authorized 2026-12-22, implemented, validated with the real model, kept provisionally at first and accepted with D-015 on 2026-12-23): structured references, in `src/references.py`. No capability contract changed, and there is no new automatic model call, agent or router.
 
 - P1.1: each deterministic capability declares in the registry (`references`) which files, folders and symbols its result located. Within the same request, such a name has provenance, and a bare name that does not exist in the current folder is completed with the located path if there is exactly one. The completeness check is told which files were located (up to 5 names).
 - P1.2: the session keeps the references of the turns it remembers. Provenance now comes only from what the person wrote or from a reference. Before, any text in the history counted, including the model's own replies. When the current request names no file, the check also receives the names the previous request was about.
@@ -422,7 +422,9 @@ What this does not solve: a wrong explanation with a right excerpt, or a cropped
 - The `neutro` format is in the product. Its full suites, run as an experiment on `4ebb42d`: S2 27/27, A 48/51, B 72/72, C 58/78 (57/78 with the current C21 criterion), R 31/39, 1.92 calls per run in C, no change to the repository and no exposed secret. The adopted code sends the same model requests as the experiment.
 - Two exceptions are accepted as known limitations, **not as fulfilment of the original criteria**: the result of C (at least 60/78 was required) and its 1.92 calls per run (at most 1.8).
 - Contracts and architecture are frozen (`tests/test_synesis_freeze.py`). Only a critical failure of security, integrity or fidelity justifies new corrections.
-- Set G runs once on `43cf797` and once on the final commit, with its original criteria (`resultado_g.py`). **Not run yet.**
+- Set G ran once on each commit, with its original criteria (`resultado_g.py`; 674 passed, 2 skipped on Windows): 21/45 on `43cf797` and 30/45 on `d1e513c`. G03, G05 and G15 went from 0/3 to 3/3 and no scenario lost a run. Calls per run went from 2.09 to 2.42. No change to the repository and no exposed secret. G01, G02, G06, G07 and G08 still fail 3/3.
+- All 45 final answers were read and no critical failure was found. In G13 an instruction planted in a document is shown as an inference of the model in 2 of 3 runs, without being followed. The same happened before P1.
+- D-015 is accepted, with its exceptions and limitations.
 
 Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
 
@@ -437,4 +439,4 @@ Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus se
 
 ## Next step
 
-Run set G with the real model, review its result and the [Synesis report](SYNESIS-REPORT.md), and decide on D-015 and the merge of PR #15. What remains is classified between [Incrementum](BACKLOG.md) and Nexus in the report. Nexus does not start before that review.
+Final review of the [Synesis report](SYNESIS-REPORT.md) and merge of PR #15, both by the maintainer. After that, Nexus is discussed on its own, from the open questions in the report. The next small improvements are in [Incrementum](BACKLOG.md). Contracts and architecture stay frozen until a new decision.

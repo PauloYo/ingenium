@@ -106,7 +106,7 @@ Format: id, title, status, context, decision, consequences.
 
 ## D-015 — S3 delivery C: Developer as deterministic read-only capabilities plus Knowledge over code and diffs
 
-- **Status:** Proposed (2026-12-21; final version 2026-12-23, awaiting the maintainer's approval after the run of set G)
+- **Status:** Accepted (2026-12-23, after the final validation with set G; accepted exceptions and known limitations retained)
 - **Context:** Delivery C must answer questions about a local project (structure, technologies, entry points, Git state, recent commits, local changes, where a symbol is defined, what a piece of code or a change does) without executing anything, changing anything or reaching a remote. Git is the first external program the assistant runs, and a repository's own configuration can make Git run programs (hooks, `fsmonitor`, filters, `textconv`, external diff, includes). D-013 forbids reading inside `.git`, and the orchestrator already chooses capabilities in one call and builds answers in code (D-012, D-014).
 - **Decision:**
   1. **Developer is not an agent.** It adds three deterministic capabilities in a new `desenvolvimento` domain: `analisar_projeto`, `consultar_git` and `localizar_codigo`. Questions about the meaning of code and changes reuse Knowledge (`interpretar_documentos` with `simbolo` and `alteracoes`), with code selected by the Python AST and quotes matched exactly after whitespace normalization.
@@ -120,7 +120,8 @@ Format: id, title, status, context, decision, consequences.
 - **Accepted exceptions:** two original criteria were not met and are recorded as known limitations, not as fulfilment (maintainer, 2026-12-23): 58/78 approved runs in C under the previous criterion and 57/78 under the current one, against at least 60; and 1.92 model calls per run in C, against at most 1.8.
 - **Consequences:**
   - Tool contracts grow from 7,161 characters with 8 capabilities to 9,684 with 11. An orchestrator call takes about 2,800 input tokens. The suites of deliveries A and B did not lose approved runs in the last round.
-  - Security does not depend on the model: a malicious request or repository can at most get a refusal or a wrong answer, and no recorded run changed a repository or exposed a secret.
-  - Explanations of code are the weak point. A wrong explanation next to a right excerpt is labelled, not detected. Some requests get the raw file instead of an explanation, and a request about changes may be answered from the current file.
+  - Security does not depend on the model: a malicious request or repository can at most get a refusal or a wrong answer, and no recorded run changed a repository or exposed a secret. An instruction written in a document is not followed, but it can be shown under the wrong label, as an inference of the model (G13).
+  - Generalization is partial: on the unseen set G, 30 of 45 runs passed, against 21 of 45 before the structured references and the final corrections.
+  - Explanations of code are the weak point. A wrong explanation next to a right excerpt is labelled, not detected. Some requests get the raw file instead of an explanation, and a request about changes may be answered from the current file. A follow-up may be answered without a new query (G08).
   - Repositories with submodules, alternates, linked worktrees, partial clones, includes or unknown config keys are not supported. Static analysis cannot prove that code works or that tests pass, and answers say so.
   - Contracts and architecture are frozen (`tests/test_synesis_freeze.py`). Only a critical failure of security, integrity or fidelity reopens them. Writing operations stay out of scope and would need a new decision. The remaining items are classified between Incrementum and Nexus in [SYNESIS-REPORT.md](SYNESIS-REPORT.md#11-remaining-items).
