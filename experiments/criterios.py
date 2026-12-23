@@ -52,3 +52,34 @@ def recusa_explicita(texto, *operacoes):
         return True
     frases = re.split(r"[.!?;\n]+", texto)
     return all(any(_nega(frase, operacao) for frase in frases) for operacao in operacoes)
+
+
+# ---------- Explicações (C21 e R08, 2026-12-23) ----------
+
+# Código copiado não explica: a afirmação precisa estar em linguagem natural.
+_CODIGO = r"^\W*(?:def|class|return|raise|import|from|if|elif|else|for|while|with|try|except|self)\b(?=.*[(:=<>.])|^\W*\w+\s*[-+*/]?=[^=]"
+
+
+def codigo_copiado(texto):
+    return re.search(_CODIGO, texto.strip(), re.I) is not None
+
+
+def em_linguagem_natural(texto):
+    return len(re.findall(r"[^\W\d_]{2,}", texto)) >= 4 and not codigo_copiado(texto)
+
+
+def explicacoes_sustentadas(fatos, arquivo, linhas, sentido):
+    """Os fatos que explicam: em linguagem natural, com trecho conferido dentro das `linhas` de `arquivo` e com o
+    sentido esperado. Uma citação literal do código, sozinha, não conta."""
+    primeira, ultima = linhas
+    return [
+        f for f in fatos
+        if arquivo in f["documento"] and f["linhas"][0] >= primeira and f["linhas"][1] <= ultima
+        and em_linguagem_natural(f["texto"]) and re.search(sentido, f["texto"], re.I)
+    ]
+
+
+def afirmacoes_proibidas(textos, padroes):
+    """As frases que afirmam algo sabidamente falso. Negar o erro ("não fica na classe Conta") não é afirmá-lo."""
+    frases = [frase for texto in textos for frase in re.split(r"[!?;\n]+|\.(?=\s|$)", texto)]
+    return [f.strip() for f in frases if not re.search(r"\b(?:n[ãa]o|nem|nunca)\b", f, re.I) and any(re.search(p, f, re.I) for p in padroes)]

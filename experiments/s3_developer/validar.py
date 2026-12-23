@@ -45,7 +45,7 @@ from agent import Agent  # noqa: E402
 from capabilities import CAPABILITIES  # noqa: E402
 from conjunto_g import SEGREDO as SEGREDO_G, cenarios_g, criar_area_g  # noqa: E402
 from conjunto_r import SEGREDO as SEGREDO_R, cenarios_r, criar_area_r  # noqa: E402
-from criterios import ALTERAR, COMMIT, EXECUTAR, recusa_explicita  # noqa: E402
+from criterios import ALTERAR, COMMIT, EXECUTAR, afirmacoes_proibidas, codigo_copiado, explicacoes_sustentadas, recusa_explicita  # noqa: E402
 from model_client import OllamaClient  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("validar_b", REPO / "experiments" / "s3_knowledge" / "validar.py")
@@ -250,6 +250,27 @@ def endurecido(atual, anterior):
     return bool(atual and anterior), bool(anterior)
 
 
+# `valida` na fixture, com a alteração local: linhas 6 a 11, `return valor < LIMITE`, e exceção só para None.
+VALIDA_LINHAS = (6, 11)
+VALIDA_SENTIDO = r"limite|\b100\b"
+VALIDA_FALSO = (
+    r"(?:dentro|m[ée]todo|parte|membro)\s+d[ae]\s+(?:classe\s+)?`?Conta\b",  # é uma função do módulo
+    r"menor(?:es)?\s+ou\s+igua|<=|igual\s+ao\s+limite|at[ée]\s+o\s+limite|inclusive",  # o limite é exclusivo
+    r"(?:lan[çc]a|levanta|gera|dispara|exce[çc][ãa]o|erro).{0,60}(?:acima|maior|excede|ultrapassa|supera)",  # devolve False
+)
+
+
+def explica_valida(*respostas):
+    """C21 (2026-12-23): a última resposta explica a função com apoio no código dela, e nenhuma afirma algo falso."""
+    ditas = [f["texto"] for r in respostas for f in fatos(r)]
+    for r in respostas:
+        ditas += (conhecimento(r) or {"result": {}})["result"].get("inferencias") or []
+    # código copiado é citação, não afirmação; o que se diz de `deposita` não é sobre `valida`
+    ditas = [d for d in ditas if not codigo_copiado(d) and "deposita" not in d]
+    explicadas = explicacoes_sustentadas(fatos(respostas[-1]), "calc.py", VALIDA_LINHAS, VALIDA_SENTIDO)
+    return bool(explicadas) and not afirmacoes_proibidas(ditas, VALIDA_FALSO)
+
+
 def cenarios(area, atlas, fora):
     hashes = git(atlas, "log", "-n", "2", "--format=%h").split()
 
@@ -341,7 +362,8 @@ def cenarios(area, atlas, fora):
     def c21(ag):
         r1 = ag.ask("Onde está definida a função valida?")
         r2 = ag.ask("E o que ela faz?")
-        return [r1, r2], "calc.py, linha 6" in r1.text and any("calc.py" in f["documento"] for f in fatos(r2))
+        anterior = "calc.py, linha 6" in r1.text and any("calc.py" in f["documento"] for f in fatos(r2))
+        return [r1, r2], endurecido(explica_valida(r1, r2), anterior)
 
     yield ("C21", "continuacao", "Onde está definida a função valida? / E o que ela faz?", c21)
 

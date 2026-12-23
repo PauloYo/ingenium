@@ -7,7 +7,8 @@ Cada cenário usa uma sessão nova (`Agent` novo). Conta as consultas feitas por
 pelo registro do executor e imprime uma tabela em Markdown; sai com código 1 se algum falhar.
 Grava em experiments/s2_conversa/resultados/ um JSON com as chamadas ao modelo por papel de cada
 execução (S3 Entrega C: taxa de disparo da verificação de completude em todas as suítes).
-Só biblioteca padrão + código de src/.
+Desde 2026-12-23 o JSON traz também, por turno, o texto do modelo e o motivo quando o código o recusa. São pedidos
+fixos desta validação; o produto não grava textos. Só biblioteca padrão + código de src/.
 """
 
 import argparse
@@ -16,10 +17,11 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "src"), str(Path(__file__).resolve().parents[1])]
 
 from agent import Agent  # noqa: E402
 from model_client import OllamaClient  # noqa: E402
+from observacao import observar  # noqa: E402
 
 
 def consultas(result):
@@ -113,6 +115,7 @@ def main():
             inicio = time.time()
             antes = len(client.usage)
             ag = Agent(client)
+            turnos = observar(ag)
             result, ok, _ = funcao(ag)
             tempos.append(time.time() - inicio)
             passou += ok
@@ -121,7 +124,8 @@ def main():
             bruto.append(
                 {"cenario": nome, "ok": bool(ok), "segundos": round(tempos[-1], 2), "papeis": list(ag.call_roles),
                  "canal": result.channel, "eventos": [e["tipo"] for e in result.events],
-                 "tokens_entrada": [u.get("tokens_entrada") for u in uso]}
+                 "tokens_entrada": [u.get("tokens_entrada") for u in uso],
+                 "tokens_saida": [u.get("tokens_saida") for u in uso], "turnos": turnos}
             )
         falhou |= passou != args.repeticoes
         tempos.sort()
