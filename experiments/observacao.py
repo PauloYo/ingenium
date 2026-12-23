@@ -26,8 +26,6 @@ def motivo_recusa(texto, pedido=""):
     texto = clean_reply(texto)
     if not texto:
         return "texto vazio"
-    if len(texto) > agent_module.MAX_DIRECT_CHARS:
-        return f"texto com {len(texto)} caracteres (limite {agent_module.MAX_DIRECT_CHARS})"
     medida = agent_module._MEASURE.search(texto)
     return f"menção a medida: {medida.group(0)!r}" if medida else None
 

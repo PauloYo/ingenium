@@ -371,7 +371,7 @@ def test_r08_parts_run_and_count_unrequested_interpretations(oficina, monkeypatc
     ("Uma explicação.", "O que é RAM?", None),
     ("", "O que é RAM?", "vazio"),
     (None, "O que é RAM?", "formato"),
-    ("a" * 601, "O que é RAM?", "limite"),
+    ("a" * 601, "O que é RAM?", None),  # comprimento encurta, não recusa
     ("Costuma ter 8 GB.", "O que é RAM?", "medida: '8 GB'"),
     ("Está livre.", "Como está agora?", "estado atual"),
 ])

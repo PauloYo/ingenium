@@ -59,7 +59,7 @@ REPEAT = "repetir_ultima_consulta"
 CONCLUDE = "concluir"
 MAX_ROUNDS = 4
 MAX_TURNS = 6  # turnos anteriores que o modelo vê na mesma sessão
-MAX_DIRECT_CHARS = 600
+MAX_DIRECT_CHARS = 600  # o que passa disso numa explicação do modelo é cortado, com aviso
 # Texto do modelo que parece uma medida (valor com unidade, número decimal, número por extenso
 # com unidade) nunca chega à pessoa: medida só vem do renderizador, depois de uma consulta executada.
 _NUMBER_WORDS = (
@@ -78,6 +78,9 @@ _MEASURE = re.compile(
 _CURRENT_STATE = re.compile(
     r"\b(agora|atual|atualmente|neste\s+momento|no\s+momento|estou|estamos|tenho|meu|minha|meus|minhas)\b", re.I
 )
+# Fim de frase, para encurtar uma explicação: pontuação final antes de espaço, ou o fim de uma linha que não anuncia outra.
+_SENTENCE_END = re.compile(r"[.!?][\"'”’)*]*(?=\s)|[^\s:,;](?=[ \t]*\n)")
+_LIST_NUMBER = re.compile(r"(?:^|\n)\s*\d+\.$")  # o ponto de "2." no começo de uma linha não termina uma frase
 # Pedido para repetir a última medição, sem dizer o que medir.
 _REPEAT_REQUEST = re.compile(
     r"^(?:(?:mede|medir|me[çc]a|consulta|consultar|verifica|verifique|checa|confere|repete|repita)\s+)?"
@@ -143,6 +146,7 @@ MEASURE_NUDGE = (
 # Referências que a verificação de completude recebe: só nomes, montados pelo código, nunca resultados.
 FOUND = " Arquivos localizados por elas: {nomes}."
 PREVIOUS = " O pedido anterior da pessoa, já respondido, era sobre: {nomes}."
+SHORTENED = "(Resposta encurtada: a explicação do modelo continuava, e a parte omitida pode ter ressalvas.)"
 MAX_NAMED = 5
 MAX_NAME_CHARS = 200
 LOCATED = "(Usei {caminho} para '{nome}', como localizado nesta conversa.)"
@@ -451,9 +455,26 @@ def _accept_direct(text, request=""):
     if not isinstance(text, str):
         return None
     text = clean_reply(text)
-    if not text or len(text) > MAX_DIRECT_CHARS or _MEASURE.search(text):
-        return None
+    if not text or _MEASURE.search(text):
+        return None  # conferido no texto inteiro: o corte por comprimento vem depois e não esconde uma medida
     return text
+
+
+def shorten(text, limit=MAX_DIRECT_CHARS):
+    """O texto até a última frase completa dentro do limite. Comprimento não é ambiguidade do pedido: não recusa.
+
+    Se a última frase completa deixaria de fora mais da metade do limite, corta entre palavras, com reticências.
+    """
+    if len(text) <= limit:
+        return text
+    ends = [
+        match.end() for match in _SENTENCE_END.finditer(text)
+        if match.end() <= limit and not _LIST_NUMBER.search(text[: match.end()])
+    ]
+    if ends and ends[-1] >= limit // 2:
+        return text[: ends[-1]]
+    head = text[: limit - 1]
+    return (head.rsplit(None, 1)[0] if re.search(r"\s", head) else head).rstrip(" \t\n,;:") + "…"
 
 
 class Agent:
@@ -471,6 +492,7 @@ class Agent:
         self._events = []  # eventos do pedido em andamento (recusas de grounding, recuperações)
         self._channel = None  # canal da resposta do pedido em andamento, quando vem do modelo
         self._unfinished = []  # consultas complementares que a verificação pediu e que não foram concluídas
+        self._remembered = None  # texto do modelo que vai ao histórico, sem os avisos do código
         self._located = {}  # {caminho usado: nome citado} dos nomes completados por uma referência neste pedido
 
     def reset(self):
@@ -534,6 +556,7 @@ class Agent:
         usage = getattr(self.client, "usage", None)
         usage_start = len(usage) if isinstance(usage, list) else 0
         self._events, self._channel, self._unfinished, self._located = [], None, [], {}
+        self._remembered = None
         result = self._ask(request)
         result.events = list(self._events)
         result.channel = self._channel or (
@@ -548,8 +571,18 @@ class Agent:
         result.calls_by_role = {role: roles.count(role) for role in dict.fromkeys(roles)}
         executed = [entry for entry in result.log if entry["executed"]] if result.kind == "answer" else []
         if result.kind != "failure":
-            self._remember(request, executed if result.source == "code" else [], result.text)
+            self._remember(request, executed if result.source == "code" else [], self._remembered or result.text)
         return result
+
+    def _explain(self, text, channel, calls, log):
+        """Resposta com uma explicação do modelo, já aceita. Os avisos do código não entram no histórico."""
+        self._channel = channel
+        shown, notices = shorten(text), []
+        if shown != text:
+            self._event("resposta_encurtada", tamanho=len(text), limite=MAX_DIRECT_CHARS)
+            notices.append(SHORTENED)
+        self._remembered = shown
+        return AgentResult("\n".join([shown, *notices]), "answer", "model", calls, log)
 
     def _repeat(self, executor, calls):
         if self.last_query is None:
@@ -846,8 +879,7 @@ class Agent:
                 text = _direct_text(_function(direct)[1], request)
                 if text is None:
                     return AgentResult(FALLBACK_QUESTION, "clarification", "model", calls, executor.log)
-                self._channel = "responder"
-                return AgentResult(text, "answer", "model", calls, executor.log)
+                return self._explain(text, "responder", calls, executor.log)
 
             if not requested:
                 # Texto sem consulta executada nunca leva dados: pergunta sem números ou explicação
@@ -861,8 +893,7 @@ class Agent:
                     return AgentResult(NOT_DONE, "failure", "code", calls, executor.log)
                 explanation = _accept_direct(text, request)
                 if explanation is not None and not executor.log:
-                    self._channel = "texto_livre"
-                    return AgentResult(explanation, "answer", "model", calls, executor.log)
+                    return self._explain(explanation, "texto_livre", calls, executor.log)
                 return AgentResult(FALLBACK_QUESTION, "clarification", "model", calls, executor.log)
 
             if self._ungrounded_call(requested, request, "orquestração", executor) is not None:
