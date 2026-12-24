@@ -1,6 +1,7 @@
 from registry import COMMANDS, TAKES_ARGS
 import skills.ask  # noqa: F401  (registra o comando)
 import skills.help  # noqa: F401  (registra o comando)
+import skills.rastro  # noqa: F401  (registra o comando)
 import skills.status  # noqa: F401  (registra o comando)
 
 def input_manager():

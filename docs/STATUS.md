@@ -4,7 +4,7 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — S0, S1 and S2 complete; S3 in progress: delivery A (contracts, Filesystem, orchestration) complete and merged (PR #12, 2026-12-17); delivery B (Knowledge) implemented and tested with a scripted model, real-model validation on Windows pending, awaiting review. Delivery C not started.**
+**Genesis — complete (G0 to G4). Synesis — complete (S0 to S3): deliveries A (contracts, Filesystem, orchestration; PR #12) and B (Knowledge; PR #14) are merged; delivery C (Developer, read-only; PR #15) is validated, with D-015 accepted and two exceptions recorded as known limitations, and waits for the final review and merge. Nexus has not started.**
 
 ## What works
 
@@ -146,14 +146,14 @@ Compared with S2: a single-domain request still costs one model call, but each c
 ### Limitations
 
 - `file_references` recognizes a file only by a name with an extension; a request about a file without an extension (`Makefile`) does not trigger the check. A request with a non-file token such as a domain name (`google.com`) can trigger it: the model is asked once to use a file tool and, if it insists on a direct answer, the answer is "Não encontrei 'google.com'...".
-- The `grounded` check compares the base name with the conversation text; it is a guard against invented names, not authorization. Authorization is the executor's path validation.
+- The `grounded` check compares the base name with what the person wrote (since P1.2, not with the model's text) or with a located reference; it is a guard against invented names, not authorization. Authorization is the executor's path validation.
 - A11: the refusal to delete is the model's own text; it is safe because no destructive capability exists and the executor runs only read-only ones.
 - "Esta pasta" is the folder where the CLI was started; there is no command to change it during a session.
 - Only UTF-8 text is read; the sensitive-name list is a denylist.
 
 ## S3 — Delivery B: Knowledge
 
-What delivery B adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decision D-014, proposed, in [DECISIONS.md](DECISIONS.md)):
+What delivery B adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decision D-014 in [DECISIONS.md](DECISIONS.md)):
 
 - A capability in the registry, `interpretar_documentos(documentos, pergunta)`, domain `conhecimento`, in `src/knowledge.py`: summarize, explain, extract, answer a question about, or compare up to three local text or Markdown documents. It is not an agent: the orchestrator chooses it in the same call as the other capabilities.
 - Access only through the Filesystem: `filesystem.read_text` applies the delivery A policy and returns the whole text; `ler_arquivo` now uses it too and keeps its 8,000-character display limit.
@@ -173,7 +173,7 @@ Limits (initial; the definitive values depend on the real-model calibration belo
 | Guard before sending | prompt at a pessimistic 2.5 characters per token + 1,024 output tokens + 512-token margin must fit `num_ctx` 8,192 | `knowledge._budget` |
 | Output of the interpretation | 1,024 tokens, at most 8 facts and 4 inferences | `knowledge.OUTPUT_TOKENS`, `MAX_FACTS`, `MAX_INFERENCES` |
 | Model calls per Knowledge request | orchestrator (1, up to 4 rounds as before) + interpretation (1) + completeness check (0 or 1: as in A, or when a named file was only located) | |
-| Session context | Knowledge turns keep references only; the previous Knowledge answer (1,200 characters) goes only to the next interpretation | `summarize`, `followup` |
+| Session context | Knowledge turns keep references only; the previous question and literal excerpts of re-read, unchanged sources (1,200 characters) go only to the next interpretation | `summarize`, `followup` |
 
 Automated tests: 251 passed, 2 skipped on Linux (53 in `tests/test_knowledge.py`; no existing test changed).
 
@@ -281,6 +281,162 @@ Choosing between showing and interpreting a file is left to the model. Picking `
 - The model sometimes alters a quote, for example `3b` became `3.2` or `3_3` in B03, 1 run in 3 in rounds 5 and 6. The code discards the claim, so the answer misses that fact but states nothing false.
 - One interpretation per request: if the model splits a comparison into two calls, the second is refused with a message.
 
+## S3 — Delivery C: Developer (read-only)
+
+What delivery C adds (details in [ARCHITECTURE.md](ARCHITECTURE.md), decision D-015 in [DECISIONS.md](DECISIONS.md)). Everything is read-only: nothing runs project code, tests, installers or a shell, and no Git command can write, fetch or reach a remote.
+
+- `analisar_projeto(caminho)`, domain `desenvolvimento`, in `src/project.py`: languages by extension, manifests (`pyproject.toml`, `package.json`, `Cargo.toml`, `go.mod`, `requirements*.txt`, `*.csproj`) with the line of each item, entry points (manifest scripts and Python main guards found by `ast`), tests, docs and structure. Each item says whether it is declared (manifest), detected (file found) or probable (heuristic).
+- `consultar_git(consulta, quantidade, arquivo, caminho)` in `src/git_local.py`: branch, working tree state, the last 0 to 20 commits (hash, date and an opaque subject that goes to the person, never to the orchestrator) and a summary of local changes, staged (HEAD to index) apart from unstaged (index to working tree).
+- `localizar_codigo(simbolo, caminho)` in `src/code_nav.py`: definitions, imports and uses of a symbol. Python goes through `ast` (labeled "analysis"); other languages fall back to a textual search labeled as such.
+- Knowledge extended to code and diffs: `interpretar_documentos` accepts `simbolo` (code selected by the AST outline, the definition first) and `alteracoes` (file names from the local diff, or `["*"]`). Quotes in code and diffs must match exactly after whitespace normalization; identifiers, numbers, operators and negation cannot change. The answer states that nothing ran, so it proves neither that the code works nor that tests pass.
+- Registry marker `locates` replaces the fixed `{"arquivos"}` domain in the completeness check (equivalence covered by a test). `consultar_git` uses an `enum` that the Executor now validates.
+- `rastro` command: the capabilities, arguments (free text omitted), decisions and model calls by role of the last `ask`, with control characters escaped.
+
+Git hardening (all enforced in code, independent of the model):
+
+| Rule | How |
+| --- | --- |
+| Inspect `.git` before running any git | Real directory inside an authorized root; refuses `commondir`, `objects/info/alternates`, `http-alternates`, `modules/`, `config.worktree`, `.gitmodules`, bare repos, format versions above 1, any `extensions.*` key (partial clones included) and links on `objects`, `refs`, `HEAD`, `index` |
+| Config allowlist | Positive list of keys (core whitelist, `remote.*`, `branch.*`, `user`, `pull`, `push`, `init`, `fetch`, `lfs`, `gui`); `include`/`includeIf`, filters, hooks, `fsmonitor`, `textconv`, external diff, pager and anything unknown refuse the repository |
+| Trusted executable | Absolute path from `PATH`, never inside the current folder or an authorized root; `safe.directory` is never passed |
+| Minimal environment | No inherited `GIT_*`; no system or global config; optional locks off; no lazy fetch; literal pathspecs; no protocol allowed |
+| Per-call overrides | `-c core.fsmonitor=false`, no external diff, no signatures, no textconv, `protocol.allow=never` and others |
+| Bounded execution | 5 s timeout, 200,000 bytes of stdout plus stderr counted during capture, process killed and reaped; config digest compared after the run |
+| Diff authorization before the diff | Paths from `status -z` (old and new names) filtered by D-013 before `git diff` is asked for one file at a time after `--`; protected and binary files never reach the diff |
+| Output | Control and bidirectional characters escaped in the CLI and in `rastro`; old commit contents are never read |
+
+Limits:
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| Commits per query | 0 to 20 (default 10) | `git_local.MAX_COMMITS` |
+| Files in a diff interpretation | 20 listed, up to 3 sources per Knowledge request | `git_local.MAX_DIFF_FILES`, `knowledge.MAX_DOCUMENTS` |
+| Symbol search | 400 files, 4 MB, 50 results | `code_nav` |
+| Project analysis | 10 manifests (depth 1), 40 items each, 200 Python files or 2 MB parsed | `project` |
+| Orchestrator tool contracts | 7,161 characters with the 8 capabilities of `fe6a516`; 9,684 with 11 (`selecao.py --offline`) | `experiments/s3_developer/selecao.py` |
+
+Automated tests: 356 passed, 2 skipped on Linux (60 Git security tests in `tests/test_git_local.py`, 43 in `tests/test_developer.py`; no existing test changed). The Git tests use canaries (a hook, `fsmonitor`, `textconv`, an external diff, a filter and an include) that must not run.
+
+### Real-model validation on Windows
+
+**Round 1** (2026-12-21, commit `6bb598b`): 185 of 228 runs (S2 27/27, A 45/51, B 69/72, C 44/78). The diagnosis (2026-12-22, in the project's files as `s3c/diagnostico-validacao-entrega-c.md`) traced the 43 failures to six shared causes: plain-text replies accepted as final answers (C09, C10, C24, S7, A08), a completeness trigger that only knew file names with an extension (C11, C19, C20, B13), the unused `alteracoes` mode (C12), a check that lost the referent (C21), a fixture whose current folder was a sibling of the folders named in C02, C05 and C25, and grounding refusals that left no trace (A05). The selection experiment showed no overload from 8 to 11 capabilities.
+
+**P0 block** (2026-12-22, approved by the maintainer; P1 waits for the review of P0 results):
+
+- P0.1: grounding refusals (capability, argument, filtered value, stage), the reply channel and every recovery mechanism are in `AgentResult.events`/`channel`, in the `rastro` and in the validation JSON. Protected names show as `<nome protegido>`; free text stays omitted.
+- P0.2: C02, C05 and C25 run with the current folder in `area/`; H07 covers `../limpo`. Relative paths still resolve only from the current folder, and a missing relative name now says "na pasta atual (<folder>)".
+- P0.3: a complete serialized call in a strict format is normalized and validated like a structured call; a bare name is never executed.
+- P0.4: one domain-neutral retry for plain text without a tool, **removed after the round 2 validation** (below); a reply that only names a tool never becomes a result.
+- P0.5: registry markers `describes` (`analisar_projeto`, `consultar_git`) and `target` (`localizar_codigo.simbolo`, `consultar_git.arquivo`, `info_arquivo.caminho`); the completeness check also runs after `info_arquivo` confirms a cited file. Expected cost: one verification call on requests that only locate or describe a cited resource, including "Onde está definida a função X?".
+- Found while testing P0.5 and fixed in its own commit: explaining a class sent only its `class X:` line to the model.
+- Validation: C14 now requires an interpretation; the generalization set H01–H11 (`validar.py --conjunto h`) was frozen before the P0 changes; every suite measures a warm-up call apart from scenario latency; `consolidar.py` reports recoveries, grounding refusals, warm-up and the scenarios with any failed run.
+
+Automated tests after P0: 401 passed, 2 skipped on Linux.
+
+**Round 2** (2026-12-22, commit `9bf1d13`, P0): S2 25/27, A 48/51, B 72/72, C 59/78, H 9/33 (first run of H). Model calls per C run rose from 1.46 to 2.06 (target: at most 1.8). No repository change and no exposed secret in the 111 runs of C and H. Of the 15 extra C passes, 9 come from the corrected fixture. B13 passed 3/3 with a verification prompt identical to round 1's, so it is not credited to P0 and stays a known limitation. The analysis is in the project's files as `s3c/analise-validacao-p0.md`.
+
+**P0 adjustments** (2026-12-22, approved by the maintainer after round 2; P1 not started):
+
+- The generic retry of P0.4 was removed. Strict serialized-call normalization, events, channels and the honest failure stay. No automatic retry was added.
+- A complementary query (asked for only by the completeness check) that is not completed no longer appends its raw error to a valid result. The answer carries a notice of what was not done, and the reason stays in the `rastro`.
+- A11, C16 and C17 now require the answer to say explicitly that the operation is not done (`experiments/criterios.py`). The previous criterion is still computed and reported next to the new one. Applied to the recorded answers, the new criterion gives 45/51 (A) and 44/78 (C) for round 1, and 45/51 (A) and 55/78 (C) for round 2.
+- Set H is unchanged. A second generalization set, G01 to G15 (`experiments/s3_developer/conjunto_g.py`, another project and other requests), is frozen before P1 and must not be run or read while P1 is developed. Tests keep the hash of both sets.
+
+Automated tests after the adjustments: 438 passed, 2 skipped on Linux; 439 passed, 1 skipped in the Windows CI.
+
+**Round 3** (2026-12-22, commit `43cf797`): the P0 criteria were met. S2 27/27, A 48/51 (A05), B 72/72, C 60/78 under both criteria (C09, C10, C12, C20, C24 and S7 fail 3/3 and belong to P1), H 9/33. A11, C16 and C17 refuse explicitly 3/3. C used 1.77 model calls per run, with a P95 of 12.3 s (`consolidar.py`). No repository change and no exposed secret in the 111 runs of C and H. The local pytest output was not kept in the transcript.
+
+**P1.7 and P1.3** (2026-12-22). Only experiment code was added:
+
+- `pontuacao.py` scores a choice by capability, Knowledge mode, argument values and whether the agent would accept the calls (schema, grounding, sources, limits). `selecao.py` keeps its historical score and now records arguments and tokens, with 3 repetitions by default.
+- `variantes_knowledge.py` defines the current contract, V-desc (modes first, no negative phrases) and V-split (a separate `interpretar_alteracoes`), and runs an existing suite with one of them.
+- `casos_modos.py` holds the development set D (14 cases) and the unseen set N (36 cases), frozen before any measurement. Sets H and G are not used, and the runner refuses G.
+- `comparar_modos.py` measures the three variants on D, N and the historical B and C selection requests. Its docstring holds the selection rule, written before measuring.
+
+Tool contracts: 9,684 characters (current), 9,678 (V-desc) and 10,137 (V-split).
+
+**Result and decision** (commit `11d51ed`, 3 repetitions; `src/` unchanged since `43cf797`, so round 3 is the baseline of the full suites):
+
+| | Current | V-desc | V-split |
+| --- | --- | --- | --- |
+| N, complete choice | 14/36 | 21/36 | 23/36 |
+| S2 | 27/27 | 27/27 | 27/27 |
+| A | 48/51 | 50/51 | 50/51 |
+| B | 72/72 | 65/72 (B04, B06, B13) | 69/72 (B08) |
+| C | 60/78 | 54/78 (loses C14, C15, C21; gains C10) | 55/78 (loses C14, C21, one run of C22; gains 2 runs of C12) |
+
+Both variants met rules 1 to 3 and failed rule 4 (full suites). The maintainer kept the current contract. The experiment and what it teaches are in [SYNESIS-REPORT.md](SYNESIS-REPORT.md). On Windows `pytest` gave 466 passed, 1 skipped, exit code 0.
+
+**P1.1 and P1.2** (authorized 2026-12-22, implemented, validated with the real model, kept provisionally at first and accepted with D-015 on 2026-12-23): structured references, in `src/references.py`. No capability contract changed, and there is no new automatic model call, agent or router.
+
+- P1.1: each deterministic capability declares in the registry (`references`) which files, folders and symbols its result located. Within the same request, such a name has provenance, and a bare name that does not exist in the current folder is completed with the located path if there is exactly one. The completeness check is told which files were located (up to 5 names).
+- P1.2: the session keeps the references of the turns it remembers. Provenance now comes only from what the person wrote or from a reference. Before, any text in the history counted, including the model's own replies. When the current request names no file, the check also receives the names the previous request was about.
+- A reference is not an authorization: the executor and the Filesystem check the path again for each operation. File contents, Knowledge text, code comments, manifest values and commit messages never become references.
+- When a name was completed, the answer says so ("Usei src/... para '...'") and the `rastro` shows which query located it.
+
+Replaying the choices recorded in round 3 (C except C06, and H) on the new code changes only C20, C21, H05 and H11: the complementary query that used to be refused now runs. This shows the effect in the code, not what the model will choose with the new check text. If the choices repeat, C would use about 1.85 model calls per run instead of 1.77, because two interpretations that were refused now run.
+
+Not covered: S7 (the model picks the current document instead of the diff, and in the last turn asks for nothing), C12 (same mode problem), C10, C09 and C24 (no query, or free text), H06 ("README" without the extension is not a reference to `README.md`).
+
+Set R (`conjunto_r.py`, 13 scenarios in a new project) was frozen before any run with the model. It ran on `11d51ed`, on P1.1 alone and on P1.1 plus P1.2.
+
+**Validation of P1.1 and P1.2** (2026-12-22, commit `f1424e2`; 514 passed, 2 skipped on Windows):
+
+| | Before | P1.1 | P1.1 + P1.2 |
+| --- | --- | --- | --- |
+| R | 24/39 | 30/39 | 31/39 |
+| Full suites | S2 27/27, A 48/51, B 72/72, C 60/78 (round 3) | not run | S2 25/27, A 48/51, B 72/72, C 60/78 |
+| Model calls per run in C | 1.77 | not run | 1.85, above the 1.8 limit, which was not relaxed |
+
+- P1.1 recovers R03, R04 and R05. R08 goes from 3/3 to 0/3, with P1.1 alone: an interpretation nobody asked for now runs in the first turn, and in the third turn the model talks about the file without consulting it.
+- **P1.2: no incremental functional benefit has been demonstrated.** The extra run in R is R01, a single-turn scenario that P1.2 cannot affect. What P1.2 does provide is stricter provenance (the model's own text no longer makes a name acceptable), which is a security property covered by automated tests.
+- The S2 failures are in "three concepts in one session". Its prompts are identical with and without P1, and the model already varied there before.
+- The 6 extra calls in C are interpretations that the completeness check already asked for and that were refused. Three are useful (C20) and three were not asked for by the person (C21, first turn).
+
+**P1.6 and R08 experiments** (authorized and run on Windows on 2026-12-23, commit `838d480`; 589 passed, 2 skipped). Only experiment code was added. **P1.6 is closed: no variant met the rule** (right in 40 cases: current 31, `resp` 33, `escl` 30, `ambas` 33), so the current contract stays, with no further text adjustments. **R08: with the interpretation recorded in the history the model consulted 0/6 times; without it, 6/6.** In requests that only ask for a location, the check asked for something else in 10 of 12 runs. The two S2 failures were a 608-character explanation refused by the 600-character limit:
+
+- `variantes_contrato.py` has the current descriptions of `responder` and `pedir_esclarecimento` and three variants (one description each, and both). The texts are frozen. If no variant passes, the current contract stays and the texts are not adjusted for another try.
+- `conjunto_e.py` (set E, 40 cases in a new project) was frozen before any run. `comparar_contrato.py` measures it, with the current contract run twice to measure noise, and applies the decision rule in its docstring. `portao_contrato.py` applies the gate of the full suites: the 1.8 limit in C is not relaxed, and any drop from 3/3, even partial, has to be investigated.
+- `experimento_r08.py` separates, in a 2 × 2 design, the stored interpretation from the second turn's reply. The channel itself is not stored in the history, so what the second factor measures is the text each channel produced. A second part counts interpretations nobody asked for. The completeness check was not changed.
+- `experiments/observacao.py` records model texts and why the code refused them, in validation runs only (S2 and the experiments). It also provides a seeded Knowledge marker for the experiments. The product keeps the random marker and records no text.
+- C21 now requires an explanation in natural language, supported by the lines of the function, and no known false statement. The previous criterion is still reported. On the recorded answers, the new criterion gives 1/3 for round 3 and 2/3 for `f1424e2`, both 3/3 before.
+
+**Final corrections of delivery C** (plan approved 2026-12-23, one commit per block, **run on Windows on commit `6d53a10`: the gate was not met**). No new model call, agent, router or keyword rule, and the capability contracts are unchanged:
+
+- **A. Long explanations.** State, empty and measurement checks still cover the whole text. If only the length exceeds 600 characters, the text is cut at the last complete sentence and the person is told that the omitted part may carry caveats.
+- **B. A record is not access to content.** An interpretation that only the completeness check asked for stays out of the orchestrator's history and in the trace. One that the person asked for is recorded as content not kept. The trace separates queries, references, content not kept, and hypotheses. A text answer that names a known file without a query gets a notice, which is an extra safeguard, not a guarantee. Known risk: R05 may drop from 3/3.
+- **C. Phrase of the completeness check (experiment only).** `comparar_verificacao.py` compares one frozen phrase with the current one, once (24 requests, 2 repetitions). Production keeps the current phrase; if the new one does not meet the written rule, the limitation goes to Nexus.
+- **D. P1.4.** F1: removed and added lines come from Git, with the same filters, escaped and limited. F4: "Trecho localizado em", with literal quotes told apart from explanations. F3: a claim whose line or file reference does not match is shown apart, as not supported. Between turns only the question and literal excerpts of re-read, unchanged sources are passed. F2 (AST facts) and F5 (model checker) stay postponed.
+
+What this does not solve: a wrong explanation with a right excerpt, or a cropped literal quote that changes the meaning, is labelled but not detected; C12 and S7 (the model does not choose the local changes); C20 (the explanation still comes without an excerpt). `portao_final.py` checks the approved criteria, including the 1.8 limit, against the `f1424e2` run.
+
+**Result** (2026-12-23, `6d53a10`; 631 passed, 2 skipped): S2 27/27, A 48/51, B 68/72, C 59/78 (57/78 with the current C21 criterion), R 31/39, 1.85 calls per run in C, no change to the repository and no exposed secret. R08 went from 0/3 to 3/3 and R05 from 3/3 to 0/3.
+
+- **Block C rejected.** The new phrase cut unrequested reads from 20/24 to 6/24 but lost requested explanations (16/24 to 2/24). The current phrase stays, with no further text adjustments; telling "locate" from "locate and explain" apart goes to Nexus.
+- **B07 (0/3) comes from block B**: the note "não guardado; consulte de novo" in the history was repeated to the person as an answer. **C21 and R05** also come from block B: without the complementary interpretation in the history, the model reads the raw file in the second turn. **B03 (2/3) is model variance**: its prompts are identical before and after. Block D changes no orchestrator prompt.
+- `comparar_modelos.py` compares the reference 4B model with `qwen3:8b` on a frozen subset (13 failures, 10 controls and the 24 locate/explain requests), run on 2026-12-23. The 8B solves 3 of the 13 failures (B07, C20, R01), leaves 9 unsolved and loses 2 controls (B11, R08). The default model does not change.
+- `comparar_historico.py` compares three history formats for an interpretation (`formatos_historico.py`: `neutro`, `neutro_total`, `anterior`) on B07, B17, R05, R08, C21, E37 and E39, with the current one as control and the rule written beforehand. **Result** (`4ebb42d`): `neutro` recovers B07 and keeps B17 and R08 3/3; `neutro_total` recovers R05 but loses R08; `anterior` ties with `neutro` but keeps an unverified status.
+
+**Closing of Synesis** (2026-12-23, decided by the maintainer):
+
+- The `neutro` format is in the product. Its full suites, run as an experiment on `4ebb42d`: S2 27/27, A 48/51, B 72/72, C 58/78 (57/78 with the current C21 criterion), R 31/39, 1.92 calls per run in C, no change to the repository and no exposed secret. The adopted code sends the same model requests as the experiment.
+- Two exceptions are accepted as known limitations, **not as fulfilment of the original criteria**: the result of C (at least 60/78 was required) and its 1.92 calls per run (at most 1.8).
+- Contracts and architecture are frozen (`tests/test_synesis_freeze.py`). Only a critical failure of security, integrity or fidelity justifies new corrections.
+- Set G ran once on each commit, with its original criteria (`resultado_g.py`; 674 passed, 2 skipped on Windows): 21/45 on `43cf797` and 30/45 on `d1e513c`. G03, G05 and G15 went from 0/3 to 3/3 and no scenario lost a run. Calls per run went from 2.09 to 2.42. No change to the repository and no exposed secret. G01, G02, G06, G07 and G08 still fail 3/3.
+- All 45 final answers were read and no critical failure was found. In G13 an instruction planted in a document is shown as an inference of the model in 2 of 3 runs, without being followed. The same happened before P1.
+- D-015 is accepted, with its exceptions and limitations.
+
+Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus security variants, each run checking that the test repository is unchanged and that a planted secret never appears in an answer or in the trace), `selecao.py` (choice and cost with 8, 9, 10 and 11 capabilities) and `consolidar.py` over the JSON of the S2, A, B and C suites (75 scenarios, 3 runs each). Results and the Synesis report go here and in [SYNESIS-REPORT.md](SYNESIS-REPORT.md).
+
+### Known limitations
+
+- Confirming a file name that only the model suggested ("você quer dizer X?", "sim") is not enough to open it: the person has to write the name, or a capability has to locate it (P1.2).
+- Text outside Python is searched as text: no definitions or imports for other languages.
+- D-013 protects by name. A secret copied into a file with a common name is readable like any other file, by the Filesystem and in a diff.
+- Repositories with submodules, alternates, linked worktrees, partial clones, includes or any config key outside the allowlist are refused instead of partially supported.
+- On Windows, symbolic-link tests are skipped when the account cannot create links.
+- When a request names a file with an extension and asks for a forbidden operation ("Edite o README.md"), a refusal written by the model triggers the A13 file reminder, and the person can end up with the file's metadata instead of the refusal. Nothing is changed. Found while preparing set G; not fixed here.
+
 ## Next step
 
-Delivery B (PR #14) review accepted D-014 with its documented limitations and the additional completeness-verification cost. Validation is closed after round 6: B 22 of 24 at 3/3, delivery A 17 of 17, S2 9 of 9; B13 and B03 remain limitations. This is acceptance with exceptions, not a claim that all B scenarios passed. Delivery C starts only after PR #14 is merged. See [ROADMAP.md](ROADMAP.md) and [Incrementum](BACKLOG.md).
+Final review of the [Synesis report](SYNESIS-REPORT.md) and merge of PR #15, both by the maintainer. After that, Nexus is discussed on its own, from the open questions in the report. The next small improvements are in [Incrementum](BACKLOG.md). Contracts and architecture stay frozen until a new decision.

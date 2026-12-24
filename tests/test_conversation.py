@@ -2,7 +2,9 @@
 
 import pytest
 
-from agent import ANSWER, CLARIFY, CONCLUDE, FALLBACK_QUESTION, NOTHING_TO_REPEAT, REPEAT, Agent
+from agent import (
+    ANSWER, CLARIFY, CONCLUDE, FALLBACK_QUESTION, MAX_DIRECT_CHARS, NOTHING_TO_REPEAT, REPEAT, SHORTENED, Agent, shorten,
+)
 from test_agent import ScriptedClient, call, text_message, tool_message, spy_capabilities  # noqa: F401
 
 
@@ -119,7 +121,7 @@ def test_model_cannot_use_a_remembered_value_as_the_answer(spy_capabilities):
 
 
 @pytest.mark.parametrize(
-    "arguments", [{"texto": ""}, {"texto": 5}, {"texto": "x" * 700}, {"outro": "y"}, ["a"], "a", {"texto": "Tem 50% livre"}]
+    "arguments", [{"texto": ""}, {"texto": 5}, {"texto": "x" * 700 + " 50%"}, {"outro": "y"}, ["a"], "a", {"texto": "Tem 50% livre"}]
 )
 def test_invalid_direct_answers_become_the_default_question(spy_capabilities, arguments):
     result = Agent(ScriptedClient(tool_message(call(ANSWER, arguments)))).ask("O que é RAM?")
@@ -220,17 +222,18 @@ def test_measurement_in_the_answer_only_after_a_successful_query(spy_capabilitie
 
 
 def test_plain_text_conceptual_answers_are_shown_like_responder(spy_capabilities):
-    # o modelo real às vezes responde conceitos em texto simples, sem chamar `responder`
-    agent = Agent(
-        ScriptedClient(
-            text_message("Um SSD tem chips de memória flash e um controlador."),
-            text_message("RAM vem de memória de acesso aleatório."),
-            text_message("RAM é a memória de trabalho do computador."),
-        )
-    )
+    # o modelo real às vezes responde conceitos em texto simples, sem chamar `responder`: uma chamada, sem
+    # nova tentativa (na validação do P0, a nova tentativa mudou o histórico e o S2 regrediu)
+    answers = [
+        "Um SSD tem chips de memória flash e um controlador.",
+        "RAM vem de memória de acesso aleatório.",
+        "RAM é a memória de trabalho do computador.",
+    ]
+    agent = Agent(ScriptedClient(*[text_message(a) for a in answers]))
     for question in ["O que tem dentro de um SSD?", "Por que a RAM tem esse nome?", "O que é RAM?"]:
         result = agent.ask(question)
-        assert (result.kind, result.source) == ("answer", "model"), question
+        assert (result.kind, result.source, result.channel) == ("answer", "model", "texto_livre"), question
+        assert result.events == [] and result.model_calls == 1
     assert spy_capabilities == []
 
 
@@ -247,3 +250,38 @@ def test_plain_text_with_a_measurement_or_about_the_current_state_is_refused(spy
     result = Agent(ScriptedClient(text_message(text))).ask(request_text)
     assert (result.kind, result.text) == ("clarification", FALLBACK_QUESTION)
     assert spy_capabilities == []
+
+
+# ---------- explicação acima do limite de caracteres ----------
+
+LONG = "A RAM guarda os dados que os programas usam enquanto rodam. " * 12
+
+
+@pytest.mark.parametrize("message, channel", [(explain(LONG), "responder"), (text_message(LONG), "texto_livre")])
+def test_long_explanation_is_shortened_with_notice_and_not_refused(spy_capabilities, message, channel):
+    agent = Agent(ScriptedClient(message))
+    result = agent.ask("Por que a RAM tem esse nome?")
+    body, notice = result.text.rsplit("\n", 1)
+    assert (result.kind, result.channel, notice, result.model_calls) == ("answer", channel, SHORTENED, 1)
+    assert len(body) <= MAX_DIRECT_CHARS and body.endswith("rodam.") and LONG.startswith(body)
+    assert agent.history[-1][-1]["content"] == body  # o aviso é para a pessoa, não para o modelo imitar
+    assert [e["tipo"] for e in result.events] == ["resposta_encurtada"]
+
+
+@pytest.mark.parametrize("request_, text", [
+    ("O que é RAM?", LONG + "Você tem 8 GB."),  # a medida está na parte que seria cortada
+    ("Quanta RAM estou usando?", LONG),  # estado atual: só uma consulta responde
+])
+def test_the_checks_cover_the_whole_text_before_the_cut(spy_capabilities, request_, text):
+    result = Agent(ScriptedClient(explain(text))).ask(request_)
+    assert (result.kind, result.text) == ("clarification", FALLBACK_QUESTION)
+
+
+def test_shorten_cuts_only_where_it_is_safe():
+    exact = "a" * MAX_DIRECT_CHARS
+    assert shorten(exact) == exact
+    assert shorten("Uma frase inteira aqui. Outra frase que passa do limite.", 40) == "Uma frase inteira aqui."
+    listed = shorten("Há três tipos de memória:\n1. Volátil\n2. Permanente e mais lenta", 40)
+    assert listed == "Há três tipos de memória:\n1. Volátil"  # nem depois dos dois-pontos nem em "2."
+    assert shorten("Sim. " + "palavra " * 20, 60) == "Sim. " + "palavra " * 5 + "palavra…"  # não sobra só "Sim."
+    assert shorten("x" * 700) == "x" * (MAX_DIRECT_CHARS - 1) + "…"

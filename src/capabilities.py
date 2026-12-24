@@ -8,8 +8,12 @@ O modelo só vê o que está aqui e o executor só roda o que está aqui. Cada e
 - `returns`: contrato de saída (campos do dict devolvido pela função).
 - `read_only`: restrição de execução; o executor só roda capacidades somente leitura.
 - `validate` (opcional): regra de domínio verificada pelo executor antes de executar.
-- `grounded` (opcional): argumentos cujo valor precisa ter aparecido na conversa (o agente pede
-  esclarecimento em vez de aceitar um nome inventado pelo modelo).
+- `grounded` (opcional): argumentos cujo valor precisa ter procedência: a pessoa o escreveu na conversa ou uma
+  capacidade o localizou (o agente pede esclarecimento em vez de aceitar um nome inventado pelo modelo). É um dict
+  {argumento: tipo}, com os tipos de `references.py`; com o tipo None o valor é conferido, mas nunca completado.
+- `references` (opcional): função que extrai do resultado as referências estruturadas (arquivos, pastas e símbolos
+  localizados). Só para capacidades determinísticas e só de campos preenchidos pelo Filesystem ou pelo Git: nunca
+  de conteúdo, de texto do modelo, de valores declarados em manifestos nem de mensagens de commit.
 - `function`: a coleta, que devolve dados estruturados.
 - `render`: o texto mostrado à pessoa, montado pelo código a partir do resultado.
 - `summarize` (opcional): a versão compacta do resultado que fica no histórico da sessão.
@@ -17,8 +21,19 @@ O modelo só vê o que está aqui e o executor só roda o que está aqui. Cada e
   quando o modelo quer responder sem consultá-lo (a existência nunca é inferida do nome).
 - `services` (opcional): recursos que o agente fornece pelo executor (o cliente do modelo e a memória de
   acompanhamento da sessão); o modelo nunca os passa como argumento.
-- `reads_content` (opcional): a capacidade lê o conteúdo de arquivos. Se um pedido cita um arquivo e só
-  rodaram capacidades de arquivos sem essa marca, o agente faz a verificação de completude.
+- `locates` (opcional): a capacidade localiza ou descreve arquivos, pastas ou código sem ler nem interpretar o
+  conteúdo. Se um pedido cita um arquivo e só rodaram capacidades com essa marca, o agente faz a verificação de
+  completude (o pedido pode ser "encontre X e explique").
+- `describes` (opcional): a capacidade descreve um projeto ou um repositório pela estrutura, pelos manifestos ou
+  pelos metadados do Git, sem ler nem interpretar o conteúdo dos documentos (analisar_projeto, consultar_git).
+  Para a verificação de completude ela conta como `locates`; as duas marcas ficam separadas porque a finalidade
+  é outra (descrever não é localizar), e nenhuma delas presume que o pedido também quer interpretação.
+- `target` (opcional): o argumento que nomeia o recurso sobre o qual o pedido fala (o símbolo procurado, o arquivo
+  consultado), e não o escopo da busca (a pasta). Se o valor desse argumento aparece no próprio pedido e só rodaram
+  capacidades `locates`/`describes`, a verificação de completude confere se falta alguma parte (por exemplo,
+  "localize a classe X e explique"), como já acontece quando o pedido cita um arquivo pelo nome.
+- `reads_content` (opcional): a capacidade lê o conteúdo de arquivos; na verificação disparada porque nada leu o
+  conteúdo, só essas capacidades (e `concluir`) são oferecidas.
 - `max_per_request` e `limit_message` (opcionais): quantas vezes a capacidade roda por pedido.
 - `followup` (opcional): versão compacta do resultado repassada só à próxima execução da mesma capacidade
   (nunca ao modelo orquestrador).
@@ -29,14 +44,19 @@ Adicionar uma capacidade é adicionar uma entrada aqui; o agente e o executor n�
 import os
 
 import filesystem as fs
+import code_nav
+import git_local
 import knowledge
+import project
 from diagnostics import disk_info, memory_info
 from execution import RejectedCall
+from references import ANY, FILE, FOLDER, SYMBOL, Reference, under
 
 DOMAINS = {
     "diagnostico": "diagnóstico do computador (memória RAM e espaço em disco)",
     "arquivos": "arquivos e pastas, somente leitura, dentro das pastas autorizadas",
     "conhecimento": "interpretação do conteúdo de documentos de texto e Markdown (resumir, explicar, comparar)",
+    "desenvolvimento": "projetos de software locais, somente leitura (estrutura, manifestos, Git e código)",
 }
 
 
@@ -147,6 +167,53 @@ def _summarize_read(result):
     return {key: value for key, value in result.items() if key != "conteudo"}
 
 
+# ---------- referências estruturadas (só nomes vindos do Filesystem, do Git e da varredura do código) ----------
+
+def _refer_listing(result):
+    items = result["itens"]
+    folders = [i["nome"] for i in items if i["tipo"] == "pasta"]
+    return [
+        Reference(FOLDER, result["pasta"]),
+        *under(result["pasta"], folders, FOLDER),
+        *under(result["pasta"], [i["nome"] for i in items if i["tipo"] == "arquivo"]),
+    ]
+
+
+def _refer_found(key):
+    return lambda result: [Reference(FOLDER, result["pasta"]), *under(result["pasta"], [i["caminho"] for i in result[key]])]
+
+
+def _refer_info(result):
+    return [Reference(FOLDER if result["tipo"] == "pasta" else FILE, result["caminho"])]
+
+
+def _refer_read(result):
+    return [Reference(FILE, result["caminho"])]
+
+
+def _refer_project(result):
+    detected = [e["item"] for key in ("pontos_entrada_detectados", "pontos_entrada_provaveis") for e in result[key]]
+    documents = [name for name in result["documentacao"]["arquivos"] if not name.endswith("/")]
+    return [
+        Reference(FOLDER, result["pasta"]),
+        *under(result["pasta"], [m["arquivo"] for m in result["manifestos"]] + detected + documents),
+    ]
+
+
+def _refer_git(result):
+    changed = [i["caminho"] for key in ("staged", "unstaged") for i in result.get(key) or []]
+    asked = [result["arquivo"]] if result.get("arquivo") else []
+    return [Reference(FOLDER, result["raiz"]), *under(result["raiz"], asked + changed + list(result.get("nao_rastreados") or []))]
+
+
+def _refer_code(result):
+    folder = result["pasta"]
+    defined = [r.name for r in under(folder, dict.fromkeys(d["arquivo"] for d in result["definicoes"]))]
+    others = [i["arquivo"] for key in ("importacoes", "usos", "ocorrencias_textuais") for i in result[key]]
+    symbol = [Reference(SYMBOL, result["simbolo"], files=tuple(defined))] if result["total"] else []
+    return [*symbol, *(Reference(FILE, path) for path in defined), *under(folder, others), Reference(FOLDER, folder)]
+
+
 _FOLDER = {"type": "string", "description": "Pasta, como a pessoa disse ou como apareceu na conversa. Omita para a pasta atual."}
 _FILE = {"type": "string", "description": "Nome ou caminho do arquivo, como a pessoa disse ou como apareceu na conversa."}
 
@@ -188,8 +255,10 @@ CAPABILITIES = {
         "parameters": {"type": "object", "properties": {"caminho": _FOLDER}, "required": []},
         "returns": "pasta, itens[nome, tipo, tamanho_bytes], total, ocultos, truncado",
         "read_only": True,
+        "locates": True,
         "validate": fs.check_folder,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": FOLDER},
+        "references": _refer_listing,
         "function": fs.list_folder,
         "render": _render_list,
         "summarize": _summarize_list,
@@ -210,8 +279,10 @@ CAPABILITIES = {
         },
         "returns": "pasta, padrao, encontrados[caminho, tamanho_bytes], total, truncado, limite_atingido",
         "read_only": True,
+        "locates": True,
         "validate": fs.check_search,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": FOLDER},
+        "references": _refer_found("encontrados"),
         "function": fs.search_files,
         "render": _render_search,
     },
@@ -231,8 +302,10 @@ CAPABILITIES = {
         },
         "returns": "pasta, arquivos[caminho, tamanho_bytes], analisados, limite_atingido",
         "read_only": True,
+        "locates": True,
         "validate": fs.check_top,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": FOLDER},
+        "references": _refer_found("arquivos"),
         "function": fs.largest_files,
         "render": _render_largest,
     },
@@ -242,8 +315,11 @@ CAPABILITIES = {
         "parameters": {"type": "object", "properties": {"caminho": _FILE}, "required": ["caminho"]},
         "returns": "caminho, nome, tipo, modificado_em, tamanho_bytes, extensao, texto (ou itens, para pasta)",
         "read_only": True,
+        "locates": True,
         "validate": fs.check_any,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": ANY},
+        "references": _refer_info,
+        "target": "caminho",
         "checks_references": True,
         "function": fs.file_info,
         "render": _render_info,
@@ -258,7 +334,8 @@ CAPABILITIES = {
         "returns": "caminho, nome, tamanho_bytes, linhas, conteudo, truncado",
         "read_only": True,
         "validate": fs.check_file,
-        "grounded": ("caminho",),
+        "grounded": {"caminho": FILE},
+        "references": _refer_read,
         "reads_content": True,
         "function": fs.read_file,
         "render": _render_read,
@@ -267,9 +344,10 @@ CAPABILITIES = {
     "interpretar_documentos": {
         "domain": "conhecimento",
         "description": (
-            f"Lê até {knowledge.MAX_DOCUMENTS} documentos de texto ou Markdown e responde sobre o conteúdo deles. "
+            f"Lê até {knowledge.MAX_DOCUMENTS} documentos de texto, Markdown ou código e responde sobre o conteúdo deles. "
             "Use quando a pessoa pede para resumir, explicar, interpretar, analisar ou comparar documentos, ou "
-            "pergunta algo que está escrito neles (propósito, decisões, objetivos, pendências, motivos)."
+            "pergunta algo que está escrito neles (propósito, decisões, objetivos, pendências, motivos). Também "
+            "explica uma função ou classe (simbolo) e as alterações locais ainda não commitadas (alteracoes)."
         ),
         "parameters": {
             "type": "object",
@@ -278,21 +356,30 @@ CAPABILITIES = {
                     "type": "array",
                     "items": {"type": "string"},
                     "description": (
-                        f"Nomes ou caminhos dos documentos (1 a {knowledge.MAX_DOCUMENTS}), como a pessoa disse "
+                        f"Nomes ou caminhos dos documentos (até {knowledge.MAX_DOCUMENTS}), como a pessoa disse "
                         "ou como apareceram na conversa."
                     ),
                 },
-                "pergunta": {"type": "string", "description": "O que a pessoa quer saber dos documentos, nas palavras dela."},
+                "pergunta": {"type": "string", "description": "O que a pessoa quer saber, nas palavras dela."},
+                "simbolo": {
+                    "type": "string",
+                    "description": "Opcional: função ou classe a explicar; sem documentos, o Ingenium encontra o arquivo.",
+                },
+                "alteracoes": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Opcional: arquivos cujas alterações locais explicar; [\"*\"] para todas.",
+                },
             },
-            "required": ["documentos", "pergunta"],
+            "required": ["pergunta"],
         },
         "returns": (
-            "documentos[rotulo, linhas_total, enviadas, parcial], pergunta, situacao, "
-            "fatos[texto, documento, linhas, trecho], inferencias, descartadas, metricas"
+            "documentos[rotulo, tipo, linhas_total, enviadas, parcial], pergunta, situacao, "
+            "fatos[texto, documento, linhas, trecho, alteracao], inferencias, descartadas, metricas"
         ),
         "read_only": True,
         "validate": knowledge.check_request,
-        "grounded": ("documentos",),
+        "grounded": {"documentos": FILE, "simbolo": SYMBOL, "alteracoes": None},
         "reads_content": True,
         "services": ("modelo", "memoria"),
         "max_per_request": 1,
@@ -304,5 +391,82 @@ CAPABILITIES = {
         "render": knowledge.render,
         "summarize": knowledge.summarize,
         "followup": knowledge.followup,
+    },
+    "analisar_projeto": {
+        "domain": "desenvolvimento",
+        "description": (
+            "Analisa o projeto de software da pasta atual (ou da pasta indicada) pelos manifestos e pela estrutura: "
+            "tipo de projeto, dependências e versão declaradas, comandos e scripts declarados, linguagens, pontos de "
+            "entrada, testes e documentação. Não executa nada."
+        ),
+        "parameters": {"type": "object", "properties": {"caminho": _FOLDER}, "required": []},
+        "returns": (
+            "pasta, reconhecido, manifestos[arquivo, ecossistema, producao, desenvolvimento, comandos, "
+            "pontos_entrada, versao_linguagem], linguagens, pontos_entrada_detectados, testes, documentacao, estrutura"
+        ),
+        "read_only": True,
+        "validate": fs.check_folder,
+        "grounded": {"caminho": FOLDER},
+        "references": _refer_project,
+        "describes": True,
+        "function": project.analyze,
+        "render": project.render,
+        "summarize": project.summarize,
+    },
+    "consultar_git": {
+        "domain": "desenvolvimento",
+        "description": (
+            "Consulta o repositório Git local da pasta atual (ou indicada), somente leitura. consulta: 'branch' "
+            "(branch e commit atuais), 'estado' (arquivos modificados, preparados para commit e não rastreados), "
+            "'commits' (últimos commits) ou 'alteracoes' (linhas adicionadas e removidas por arquivo)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "consulta": {"type": "string", "enum": ["branch", "estado", "commits", "alteracoes"]},
+                "quantidade": {
+                    "type": "integer",
+                    "description": f"Só para commits: quantos (1 a {git_local.MAX_COMMITS}). Padrão {git_local.DEFAULT_COMMITS}.",
+                },
+                "arquivo": {"type": "string", "description": "Opcional, para commits ou alteracoes de um arquivo citado."},
+                "caminho": _FOLDER,
+            },
+            "required": ["consulta"],
+        },
+        "returns": "consulta, raiz, branch[head, oid, upstream], staged, unstaged, nao_rastreados, commits, protegidos_omitidos",
+        "read_only": True,
+        "validate": git_local.check_query,
+        "grounded": {"caminho": FOLDER, "arquivo": FILE},
+        "references": _refer_git,
+        "describes": True,
+        "target": "arquivo",
+        "function": git_local.query,
+        "render": git_local.render,
+        "summarize": git_local.summarize,
+    },
+    "localizar_codigo": {
+        "domain": "desenvolvimento",
+        "description": (
+            "Procura um nome no código-fonte da pasta atual (ou indicada): onde a função, classe, constante ou módulo "
+            "é definido, quais arquivos o importam e onde ele é usado, com arquivo e linha. Não explica o código."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "simbolo": {"type": "string", "description": "Nome da função, classe, constante ou módulo, como a pessoa disse."},
+                "caminho": _FOLDER,
+            },
+            "required": ["simbolo"],
+        },
+        "returns": "pasta, simbolo, definicoes, importacoes, usos, ocorrencias_textuais[arquivo, linha], totais, truncado",
+        "read_only": True,
+        "locates": True,
+        "validate": code_nav.check_symbol,
+        "grounded": {"simbolo": SYMBOL, "caminho": FOLDER},
+        "references": _refer_code,
+        "target": "simbolo",
+        "function": code_nav.locate,
+        "render": code_nav.render,
+        "summarize": code_nav.summarize,
     },
 }

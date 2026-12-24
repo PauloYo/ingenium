@@ -5,18 +5,23 @@ Uso (a partir da raiz do repositório):
 
 Cada cenário usa uma sessão nova (`Agent` novo). Conta as consultas feitas por capacidade
 pelo registro do executor e imprime uma tabela em Markdown; sai com código 1 se algum falhar.
-Só biblioteca padrão + código de src/.
+Grava em experiments/s2_conversa/resultados/ um JSON com as chamadas ao modelo por papel de cada
+execução (S3 Entrega C: taxa de disparo da verificação de completude em todas as suítes).
+Desde 2026-12-23 o JSON traz também, por turno, o texto do modelo e o motivo quando o código o recusa. São pedidos
+fixos desta validação; o produto não grava textos. Só biblioteca padrão + código de src/.
 """
 
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[2] / "src"), str(Path(__file__).resolve().parents[1])]
 
 from agent import Agent  # noqa: E402
 from model_client import OllamaClient  # noqa: E402
+from observacao import observar  # noqa: E402
 
 
 def consultas(result):
@@ -96,20 +101,40 @@ def main():
     parser.add_argument("--repeticoes", type=int, default=3)
     args = parser.parse_args()
     client = OllamaClient(model=args.modelo)
-    print(f"Modelo: {client.model}\n")
+    inicio = time.perf_counter()
+    client.chat([{"role": "user", "content": "ok"}], [], options={"num_predict": 1})
+    client.usage.pop()  # aquecimento: separa o carregamento inicial do modelo da latência dos cenários
+    aquecimento = round(time.perf_counter() - inicio, 2)
+    print(f"Modelo: {client.model} (aquecimento {aquecimento} s)\n")
     print("| Cenário | Passou | Tempo mediano | Última resposta |\n| --- | --- | --- | --- |")
     falhou = False
+    bruto = []
     for nome, funcao in CENARIOS:
         passou, tempos, texto = 0, [], ""
         for _ in range(args.repeticoes):
             inicio = time.time()
-            result, ok, _ = funcao(Agent(client))
+            antes = len(client.usage)
+            ag = Agent(client)
+            turnos = observar(ag)
+            result, ok, _ = funcao(ag)
             tempos.append(time.time() - inicio)
             passou += ok
             texto = result.text.replace("|", "/").replace("\n", " ")
+            uso = client.usage[antes:]
+            bruto.append(
+                {"cenario": nome, "ok": bool(ok), "segundos": round(tempos[-1], 2), "papeis": list(ag.call_roles),
+                 "canal": result.channel, "eventos": [e["tipo"] for e in result.events],
+                 "tokens_entrada": [u.get("tokens_entrada") for u in uso],
+                 "tokens_saida": [u.get("tokens_saida") for u in uso], "turnos": turnos}
+            )
         falhou |= passou != args.repeticoes
         tempos.sort()
         print(f"| {nome} | {passou}/{args.repeticoes} | {tempos[len(tempos) // 2]:.1f} s | {texto} |")
+    destino = Path(__file__).resolve().parent / "resultados"
+    destino.mkdir(parents=True, exist_ok=True)
+    arquivo = destino / f"{time.strftime('%Y%m%d-%H%M%S')}-{client.model.replace(':', '_')}.json"
+    arquivo.write_text(json.dumps({"modelo": client.model, "aquecimento_s": aquecimento, "execucoes": bruto}, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\nJSON bruto: {arquivo}")
     sys.exit(1 if falhou else 0)
 
 

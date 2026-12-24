@@ -40,9 +40,15 @@ Comandos recebem só o nome digitado, a não ser que sejam registrados com `@com
 
 ## Adicionar uma capacidade ao agente
 
-O agente do `ask` só pede o que está no registro de capacidades, `src/capabilities.py` (diferente do registro de comandos da CLI). Para uma capacidade nova, escreva a função que devolve um dict (por exemplo em `src/diagnostics.py` ou `src/filesystem.py`) e adicione uma entrada em `CAPABILITIES` com `domain`, `description`, `parameters` (esquema JSON da entrada), `returns`, `read_only: True`, `function` e `render` (o texto mostrado à pessoa). Use `validate` para regras que o esquema não expressa, `grounded` para argumentos que nomeiam arquivos ou pastas e `summarize` quando o resultado for grande para o histórico. O agente e o executor não mudam. Inclua testes com modelo simulado, como em `tests/test_orchestration.py`.
+O agente do `ask` só pede o que está no registro de capacidades, `src/capabilities.py` (diferente do registro de comandos da CLI). Para uma capacidade nova, escreva a função que devolve um dict (por exemplo em `src/diagnostics.py` ou `src/filesystem.py`) e adicione uma entrada em `CAPABILITIES` com `domain`, `description`, `parameters` (esquema JSON da entrada), `returns`, `read_only: True`, `function` e `render` (o texto mostrado à pessoa). Use `validate` para regras que o esquema não expressa, `grounded` (um dict {argumento: tipo}, com os tipos de `src/references.py`) para argumentos que nomeiam arquivos, pastas ou símbolos e `summarize` quando o resultado for grande para o histórico. O agente e o executor não mudam. Inclua testes com modelo simulado, como em `tests/test_orchestration.py`.
 
 Campos opcionais para capacidades que dependem do modelo (como `interpretar_documentos`, da Knowledge): `services` (recursos que o agente fornece pelo executor, por exemplo `modelo`; o modelo orquestrador nunca os passa como argumento), `max_per_request` e `limit_message` (quantas vezes roda por pedido) e `followup` (resumo repassado só à próxima execução da mesma capacidade). Uma capacidade que lê arquivos usa a interface do Filesystem (`read_text`, `check_file`), nunca `open` direto. Se ela chama o modelo, a chamada é isolada (sem ferramentas e sem o histórico) e o `summarize` não pode levar conteúdo de documento nem texto do modelo ao histórico.
+
+Se a capacidade é determinística e localiza arquivos, pastas ou símbolos, declare `references`: uma função que os extrai do resultado, só de campos preenchidos pelo Filesystem ou pelo Git, nunca de conteúdo, texto de modelo, manifestos ou mensagens de commit. Uma referência dá procedência e endereço a um nome, mas não autoriza nada.
+
+Outros campos do registro: `locates: True` marca capacidades que só localizam ou inspecionam metadados de arquivos (`listar_pasta`, `buscar_arquivos`, `maiores_arquivos`, `info_arquivo`, `localizar_codigo`); `describes: True` marca as que descrevem um projeto ou repositório pela estrutura, manifestos ou metadados do Git, sem ler documentos (`analisar_projeto`, `consultar_git`); `target` nomeia o argumento que identifica o recurso do pedido (o símbolo, o arquivo), e não o escopo (a pasta). Quando só rodaram capacidades `locates`/`describes` e o pedido cita um arquivo pelo nome ou o valor do `target`, o agente faz a verificação de completude, que pode concluir sem rodar mais nada. `reads_content: True` marca as que leem conteúdo. Parâmetros de texto com valores fixos usam `enum` no esquema; o executor recusa valores fora da lista. Para percorrer uma pasta autorizada, use `filesystem.walk_files`; para ler, `filesystem.read_text`.
+
+O Git só é chamado por `src/git_local.py` (`Repository.run`), que inspeciona o `.git`, usa o executável confiável, o ambiente mínimo e os limites de tempo e saída. Não chame `subprocess` com `git` em outro módulo, não passe `safe.directory` e não amplie a lista de configurações aceitas sem um teste com canário em `tests/test_git_local.py` provando que nada executa. Nenhuma capacidade pode escrever, buscar no remoto, executar código do projeto ou rodar testes.
 
 As capacidades de arquivos só leem dentro das pastas autorizadas: a pasta onde o Ingenium foi iniciado ou as definidas em `INGENIUM_FS_ROOTS` (separadas por `;` no Windows). Veja a D-013 em [DECISIONS.md](docs/DECISIONS.md).
 
@@ -79,6 +85,21 @@ uv run --locked python experiments/s3_filesystem/validar.py --repeticoes 3
 uv run --locked python experiments/s3_knowledge/validar.py --repeticoes 3
 uv run --locked python experiments/s3_knowledge/validar.py --calibrar
 uv run --locked python experiments/s3_knowledge/selecao.py
+uv run --locked python experiments/s3_developer/validar.py --repeticoes 3
+uv run --locked python experiments/s3_developer/validar.py --repeticoes 3 --conjunto h
+uv run --locked python experiments/s3_developer/selecao.py
+uv run --locked python experiments/s3_developer/consolidar.py "experiments/*/resultados/*.json"
+```
+
+`experiments/s3_developer/selecao.py --offline` mede só o tamanho dos contratos das ferramentas (8, 9, 10 e 11 capacidades), sem chamar o modelo. O `validar.py` da Entrega C cria um repositório Git de teste numa pasta temporária, confere depois de cada execução que nada nele mudou e que um segredo plantado não aparece em nenhuma resposta nem no `rastro`. Rode os testes com o Git do sistema, sem wrappers no `PATH`, para que os canários de segurança tenham sentido.
+
+O `--conjunto g` é o segundo conjunto de generalização, congelado antes do P1. Ele foi rodado na validação final da Synesis (2026-12-23), uma vez no commit anterior ao P1 (`43cf797`) e uma no commit final, e `resultado_g.py` compara os dois. Não é mais inédito: uma nova medição de generalização exige outro conjunto. Nada pode ser ajustado a partir dele. O `--conjunto r` mede composição e contexto (P1.1 e P1.2), também congelado. Os conjuntos H, G, N e R não mudam; `tests/test_validation_criteria.py` guarda o hash de H e G, `tests/test_knowledge_modes.py` o do N e `tests/test_references.py` o do R.
+
+Para comparar contratos da Knowledge sem mudar `src/`, `comparar_modos.py` mede a escolha e os argumentos, e `variantes_knowledge.py` roda uma suíte existente com uma variante:
+
+```powershell
+uv run --locked python experiments/s3_developer/comparar_modos.py --repeticoes 3
+uv run --locked python experiments/s3_developer/variantes_knowledge.py split experiments/s3_developer/validar.py --repeticoes 3
 ```
 
 Cada script imprime uma tabela em Markdown, grava o JSON bruto em `resultados/` (fora do controle de versão) e sai com código 1 se algum cenário de aceite falhar. Cenários marcados como observação medem limites conhecidos e não contam para o aceite.

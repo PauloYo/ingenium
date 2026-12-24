@@ -133,7 +133,7 @@ def test_clarification_wins_over_capability_in_same_message(spy_capabilities):
 def test_model_text_with_numbers_never_reaches_the_person(spy_capabilities):
     client = ScriptedClient(text_message("Você tem 50 GB livres?"))
     result = Agent(client).ask("Quanto ainda tenho livre?")
-    assert result.text == FALLBACK_QUESTION and spy_capabilities == []
+    assert result.text == FALLBACK_QUESTION and spy_capabilities == [] and len(client.calls) == 1
 
 
 def test_total_only_or_wrong_unit_in_model_text_is_ignored(spy_capabilities):
