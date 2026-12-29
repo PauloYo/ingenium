@@ -5,7 +5,7 @@
  "environment": {
   "python": "3.14.6 (main, Jul 18 2026, 17:01:31) [Clang 22.1.3 ]",
   "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
-  "commit": "a589291ae408d59cf242fec5bc1f24dc09e6cdc1",
+  "commit": "29b9f3535bd4c96cc5e205067465fcfa74e1765b",
   "base_commit_A": "43f5af8b81b8efd1dc5495095d34aca6f9d005af",
   "worktree_dirty": false,
   "reference_environment": "Windows, Python 3.14.10, uv 0.13.7 (docs/DECISIONS.md D-006)",
@@ -13,7 +13,7 @@
  },
  "b_tests": {
   "tests_run": 84,
-  "summary": "84 passed in 0.87s",
+  "summary": "84 passed in 0.89s",
   "problems": [],
   "ok": true
  },
@@ -309,6 +309,10 @@
    "experiments/nexus/graph_management/__main__.py",
    "experiments/nexus/graph_management/cli.py",
    "experiments/nexus/graph_management/management.py",
+   "experiments/nexus/graph_management/results/benchmark-compare-20261229-144537.json",
+   "experiments/nexus/graph_management/results/benchmark-compare-20261229-144537.md",
+   "experiments/nexus/graph_management/results/validation-20261229-144537.json",
+   "experiments/nexus/graph_management/results/validation-20261229-144537.md",
    "experiments/nexus/graph_management/tests/conftest.py",
    "experiments/nexus/graph_management/tests/management_helpers.py",
    "experiments/nexus/graph_management/tests/test_management_basic.py",
@@ -332,8 +336,8 @@
   "baseline_commit": "43f5af8b81b8efd1dc5495095d34aca6f9d005af",
   "baseline": {
    "command": "/home/user/venv/bin/python -m pytest -q -p no:cacheprovider tests -rs",
-   "cwd": "/tmp/ingenium-baseline-A-hzv16n9n/wt",
-   "summary": "674 passed, 2 skipped in 87.98s (0:01:27)",
+   "cwd": "/tmp/ingenium-baseline-A-p4qtmoaq/wt",
+   "summary": "674 passed, 2 skipped in 87.66s (0:01:27)",
    "counts": {
     "passed": 674,
     "skipped": 2
@@ -348,7 +352,7 @@
   "current": {
    "command": "/home/user/venv/bin/python -m pytest -q -p no:cacheprovider tests -rs",
    "cwd": "/home/user/ingenium",
-   "summary": "674 passed, 2 skipped in 85.95s (0:01:25)",
+   "summary": "674 passed, 2 skipped in 86.01s (0:01:26)",
    "counts": {
     "passed": 674,
     "skipped": 2
@@ -365,7 +369,7 @@
   "ok": true
  },
  "benchmark": {
-  "files": "benchmark-compare-20261229-144537.json/.md",
+  "files": "benchmark-compare-20261229-144903.json/.md",
   "rounds": 3,
   "problems": [],
   "ok": true
