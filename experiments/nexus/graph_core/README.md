@@ -91,8 +91,8 @@ O(d log d) pela ordenação determinista. `nodes()`: O(n log n). `edges()`: O(e 
 Ambiente de referência: Python 3.14, `uv sync` (D-006). A partir da raiz do repositório:
 
 ```
-python -m pytest experiments/nexus/graph_core/tests            # testes A01–A12
-python experiments/nexus/graph_core/validate.py                # A01–A14 + regressão + benchmark
+python -m pytest experiments/nexus/graph_core/tests            # testes A01–A12 (28)
+python experiments/nexus/graph_core/validate.py                # A01–A14 + regressão (base medida em origin/main) + benchmark
 python experiments/nexus/graph_core/benchmark.py [diretório]   # só o benchmark A14
 ```
 
