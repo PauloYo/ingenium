@@ -4,6 +4,7 @@ import ast
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 PKG = Path(__file__).resolve().parents[1]
@@ -16,11 +17,13 @@ CORE_MODULES = ["__init__.py", "errors.py", "graph.py", "fixture.py"]
 # qualquer evento de rede, subprocesso, exec/compile, import ou acesso a arquivo durante
 # o uso completo do núcleo com referências "aparentemente executáveis".
 PROBE = r"""
-import json, sys, tempfile, os
+import json, sys, os
 sys.path.insert(0, sys.argv[1])
 import graph_core
 from graph_core.fixture import build_catalog_graph
-sentinel = os.path.join(tempfile.gettempdir(), "graph_core_sentinel_" + str(os.getpid()))
+# Nome RELATIVO e curto: o processo roda num diretório temporário próprio (cwd), então o
+# comprimento da referência não depende do caminho do temporário (no Windows ele é longo).
+sentinel = "sentinel.flag"
 events = []
 WATCH = ("socket.", "subprocess.", "os.system", "os.exec", "os.spawn", "os.fork", "os.posix_spawn",
          "exec", "compile", "import", "open", "os.remove", "os.rename", "os.mkdir", "os.listdir",
@@ -62,7 +65,9 @@ def test_a12_core_imports_only_pure_stdlib():
 
 
 def test_a12_runtime_probe_no_network_exec_fs_or_production_modules():
-    out = subprocess.run([sys.executable, "-I", "-c", PROBE, str(ROOT)], capture_output=True, text=True, timeout=60)
+    with tempfile.TemporaryDirectory() as workdir:
+        out = subprocess.run([sys.executable, "-I", "-c", PROBE, str(ROOT)], capture_output=True, text=True,
+                             timeout=60, cwd=workdir)
     assert out.returncode == 0, out.stderr
     result = json.loads(out.stdout)
     assert result["events"] == [], result["events"]

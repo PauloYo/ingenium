@@ -176,7 +176,7 @@ def environment() -> dict:
             return subprocess.run(["git", *args], capture_output=True, text=True, timeout=10,
                                   cwd=Path(__file__).resolve().parent).stdout.strip()
         except Exception:  # noqa: BLE001 - informativo
-            return ""
+            return "unavailable"
     src = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()[:16]
            for p in sorted(Path(__file__).resolve().parent.glob("*.py"))}
     return {"python": sys.version, "implementation": platform.python_implementation(),

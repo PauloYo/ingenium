@@ -37,6 +37,19 @@ def test_a09_invalid_values_rejected_without_change():
     assert snapshot(g) == before and g.get_activation("act", NODE) == 0.5
 
 
+def test_a09_huge_integers_rejected_as_invalid_input():
+    # Antes da correção REV-A02 estes levantavam OverflowError (int não cabe em float).
+    g = build_catalog_graph()
+    g.set_activation("act", NODE, 0.5)
+    before = snapshot(g)
+    for bad in [10**400, -(10**400), 2**1024, -(2**1024), 10**10000, 2**63, -(2**63), 2, -1]:
+        with pytest.raises(InvalidInputError):
+            g.set_activation("act", NODE, bad)
+    assert snapshot(g) == before
+    for ok in (0, 1):  # limites inteiros continuam válidos
+        g.set_activation("act", NODE, ok)
+
+
 def test_a09_invalid_activity_id_rejected():
     g = build_catalog_graph()
     for bad in ["", "a b", None, 3, "x" * 65]:

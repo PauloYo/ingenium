@@ -134,13 +134,19 @@ def _copy_metadata(metadata: object) -> Mapping[str, str]:
 
 def _check_intensity(value: object) -> float:
     # bool é subclasse de int: recusado de forma explícita. Só int/float exatos.
-    if type(value) not in (int, float):
-        raise InvalidInputError(f"intensidade deve ser int ou float, recebido {type(value).__name__}")
-    if not math.isfinite(value):
-        raise InvalidInputError("intensidade deve ser finita")
-    if not 0 <= value <= 1:
-        raise InvalidInputError(f"intensidade fora de [0, 1]: {value}")
-    return float(value)
+    if type(value) is int:
+        # Comparação inteira exata: evita converter para float (um int enorme, positivo ou
+        # negativo, levantaria OverflowError em math.isfinite em vez de InvalidInputError).
+        if not 0 <= value <= 1:
+            raise InvalidInputError("intensidade fora de [0, 1]")
+        return float(value)
+    if type(value) is float:
+        if not math.isfinite(value):
+            raise InvalidInputError("intensidade deve ser finita")
+        if not 0.0 <= value <= 1.0:
+            raise InvalidInputError(f"intensidade fora de [0, 1]: {value}")
+        return value
+    raise InvalidInputError(f"intensidade deve ser int ou float, recebido {type(value).__name__}")
 
 
 # --- Grafo -------------------------------------------------------------------
