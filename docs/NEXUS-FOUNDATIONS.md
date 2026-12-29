@@ -58,4 +58,4 @@ The N0.4 subdivisions are proposed, subject to N0.3 approval; they are not deliv
 
 At each gate, record evidence, scope changes, and the next step. At the end of N0 and again at the end of Nexus, review every unresolved hypothesis and explicitly adopt, reformulate, defer with owner and trigger, or discard it with rationale. Do not silently abandon ideas in project history.
 
-**Next step:** specify the Node and relationship contracts and the minimum graph management interface; then obtain approval for the experimental protocol. No Nexus implementation has begun.
+**Next step:** review [the proposed Graph Core contract and acceptance protocol for delivery A](NEXUS-N0-A-GRAPH-CORE.md). The maintainer must confirm the experiment choices and protocol before coding. Delivery B's management interface and later protocols remain open. No Nexus implementation has begun.
