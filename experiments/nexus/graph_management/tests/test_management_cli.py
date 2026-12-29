@@ -83,14 +83,19 @@ def test_b09_unicode_and_bom_are_handled_in_ascii_output():
 
 
 def test_b09_no_evaluation_of_input():
-    with tempfile.TemporaryDirectory() as work:
-        flag = Path(work) / "pwned"
-        evil = (f'node.add {{"node_id":"e","kind":"capability","label":"x","resource_ref":'
-                f'{{"namespace":"shell","key":"touch {flag.as_posix()}"}}}}\n'
-                f"touch {flag.as_posix()}\n$(touch {flag.as_posix()})\n")
+    # Nome relativo e curto (como na sonda de A): a key da referência não pode depender do caminho
+    # do diretório temporário, que no Windows é longo e estouraria o limite de 128 caracteres.
+    flag = REPO / "pwned.flag"
+    assert not flag.exists()
+    evil = ('node.add {"node_id":"e","kind":"capability","label":"x","resource_ref":'
+            '{"namespace":"shell","key":"touch pwned.flag"}}\n'
+            "touch pwned.flag\n$(touch pwned.flag)\n")
+    try:
         code, out, _ = run_cli(evil, cwd=REPO)
         assert not flag.exists()
         assert out[0]["ok"] is True and [o["error"]["code"] for o in out[1:]] == ["unknown_command"] * 2
+    finally:
+        flag.unlink(missing_ok=True)
 
 
 def test_b09_command_table_matches_contract():

@@ -1,0 +1,388 @@
+{
+ "commands": [
+  "/home/user/venv/bin/python experiments/nexus/graph_management/validate.py "
+ ],
+ "environment": {
+  "python": "3.14.6 (main, Jul 18 2026, 17:01:31) [Clang 22.1.3 ]",
+  "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+  "commit": "a589291ae408d59cf242fec5bc1f24dc09e6cdc1",
+  "base_commit_A": "43f5af8b81b8efd1dc5495095d34aca6f9d005af",
+  "worktree_dirty": false,
+  "reference_environment": "Windows, Python 3.14.10, uv 0.13.7 (docs/DECISIONS.md D-006)",
+  "ok": true
+ },
+ "b_tests": {
+  "tests_run": 84,
+  "summary": "84 passed in 0.87s",
+  "problems": [],
+  "ok": true
+ },
+ "a_tests": {
+  "tests_run": 28,
+  "summary": "28 passed in 0.07s",
+  "problems": [],
+  "ok": true
+ },
+ "b_criteria_detail": {
+  "B01": {
+   "tests": [
+    "test_b01_empty_startup_and_summary",
+    "test_b01_fixture_has_a_counts_and_content",
+    "test_b01_commands_share_one_graph_and_restart_is_empty"
+   ],
+   "passed": 3,
+   "failed": 0
+  },
+  "B02": {
+   "tests": [
+    "test_b02_add_show_list_and_kinds",
+    "test_b02_same_label_distinct_ids",
+    "test_b02_duplicate_and_invalid_fail_without_mutation[args0-duplicate]",
+    "test_b02_duplicate_and_invalid_fail_without_mutation[args1-invalid_input]",
+    "test_b02_duplicate_and_invalid_fail_without_mutation[args2-invalid_input]",
+    "test_b02_duplicate_and_invalid_fail_without_mutation[args3-invalid_input]",
+    "test_b02_duplicate_and_invalid_fail_without_mutation[args4-invalid_input]",
+    "test_b02_duplicate_and_invalid_fail_without_mutation[args5-invalid_input]",
+    "test_b02_duplicate_and_invalid_fail_without_mutation[args6-invalid_input]",
+    "test_b02_duplicate_and_invalid_fail_without_mutation[args7-invalid_arguments]"
+   ],
+   "passed": 10,
+   "failed": 0
+  },
+  "B03": {
+   "tests": [
+    "test_b03_partial_update_preserves_everything_else",
+    "test_b03_explicit_clearing",
+    "test_b03_core_update_node_unset_vs_none_and_identity"
+   ],
+   "passed": 3,
+   "failed": 0
+  },
+  "B04": {
+   "tests": [
+    "test_b04_rejected_updates_leave_graph_unchanged[args0-invalid_arguments]",
+    "test_b04_rejected_updates_leave_graph_unchanged[args1-not_found]",
+    "test_b04_rejected_updates_leave_graph_unchanged[args2-invalid_arguments]",
+    "test_b04_rejected_updates_leave_graph_unchanged[args3-invalid_arguments]",
+    "test_b04_rejected_updates_leave_graph_unchanged[args4-invalid_input]",
+    "test_b04_rejected_updates_leave_graph_unchanged[args5-invalid_arguments]",
+    "test_b04_rejected_updates_leave_graph_unchanged[args6-invalid_input]",
+    "test_b04_rejected_updates_leave_graph_unchanged[args7-invalid_arguments]",
+    "test_b04_rejected_updates_leave_graph_unchanged[args8-invalid_arguments]",
+    "test_b04_mixed_valid_and_invalid_is_atomic",
+    "test_b04_no_aliasing_between_results_inputs_and_core"
+   ],
+   "passed": 11,
+   "failed": 0
+  },
+  "B05": {
+   "tests": [
+    "test_b05_edges_and_one_hop_inspection",
+    "test_b05_cycles_are_kept_and_not_traversed"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "B06": {
+   "tests": [
+    "test_b06_invalid_edges_and_conflicting_removals",
+    "test_b06_explicit_cleanup_succeeds_and_nothing_cascades"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "B07": {
+   "tests": [
+    "test_b07_activation_set_show_list_clear_and_boundaries",
+    "test_b07_wrong_values_fail[-0.1]",
+    "test_b07_wrong_values_fail[1.0000001]",
+    "test_b07_wrong_values_fail[2]",
+    "test_b07_wrong_values_fail[-1]",
+    "test_b07_wrong_values_fail[True]",
+    "test_b07_wrong_values_fail[False]",
+    "test_b07_wrong_values_fail[0.5]",
+    "test_b07_wrong_values_fail[None]",
+    "test_b07_wrong_values_fail[value8]",
+    "test_b07_activities_are_independent_and_nothing_propagates"
+   ],
+   "passed": 11,
+   "failed": 0
+  },
+  "B08": {
+   "tests": [
+    "test_b08_summary_and_snapshot_agree_and_are_stable",
+    "test_b08_equivalent_insertion_order_gives_identical_snapshot",
+    "test_b08_read_commands_never_mutate"
+   ],
+   "passed": 3,
+   "failed": 0
+  },
+  "B09": {
+   "tests": [
+    "test_b09_bad_input_reports_error_without_mutation[node.add {not json}-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[node.add {\"node_id\":\"x\",-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[node.add {\"node_id\":\"x\",\"node_id\":\"y\",\"kind\":\"concept\",\"label\":\"l\"}-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[activation.set {\"activity_id\":\"t\",\"node_id\":\"a\",\"intensity\":NaN}-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[activation.set {\"activity_id\":\"t\",\"node_id\":\"a\",\"intensity\":Infinity}-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[activation.set {\"activity_id\":\"t\",\"node_id\":\"a\",\"intensity\":-Infinity}-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[activation.set {\"activity_id\":\"t\",\"node_id\":\"a\",\"intensity\":1e999}-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[node.show [\"a\"]-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[node.show \"a\"-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[node.show a-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[node.show {\"node_id\":\"a\"} extra-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[text11-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[text12-bad_json]",
+    "test_b09_bad_input_reports_error_without_mutation[node.explode {}-unknown_command]",
+    "test_b09_bad_input_reports_error_without_mutation[__import__('os').system('echo pwned')-unknown_command]",
+    "test_b09_bad_input_reports_error_without_mutation[NODE.ADD {}-unknown_command]",
+    "test_b09_bad_input_reports_error_without_mutation[node.show {\"node_id\":\"a\",\"extra\":1}-invalid_arguments]",
+    "test_b09_bad_input_reports_error_without_mutation[node.show-invalid_arguments]",
+    "test_b09_bad_input_reports_error_without_mutation[node.show {}-invalid_arguments]",
+    "test_b09_bad_input_reports_error_without_mutation[node.show {\"node_id\":1}-invalid_arguments]",
+    "test_b09_bad_input_reports_error_without_mutation[node.show {\"node_id\":null}-invalid_arguments]",
+    "test_b09_bad_input_reports_error_without_mutation[node.add {\"node_id\":\"x\",\"kind\":\"concept\",\"label\":\"l\",\"metadata\":\"m\"}-invalid_arguments]",
+    "test_b09_bad_input_reports_error_without_mutation[activation.set {\"activity_id\":\"t\",\"node_id\":\"a\",\"intensity\":\"0.5\"}-invalid_arguments]",
+    "test_b09_bad_input_reports_error_without_mutation[activation.set {\"activity_id\":\"t\",\"node_id\":\"a\",\"intensity\":true}-invalid_arguments]",
+    "test_b09_bad_input_reports_error_without_mutation[activation.set {\"activity_id\":\"t\",\"node_id\":\"a\",\"intensity\":7}-invalid_input]",
+    "test_b09_bad_input_reports_error_without_mutation[graph.summary {\"verbose\":true}-invalid_arguments]",
+    "test_b09_bad_input_reports_error_without_mutation[help {\"x\":1}-invalid_arguments]",
+    "test_b09_bad_input_reports_error_without_mutation[text27-line_too_long]",
+    "test_b09_bad_input_reports_error_without_mutation[node.add {\"node_id\":\"x\",\"kind\":\"concept\",\"label\":\"a\\\\u0000b\"}-invalid_input]",
+    "test_b09_processing_continues_and_exit_code_reports_failure",
+    "test_b09_invalid_utf8_is_reported_and_processing_continues",
+    "test_b09_unicode_and_bom_are_handled_in_ascii_output",
+    "test_b09_no_evaluation_of_input",
+    "test_b09_command_table_matches_contract"
+   ],
+   "passed": 34,
+   "failed": 0
+  },
+  "B10": {
+   "tests": [
+    "test_b10_help_exit_and_eof_with_piped_stdin",
+    "test_b10_no_tty_dependency_and_usage_error_code",
+    "test_b10_documented_transcript_replays_exactly"
+   ],
+   "passed": 3,
+   "failed": 0
+  },
+  "B11": {
+   "tests": [
+    "test_b11_management_imports_only_allowed_modules",
+    "test_b11_references_are_inert_at_runtime"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "B12": {
+   "tests": [],
+   "passed": 0,
+   "failed": 0
+  },
+  "B13": {
+   "tests": [],
+   "passed": 0,
+   "failed": 0
+  }
+ },
+ "a_criteria_detail": {
+  "A01": {
+   "tests": [
+    "test_a01_empty_graph_and_add_list_get_nodes",
+    "test_a01_fixture_four_domains_eleven_capabilities"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "A02": {
+   "tests": [
+    "test_a02_same_label_distinct_ids_coexist",
+    "test_a02_duplicate_and_invalid_ids_rejected_without_change",
+    "test_a02_str_subclass_ids_rejected",
+    "test_a02_id_is_not_derived_from_label_and_stable_across_use"
+   ],
+   "passed": 4,
+   "failed": 0
+  },
+  "A03": {
+   "tests": [
+    "test_a03_metadata_aliasing_cannot_mutate_stored_state",
+    "test_a03_returned_edge_and_activation_collections_are_copies",
+    "test_a03_invalid_metadata_rejected_atomically",
+    "test_a03_metadata_deepcopy_and_equality_are_safe"
+   ],
+   "passed": 4,
+   "failed": 0
+  },
+  "A04": {
+   "tests": [
+    "test_a04_reference_is_inert_data",
+    "test_a04_invalid_references_rejected",
+    "test_a04_unknown_node_lookup_does_not_invent"
+   ],
+   "passed": 3,
+   "failed": 0
+  },
+  "A05": {
+   "tests": [
+    "test_a05_typed_directed_edges_and_neighborhood",
+    "test_a05_fixture_neighborhood"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "A06": {
+   "tests": [
+    "test_a06_invalid_edges_rejected_without_side_effects"
+   ],
+   "passed": 1,
+   "failed": 0
+  },
+  "A07": {
+   "tests": [
+    "test_a07_cycle_is_representable_and_one_hop_terminates"
+   ],
+   "passed": 1,
+   "failed": 0
+  },
+  "A08": {
+   "tests": [
+    "test_a08_remove_edge_and_guarded_node_removal",
+    "test_a08_removal_never_cascades_to_other_nodes_or_state"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "A09": {
+   "tests": [
+    "test_a09_default_inactive_and_valid_values",
+    "test_a09_invalid_values_rejected_without_change",
+    "test_a09_huge_integers_rejected_as_invalid_input",
+    "test_a09_invalid_activity_id_rejected"
+   ],
+   "passed": 4,
+   "failed": 0
+  },
+  "A10": {
+   "tests": [
+    "test_a10_activities_are_independent_and_structure_is_untouched",
+    "test_a10_clear_activity_cleans_all_records_and_unblocks_removal"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "A11": {
+   "tests": [
+    "test_a11_unknown_and_malformed_operations_fail_honestly_and_atomically"
+   ],
+   "passed": 1,
+   "failed": 0
+  },
+  "A12": {
+   "tests": [
+    "test_a12_core_imports_only_pure_stdlib",
+    "test_a12_runtime_probe_no_network_exec_fs_or_production_modules"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "A13": {
+   "tests": [],
+   "passed": 0,
+   "failed": 0
+  },
+  "A14": {
+   "tests": [],
+   "passed": 0,
+   "failed": 0
+  }
+ },
+ "production_check": {
+  "changed_vs_a_merge": [
+   "docs/NEXUS-FOUNDATIONS.md",
+   "docs/NEXUS-N0-B-GRAPH-MANAGEMENT.md",
+   "docs/STATUS.md",
+   "experiments/nexus/graph_core/__init__.py",
+   "experiments/nexus/graph_core/graph.py",
+   "experiments/nexus/graph_management/README.md",
+   "experiments/nexus/graph_management/__init__.py",
+   "experiments/nexus/graph_management/__main__.py",
+   "experiments/nexus/graph_management/cli.py",
+   "experiments/nexus/graph_management/management.py",
+   "experiments/nexus/graph_management/tests/conftest.py",
+   "experiments/nexus/graph_management/tests/management_helpers.py",
+   "experiments/nexus/graph_management/tests/test_management_basic.py",
+   "experiments/nexus/graph_management/tests/test_management_cli.py",
+   "experiments/nexus/graph_management/transcript/demo-empty.in",
+   "experiments/nexus/graph_management/transcript/demo-empty.out",
+   "experiments/nexus/graph_management/transcript/demo-fixture.in",
+   "experiments/nexus/graph_management/transcript/demo-fixture.out",
+   "experiments/nexus/graph_management/validate.py"
+  ],
+  "production_files_changed": [],
+  "outside_allowed_paths": [],
+  "a_tests_changed": [],
+  "a_code_changed": [
+   "experiments/nexus/graph_core/__init__.py",
+   "experiments/nexus/graph_core/graph.py"
+  ],
+  "ok": true
+ },
+ "regression": {
+  "baseline_commit": "43f5af8b81b8efd1dc5495095d34aca6f9d005af",
+  "baseline": {
+   "command": "/home/user/venv/bin/python -m pytest -q -p no:cacheprovider tests -rs",
+   "cwd": "/tmp/ingenium-baseline-A-hzv16n9n/wt",
+   "summary": "674 passed, 2 skipped in 87.98s (0:01:27)",
+   "counts": {
+    "passed": 674,
+    "skipped": 2
+   },
+   "skip_reasons": [
+    "grupo s0 n\u00e3o instalado",
+    "junctions s\u00f3 existem no Windows"
+   ],
+   "returncode": 0,
+   "problems": []
+  },
+  "current": {
+   "command": "/home/user/venv/bin/python -m pytest -q -p no:cacheprovider tests -rs",
+   "cwd": "/home/user/ingenium",
+   "summary": "674 passed, 2 skipped in 85.95s (0:01:25)",
+   "counts": {
+    "passed": 674,
+    "skipped": 2
+   },
+   "skip_reasons": [
+    "grupo s0 n\u00e3o instalado",
+    "junctions s\u00f3 existem no Windows"
+   ],
+   "returncode": 0,
+   "problems": []
+  },
+  "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+  "problems": [],
+  "ok": true
+ },
+ "benchmark": {
+  "files": "benchmark-compare-20261229-144537.json/.md",
+  "rounds": 3,
+  "problems": [],
+  "ok": true
+ },
+ "verdict": {
+  "B01": "PASS",
+  "B02": "PASS",
+  "B03": "PASS",
+  "B04": "PASS",
+  "B05": "PASS",
+  "B06": "PASS",
+  "B07": "PASS",
+  "B08": "PASS",
+  "B09": "PASS",
+  "B10": "PASS",
+  "B11": "PASS",
+  "B12": "PASS",
+  "B13": "REPORTED"
+ }
+}
