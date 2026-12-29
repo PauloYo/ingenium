@@ -1,0 +1,11 @@
+{"ok":true,"command":"node.add","result":{"node":{"node_id":"domain:dev","kind":"domain","label":"Developer","description":"","metadata":{},"resource_ref":null}}}
+{"ok":true,"command":"node.add","result":{"node":{"node_id":"cap:git","kind":"capability","label":"Git","description":"","metadata":{},"resource_ref":{"namespace":"capability","key":"consultar_git"}}}}
+{"ok":true,"command":"edge.add","result":{"edge":{"source_id":"cap:git","target_id":"domain:dev","relation_type":"belongs_to","provenance":"declared"}}}
+{"ok":true,"command":"activation.set","result":{"activity_id":"demo","node_id":"cap:git","intensity":0.7,"active":true}}
+{"ok":true,"command":"node.neighbors","result":{"node_id":"cap:git","direction":"outgoing","count":1,"edges":[{"source_id":"cap:git","target_id":"domain:dev","relation_type":"belongs_to","provenance":"declared"}]}}
+{"ok":true,"command":"node.update","result":{"node":{"node_id":"cap:git","kind":"capability","label":"Git (leitura)","description":"","metadata":{},"resource_ref":{"namespace":"capability","key":"consultar_git"}}}}
+{"ok":false,"command":"node.remove","error":{"code":"conflict","message":"n\u00f3 cap:git tem arestas incidentes; remova-as antes"}}
+{"ok":true,"command":"activation.show","result":{"activity_id":"demo","node_id":"domain:dev","intensity":0.0,"active":false}}
+{"ok":true,"command":"graph.summary","result":{"nodes":2,"edges":1,"activities":1,"activation_records":1}}
+{"ok":true,"command":"graph.snapshot","result":{"nodes":[{"node_id":"cap:git","kind":"capability","label":"Git (leitura)","description":"","metadata":{},"resource_ref":{"namespace":"capability","key":"consultar_git"}},{"node_id":"domain:dev","kind":"domain","label":"Developer","description":"","metadata":{},"resource_ref":null}],"edges":[{"source_id":"cap:git","target_id":"domain:dev","relation_type":"belongs_to","provenance":"declared"}],"activities":[{"activity_id":"demo","records":[{"node_id":"cap:git","intensity":0.7}]}]}}
+{"ok":true,"command":"exit","result":{"exiting":true}}

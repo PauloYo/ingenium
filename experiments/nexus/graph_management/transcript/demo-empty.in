@@ -1,0 +1,11 @@
+node.add {"node_id":"domain:dev","kind":"domain","label":"Developer"}
+node.add {"node_id":"cap:git","kind":"capability","label":"Git","resource_ref":{"namespace":"capability","key":"consultar_git"}}
+edge.add {"source_id":"cap:git","target_id":"domain:dev","relation_type":"belongs_to"}
+activation.set {"activity_id":"demo","node_id":"cap:git","intensity":0.7}
+node.neighbors {"node_id":"cap:git","direction":"outgoing"}
+node.update {"node_id":"cap:git","label":"Git (leitura)"}
+node.remove {"node_id":"cap:git"}
+activation.show {"activity_id":"demo","node_id":"domain:dev"}
+graph.summary
+graph.snapshot
+exit
