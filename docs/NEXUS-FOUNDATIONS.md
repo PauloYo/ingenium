@@ -1,6 +1,6 @@
 # Nexus — Foundations (N0)
 
-**Status:** N0.2 in progress (2026-12-29). This document records the agreed direction of work, not a validated or implemented architecture.
+**Status:** N0.2/N0.3 approved for delivery A only (2026-12-29); N0.4-A ready for isolated experimental implementation. This document records the agreed direction of work, not a validated or implemented architecture.
 
 ## Purpose and baseline
 
@@ -32,16 +32,16 @@ These are logical responsibilities, not a commitment to three classes, tables or
 | Step | Objective | Gate |
 | --- | --- | --- |
 | N0.1 | Reference research | Completed: static study, with limitations |
-| N0.2 | Define Nodes, relationships, boundaries and alternatives | In progress; confirm minimum contract and scope |
-| N0.3 | Pre-register experiment and criteria | Approval before coding |
-| N0.4-A | Experimental graph representation, isolated from production | Verify identity, integrity and resource references |
+| N0.2 | Define Nodes, relationships, boundaries and alternatives | Approved for A only; later scopes remain open |
+| N0.3 | Pre-register experiment and criteria | A protocol approved 2026-12-29; later protocols pending |
+| N0.4-A | Experimental graph representation, isolated from production | Ready; verify identity, integrity and resource references |
 | N0.4-B | Graph management and observation | Verify creation, inspection, changes and removals; no execution authority |
 | N0.4-C | Bounded selective activation | Compare candidate discovery against simpler alternatives |
 | N0.4-D | Controlled experimental integration with Synesis | Preserve policy enforcement and regression baseline |
 | N0.4-E | Comparative evaluation | Report quality, total tokens, context, calls, latency, cost and limitations |
 | N0.5 | Review evidence; decide what to adopt, reformulate or discard | Maintainer approves decisions and revised roadmap |
 
-The N0.4 subdivisions are proposed, subject to N0.3 approval; they are not delivered milestones. The first approved design discussion concerns A/B only. No new graph database, external service, persistent memory subsystem, model router, autonomous evolution, or visual UI is required by this direction.
+Delivery A is approved for isolated experimental implementation. N0.4-B–E remain proposed and subject to their own approval; no subdivision has been delivered. No new graph database, external service, persistent memory subsystem, model router, autonomous evolution, or visual UI is required by this direction.
 
 ## Invariants and controls
 
@@ -58,4 +58,4 @@ The N0.4 subdivisions are proposed, subject to N0.3 approval; they are not deliv
 
 At each gate, record evidence, scope changes, and the next step. At the end of N0 and again at the end of Nexus, review every unresolved hypothesis and explicitly adopt, reformulate, defer with owner and trigger, or discard it with rationale. Do not silently abandon ideas in project history.
 
-**Next step:** review [the proposed Graph Core contract and acceptance protocol for delivery A](NEXUS-N0-A-GRAPH-CORE.md). The maintainer must confirm the experiment choices and protocol before coding. Delivery B's management interface and later protocols remain open. No Nexus implementation has begun.
+**Next step:** implement the isolated experiment according to the [approved Graph Core contract and acceptance protocol for delivery A](NEXUS-N0-A-GRAPH-CORE.md), then obtain review of its results before B. Delivery B's management interface and later protocols remain open. No Nexus implementation has begun.
