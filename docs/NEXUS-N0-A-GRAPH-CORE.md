@@ -1,6 +1,6 @@
-# Nexus N0.4-A — Graph Core: proposed contract and acceptance protocol
+# Nexus N0.4-A — Graph Core: contract and acceptance protocol
 
-**Status:** proposed for approval by the maintainer. N0.2/N0.3 are being closed for delivery A only. No Graph Core code or architecture decision has been accepted yet. C–E will get separate protocols before implementation.
+**Status:** approved for isolated experimental implementation by the maintainer on 2026-12-29. N0.2/N0.3 are closed for delivery A only. No Graph Core code has been implemented or validated; these are approved experiment choices, not final architecture decisions. B–E will get separate scope and protocols before implementation.
 
 ## Objective
 
@@ -15,7 +15,7 @@ Build a deterministic, inspectable graph that can represent resources independen
 
 The storage choice is for this experiment, not an architectural commitment for the final brain.
 
-## Proposed model
+## Model approved for the experiment
 
 Three logical dimensions, not mandatory physical layers or classes.
 
@@ -98,4 +98,4 @@ Mandatory acceptance: A01–A13 all satisfied, A14 reproduced and reported, no p
 
 ## Explicit remaining decisions
 
-This proposed contract introduces an in-memory graph, explicit IDs, closed relation types, derived active flag, sequential activity isolation, and rejection of implicit cascade deletion. They are minimal experiment choices, not final Nexus decisions. Paulo reviews them before coding. B specifies user-facing management, C specifies selective activation. No automatic adoption of hypotheses from the separate register.
+This approved experimental contract introduces an in-memory graph, explicit IDs, closed relation types, derived active flag, sequential activity isolation, and rejection of implicit cascade deletion. They are minimal experiment choices, not final Nexus decisions. Paulo approved these choices on 2026-12-29 before coding. B specifies user-facing management, C specifies selective activation. No automatic adoption of hypotheses from the separate register.
