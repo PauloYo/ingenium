@@ -1,6 +1,6 @@
 # Nexus — Foundations (N0)
 
-**Status:** N0.4-A completed as an isolated experiment and merged on 2026-12-29 (PR #17); N0.4-B contract proposed for maintainer approval. The broader architecture remains an investigation, not an adopted production design.
+**Status:** N0.4-A completed as an isolated experiment and merged on 2026-12-29 (PR #17); N0.4-B contract approved for isolated experimental implementation on 2026-12-29. The broader architecture remains an investigation, not an adopted production design.
 
 ## Purpose and baseline
 
@@ -33,15 +33,15 @@ These are logical responsibilities, not a commitment to three classes, tables or
 | --- | --- | --- |
 | N0.1 | Reference research | Completed: static study, with limitations |
 | N0.2 | Define Nodes, relationships, boundaries and alternatives | Approved for A only; later scopes remain open |
-| N0.3 | Pre-register experiment and criteria | A protocol approved 2026-12-29; B protocol proposed, pending approval |
+| N0.3 | Pre-register experiment and criteria | A protocol approved 2026-12-29; B protocol approved 2026-12-29 |
 | N0.4-A | Experimental graph representation, isolated from production | Completed and merged; A01–A13 passed, A14 reported |
-| N0.4-B | Graph management and observation | [Proposed B contract](NEXUS-N0-B-GRAPH-MANAGEMENT.md); pending approval; no execution authority |
+| N0.4-B | Graph management and observation | [Approved B contract](NEXUS-N0-B-GRAPH-MANAGEMENT.md); ready for implementation; no execution authority |
 | N0.4-C | Bounded selective activation | Compare candidate discovery against simpler alternatives |
 | N0.4-D | Controlled experimental integration with Synesis | Preserve policy enforcement and regression baseline |
 | N0.4-E | Comparative evaluation | Report quality, total tokens, context, calls, latency, cost and limitations |
 | N0.5 | Review evidence; decide what to adopt, reformulate or discard | Maintainer approves decisions and revised roadmap |
 
-Delivery A is complete as an isolated experiment (PR #17; Windows validation and review in [REVIEW-WINDOWS-20261229.md](../experiments/nexus/graph_core/results/REVIEW-WINDOWS-20261229.md)). B is specified as a proposal; B–E remain subject to their own approval. No new graph database, external service, persistent memory subsystem, model router, autonomous evolution, or visual UI is required by this direction.
+Delivery A is complete as an isolated experiment (PR #17; Windows validation and review in [REVIEW-WINDOWS-20261229.md](../experiments/nexus/graph_core/results/REVIEW-WINDOWS-20261229.md)). B is approved for isolated experimental implementation; C–E remain subject to their own approval. No new graph database, external service, persistent memory subsystem, model router, autonomous evolution, or visual UI is required by this direction.
 
 ## Invariants and controls
 
@@ -58,4 +58,4 @@ Delivery A is complete as an isolated experiment (PR #17; Windows validation and
 
 At each gate, record evidence, scope changes, and the next step. At the end of N0 and again at the end of Nexus, review every unresolved hypothesis and explicitly adopt, reformulate, defer with owner and trigger, or discard it with rationale. Do not silently abandon ideas in project history.
 
-**Next step:** obtain maintainer approval of the [proposed Graph Management contract and acceptance protocol for delivery B](NEXUS-N0-B-GRAPH-MANAGEMENT.md) before implementation. A is accepted only as an experimental graph, not a production architecture. Later protocols remain open.
+**Next step:** implement and validate the [approved Graph Management contract and acceptance protocol for delivery B](NEXUS-N0-B-GRAPH-MANAGEMENT.md), then submit for review. A is accepted only as an experimental graph, not a production architecture. Later protocols remain open.
