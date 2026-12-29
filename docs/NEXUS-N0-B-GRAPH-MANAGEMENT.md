@@ -1,6 +1,6 @@
 # Nexus N0.4-B — Graph Management
 
-**Status:** proposed for maintainer approval, 2026-12-29. No implementation authorized by this document alone.
+**Status:** approved by Paulo on 2026-12-29 for isolated experimental implementation only. Implementation not yet started; the acceptance protocol is frozen.
 
 ## Objective and baseline
 
@@ -8,7 +8,7 @@ A established the isolated in-memory Graph Core and its invariants. B asks wheth
 
 Baseline: main after PR #16 (foundations) and PR #17 (Graph Core), merge commit `43f5af8b81b8efd1dc5495095d34aca6f9d005af`. [A contract](NEXUS-N0-A-GRAPH-CORE.md), [technical report](../experiments/nexus/graph_core/RELATORIO.md), [Windows review](../experiments/nexus/graph_core/results/REVIEW-WINDOWS-20261229.md). A passed A01–A13 and reported A14, with 28 experimental tests and 674 regression tests passing, two identical baseline skips. A14 is descriptive; the graph costs more memory than a flat dictionary. No claim of discovery efficiency has been validated.
 
-## Proposed architecture
+## Approved experimental architecture
 
 ```mermaid
 flowchart LR
@@ -28,7 +28,7 @@ flowchart LR
 
 ## Operation contract
 
-Command names below are proposed stable surface; freeze before implementing. One command per line: a name followed by one JSON object (optional for commands with no arguments). Use standard JSON, reject extra fields, duplicate keys, non-finite constants and wrong types; no evaluation or shell interpolation. Preserve A validation limits and error meanings. Blank lines ignored. On an error emit a structured error and continue processing the next command with unchanged graph state. Successful results and errors are distinguishable; specify the output envelope and exit-code rules in the README. EOF and explicit exit terminate cleanly. Avoid terminal/TTY-specific dependencies; scripted stdin uses the same adapter. No arbitrary file paths, file writes, or resource reads as part of any management command.
+Command names below form the approved experimental surface; changes require explicit review. One command per line: a name followed by one JSON object (optional for commands with no arguments). Use standard JSON, reject extra fields, duplicate keys, non-finite constants and wrong types; no evaluation or shell interpolation. Preserve A validation limits and error meanings. Blank lines ignored. On an error emit a structured error and continue processing the next command with unchanged graph state. Successful results and errors are distinguishable; specify the output envelope and exit-code rules in the README. EOF and explicit exit terminate cleanly. Avoid terminal/TTY-specific dependencies; scripted stdin uses the same adapter. No arbitrary file paths, file writes, or resource reads as part of any management command.
 
 | Command | Arguments / behavior |
 | --- | --- |
@@ -52,7 +52,7 @@ Updates: keep node_id and kind immutable. Unspecified fields are preserved; meta
 
 Observability: results contain plain JSON-compatible copies, not live objects. Keep A canonical ordering for nodes/edges/activities/activations. Identical graph states produce identical snapshot content (no timestamps, runtime memory addresses or insertion-order noise); define field ordering for serialized output. Read commands never mutate. Global summary counts must agree with snapshot. No independent active boolean stored; expose it only as a derived view. Document output complexity; full snapshot is explicitly requested and is linear in data size plus sorting, not silently attached to every response.
 
-### Example (proposed, not implemented)
+### Example (contract, not yet implemented)
 
 ```text
 node.add {"node_id":"domain:dev","kind":"domain","label":"Developer"}
@@ -66,7 +66,7 @@ exit
 
 Nothing calls consultar_git. Nothing activates the Developer node automatically. These actions only manipulate the representation.
 
-## Pre-registered acceptance protocol (proposed)
+## Pre-registered acceptance protocol (approved)
 
 Use deterministic tests at the management boundary and end-to-end subprocess tests; record test IDs and actual counts. No LLM. Tests use the fixture or synthetic input, never real resources.
 
@@ -100,6 +100,6 @@ Acceptance requires B01–B12 satisfied, B13 reported, and maintainer review. Es
 
 **Already validated as experiment:** A representation, integrity, inert references and activity-local state. It does not prove the final architecture's efficacy.
 
-**Proposed for approval in B:** a deterministic management boundary and CLI, one transient graph per process, explicit fixture, controlled node update and read-only serializable observation. These are experimental choices, not accepted production decisions.
+**Approved for experimentation in B:** a deterministic management boundary and CLI, one transient graph per process, explicit fixture, controlled node update and read-only serializable observation. These are experimental choices, not accepted production decisions.
 
 **Still hypotheses:** selective activation (NX-H03), adaptive working field (NX-H04), specialized networks, memory, plasticity, model specialization and other register entries remain governed by [NEXUS-HYPOTHESES.md](NEXUS-HYPOTHESES.md). B supports examination of NX-H01/H02 but does not prove their advantage over simpler alternatives. No idea is promoted just because it appears here. At N0.5 apply the documented disposition process to all remaining hypotheses.
