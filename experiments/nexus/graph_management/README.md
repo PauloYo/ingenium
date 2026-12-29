@@ -49,11 +49,12 @@ devolveu erro (o processamento seguiu até EOF/`exit`); `2` uso incorreto dos ar
 
 | Código | Significado |
 |---|---|
+| `empty_line` | linha vazia ou só com espaços; na API (`execute_line`) é um erro explícito, o CLI as ignora |
 | `bad_encoding` | linha não é UTF-8 |
 | `line_too_long` | mais de 65 536 caracteres |
 | `unknown_command` | nome desconhecido |
 | `bad_json` | argumentos não são um único objeto JSON estrito |
-| `invalid_arguments` | campo ausente, extra ou de tipo JSON errado (forma) |
+| `invalid_arguments` | campo ausente, extra, chave não-string ou tipo JSON errado (forma) |
 | `invalid_input` | valor recusado pelo Graph Core (limites, vocabulário, tipo; mesmo significado de A) |
 | `duplicate` · `not_found` · `conflict` | mesmos significados dos erros de A |
 
@@ -94,10 +95,19 @@ ou consultar vizinhos não ativa ninguém.
 Resultados são cópias em tipos JSON simples; alterar um resultado ou a entrada depois não afeta o núcleo. Ordem
 canônica de A: nós por id; arestas por (origem, tipo, destino); atividades por id; registros por nó; `metadata` por
 chave. Sem timestamps, endereços ou ruído de inserção: estados equivalentes geram snapshots idênticos byte a byte.
-Complexidade (n nós, e arestas, k registros, d grau): `node.show`/`add`/`remove`/`update`, `edge.add`/`show`/`remove`,
-`activation.*` de um nó: O(1) (mais o tamanho dos campos); `node.list` O(n log n); `edge.list` O(e log e);
-`node.neighbors` O(d log d); `activation.list` O(k log k); `graph.summary` O(a + k) (a = atividades);
-`graph.snapshot` O(n log n + e log e + k log k) e **só quando pedido**.
+Complexidade (n nós, e arestas, a atividades, k_i registros da atividade i, K = Σ k_i, d grau do nó). Os custos
+abaixo incluem as ordenações do Graph Core e **não** há índice nem cache adicionado para reduzi-los:
+
+| Comando | Custo |
+|---|---|
+| `node.add`/`show`/`update`/`remove`, `edge.add`/`show`/`remove`, `activation.set`/`show`/`clear` | O(1) (mais o tamanho dos campos) |
+| `node.list` | O(n log n) |
+| `edge.list` | O(n log n + e log e) |
+| `node.neighbors` | O(d log d) |
+| `activation.list` | O(k log k) |
+| `activity.list` | O(a log a + K log K): ordena as atividades e copia/ordena os registros de cada uma só para contá-los |
+| `graph.summary` | O(n + a log a + K log K): `edge_count` percorre as n adjacências e cada atividade é lida ordenada |
+| `graph.snapshot` | O(n log n + e log e + a log a + K log K) mais o tamanho da saída; **só quando pedido** |
 
 ## Arquitetura e fronteira
 
@@ -129,7 +139,7 @@ python -m pytest experiments/nexus -q                            # A (separado) 
 python experiments/nexus/graph_management/validate.py            # B01–B13, A01–A12, regressão e A14 repetido
 ```
 
-Testes de B: `tests/test_management_basic.py` (B01–B08), `tests/test_management_cli.py` (B09–B11). B12/B13 são
+Testes de B: `tests/test_management_basic.py` (B01–B08), `tests/test_management_cli.py` (B09–B11), `tests/test_management_review.py` (ajustes da revisão: linha vazia na API, chamadas estruturadas malformadas, falha de ambiente no `validate.py`). B12/B13 são
 cobertos por `validate.py` (commit-base exato do merge de A `43f5af8`, worktree limpa, mesmo ambiente) e pelo
 [relatório](RELATORIO.md). Transcrições reprodutíveis: `transcript/*.in` com saída esperada `*.out`, reexecutadas
 byte a byte por `test_b10_documented_transcript_replays_exactly`.

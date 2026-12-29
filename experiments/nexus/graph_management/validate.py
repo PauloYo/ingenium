@@ -203,6 +203,15 @@ def run_benchmark(out: Path, rounds: int) -> dict:
     return {"files": f"benchmark-compare-{stamp}.json/.md", "rounds": rounds, "problems": problems, "ok": not problems}
 
 
+def identify_environment() -> dict:
+    return {
+        "python": sys.version, "platform": platform.platform(),
+        "commit": sh(["git", "rev-parse", "HEAD"]).stdout.strip(),
+        "base_commit_A": BASE_COMMIT,
+        "worktree_dirty": bool(sh(["git", "status", "--porcelain"]).stdout.strip()),
+        "reference_environment": "Windows, Python 3.14.10, uv 0.13.7 (docs/DECISIONS.md D-006)", "ok": True}
+
+
 def _guard(name: str, fn, result: dict, key: str):
     try:
         result[key] = fn()
@@ -217,16 +226,12 @@ def main(argv: list[str]) -> int:
     rounds = int(argv[argv.index("--rounds") + 1]) if "--rounds" in argv else 3
     out.mkdir(parents=True, exist_ok=True)
     result: dict = {"commands": [f"{sys.executable} {Path(__file__).relative_to(REPO)} " + " ".join(argv)]}
-    env = _guard("ambiente Git", lambda: {
-        "python": sys.version, "platform": platform.platform(),
-        "commit": sh(["git", "rev-parse", "HEAD"]).stdout.strip(),
-        "base_commit_A": BASE_COMMIT,
-        "worktree_dirty": bool(sh(["git", "status", "--porcelain"]).stdout.strip()),
-        "reference_environment": "Windows, Python 3.14.10, uv 0.13.7 (docs/DECISIONS.md D-006)", "ok": True},
-        result, "environment")
+    env = _guard("ambiente Git", identify_environment, result, "environment")
     commit = env.get("commit", "desconhecido")
+    # Sem commit/ambiente identificado a evidência não é reprodutível: bloqueia a aceitação (REV-B04).
+    env_ok = env.get("ok") is True and bool(env.get("commit"))
 
-    verdict: dict[str, str] = {}
+    verdict: dict[str, str] = {"ENV": "PASS" if env_ok else "FAIL"}
     empty = lambda crit: {c: {"tests": [], "passed": 0, "failed": 0} for c in crit}  # noqa: E731
     try:
         per_b, info_b = run_tests(HERE / "tests", "b", B_CRITERIA)
@@ -249,17 +254,23 @@ def main(argv: list[str]) -> int:
     else:
         result["regression"] = reg
     verdict["B12"] = "PASS" if a_ok and chk.get("ok") and reg.get("ok") else ("NOT RUN" if reg.get("skipped") else "FAIL")
+    if not env_ok:  # evidência sem identificação do ambiente nunca fecha B12/B13
+        verdict["B12"] = "FAIL"
     if "--skip-benchmark" in argv:
         verdict["B13"] = "NOT RUN"
     else:
         bench = _guard("benchmark", lambda: run_benchmark(out, rounds), result, "benchmark")
-        verdict["B13"] = "REPORTED" if bench.get("ok") else "FAIL"
+        verdict["B13"] = "REPORTED" if bench.get("ok") and env_ok else "FAIL"
     result["verdict"] = verdict
     stamp = time.strftime("%Y%m%d-%H%M%S")
     (out / f"validation-{stamp}.json").write_text(json.dumps(result, indent=1, default=str), encoding="utf-8")
-    lines = [f"# Validação N0.4-B — {stamp}", "",
-             f"Commit `{commit}` · base A `{BASE_COMMIT[:8]}` · {platform.platform()} · Python {platform.python_version()}", "",
+    lines = [f"# Validação N0.4-B — {stamp}", ""]
+    if not env_ok:
+        lines += [f"**FALHA: ambiente/commit não identificado ({env.get('error', 'commit ausente')}). "
+                  "Esta validação não pode ser aceita.**", ""]
+    lines += [f"Commit `{commit}` · base A `{BASE_COMMIT[:8]}` · {platform.platform()} · Python {platform.python_version()}", "",
              "| Critério | Resultado | Testes |", "|---|---|---|"]
+    lines.append(f"| ambiente | {verdict['ENV']} | — |")
     for c in B_CRITERIA:
         lines.append(f"| {c} | {verdict[c]} | {len(per_b[c]['tests'])} |")
     lines += ["", f"Testes de B: `{info_b.get('summary', info_b)}`", f"Testes de A (separados): `{info_a.get('summary', info_a)}` "

@@ -35,6 +35,7 @@ MAX_LINE_CHARS = 65536
 # Códigos de erro estáveis. "invalid_input", "duplicate", "not_found" e "conflict" preservam
 # o significado dos erros do Graph Core (A); os demais nascem na camada de gestão.
 ERROR_CODES = {
+    "empty_line": "linha vazia ou só com espaços (o CLI as ignora; na API é um erro explícito)",
     "bad_encoding": "a linha não é UTF-8 válido",
     "line_too_long": f"a linha excede {MAX_LINE_CHARS} caracteres",
     "unknown_command": "nome de comando desconhecido",
@@ -89,8 +90,13 @@ def _check_finite(value: Any) -> None:
 
 
 def parse_line(line: str) -> tuple[str, str]:
-    """Separa o nome do comando do texto de argumentos (sem interpretar nada)."""
+    """Separa o nome do comando do texto de argumentos (sem interpretar nada).
+
+    Pré-condição: a linha não é vazia (``execute_line`` trata linhas vazias antes de chamar).
+    """
     parts = line.strip().split(None, 1)
+    if not parts:
+        raise ValueError("linha vazia")
     return parts[0], (parts[1] if len(parts) > 1 else "")
 
 
@@ -195,8 +201,12 @@ class Management:
 
     def execute_line(self, line: str) -> dict[str, Any]:
         """Executa uma linha ``nome {json}``. Nunca levanta; devolve sempre um envelope."""
+        if not isinstance(line, str):
+            return self.error_envelope(None, "invalid_arguments", "a linha deve ser str")
         if len(line) > MAX_LINE_CHARS:
             return self.error_envelope(None, "line_too_long", f"máximo de {MAX_LINE_CHARS} caracteres")
+        if not line.strip():
+            return self.error_envelope(None, "empty_line", "linha vazia")
         name, text = parse_line(line)
         if name not in _SPECS:
             return self.error_envelope(None, "unknown_command", f"comando desconhecido: {name[:64]!r} (use help)")
@@ -232,6 +242,8 @@ class Management:
     @staticmethod
     def _validate_shape(name: str, args: dict[str, Any]) -> None:
         required, optional, _, _ = _SPECS[name]
+        if not all(type(key) is str for key in args):
+            raise ArgumentError("as chaves dos argumentos devem ser str")
         extra = sorted(set(args) - set(required) - set(optional))
         if extra:
             raise ArgumentError(f"campos desconhecidos: {extra}")
