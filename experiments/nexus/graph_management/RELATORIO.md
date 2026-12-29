@@ -59,14 +59,17 @@ atualização, remoção recusada e snapshot) e `demo-fixture.in/.out` (fixture,
 processo-pai, mesmo ambiente e mesma lista de dependências. Tabela completa: `results/benchmark-compare-20261229-144903.md`.
 Resumo (razão B/A das medianas por operação):
 
-- 36 cargas de tempo (4 tamanhos × 9): razões entre ≈0,87 e ≈1,07; sem direção consistente. A menor e a maior aparecem
-  em N=11 e N=500 e a dispersão entre rodadas do *mesmo* lado chega a 20–80% em vários N pequenos/médios.
+- 36 cargas de tempo (4 tamanhos × 9): razões entre 0,87 e 1,04; **32 das 36 ficam abaixo de 1** (B ligeiramente mais
+  rápido), inclusive no catálogo plano de referência, que não usa código novo (0,875 em N=11). Isso aponta para efeito de
+  ordem/ambiente, não para ganho do código: em cada rodada A roda antes de B, e essa ordem não foi contrabalançada. A
+  dispersão entre rodadas do mesmo lado chega a 55% em alguns casos. Fora do ruído, nada distingue A de B.
 - Memória do grafo (tracemalloc): **idêntica** (17 456 / 74 480 / 148 352 / 724 192 bytes para N=11/50/100/500).
 - O catálogo plano de referência continua mais barato que o grafo (como em A): ex. N=500, `get_node` ≈0,09 µs vs
   ≈0,04 µs do dicionário plano.
 
 Interpretação, sem inferir causa de uma única execução: as operações que A mede **não passam por `update_node`** nem por
-código novo, então esperar-se neutralidade; as diferenças observadas são compatíveis com o ruído medido entre rodadas.
+código novo, logo se esperava neutralidade; o resultado é compatível com isso, mas o viés de ordem acima impede afirmar
+igualdade exata. Um desenho contrabalançado (ordem alternada) seria o próximo passo se o custo importar.
 **Incerteza:** contêiner Linux compartilhado (sem isolamento de CPU), 3 rodadas por lado, Python 3.14.6 (não o 3.14.10 de
 referência). O número publicado de A (`graph_core/results/benchmark-20261229-134443`) veio de outra execução e **não** é
 comparado aqui. Não há limiar de desempenho nem alegação de economia de tokens ou eficiência de descoberta.
@@ -77,8 +80,7 @@ comparado aqui. Não há limiar de desempenho nem alegação de economia de toke
    referência (3.14.10); o gate de B **não fecha** sem elas. O roteiro está na descrição da PR.
 2. O custo de memória do grafo sobre um dicionário plano segue sem justificativa de ganho; nada em B o valida (NX-H01/H02
    permanecem hipóteses).
-3. `help` lista exemplos mas não valida seus próprios exemplos em teste além do contrato de nomes; os exemplos da
-   transcrição são os testados.
+3. Os exemplos de argumentos de `help` não são executados por teste; os exemplos testados são os das transcrições.
 4. Um grafo por processo e nenhuma persistência: reinício perde tudo (por contrato).
 5. Os limites de A (label 80, descrição 200, 8 metadados) valem sem mudança; o CLI não os relaxa.
 6. Não implementado, por contrato: C, propagação, travessia recursiva, importação de snapshot, GUI, qualquer ponte com a
