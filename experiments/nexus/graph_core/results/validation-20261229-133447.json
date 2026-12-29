@@ -1,0 +1,218 @@
+{
+ "environment": {
+  "python": "3.14.6 (main, Jul 18 2026, 17:01:31) [Clang 22.1.3 ]",
+  "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+  "commit": "8e58a69e26bdb1ef77d992c02d1ff4975acea9cc",
+  "worktree_dirty": false,
+  "reference_environment": "Windows, Python 3.14.10, uv 0.13.7 (docs/DECISIONS.md D-006)"
+ },
+ "commands": [
+  "/tmp/venv/bin/python experiments/nexus/graph_core/validate.py --out /tmp/valout"
+ ],
+ "unit_tests": {
+  "note": "pytest exit code 0"
+ },
+ "criteria_detail": {
+  "A01": {
+   "tests": [
+    "test_a01_empty_graph_and_add_list_get_nodes",
+    "test_a01_fixture_four_domains_eleven_capabilities"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "A02": {
+   "tests": [
+    "test_a02_duplicate_and_invalid_ids_rejected_without_change",
+    "test_a02_id_is_not_derived_from_label_and_stable_across_use",
+    "test_a02_same_label_distinct_ids_coexist",
+    "test_a02_str_subclass_ids_rejected"
+   ],
+   "passed": 4,
+   "failed": 0
+  },
+  "A03": {
+   "tests": [
+    "test_a03_invalid_metadata_rejected_atomically",
+    "test_a03_metadata_aliasing_cannot_mutate_stored_state",
+    "test_a03_metadata_deepcopy_and_equality_are_safe",
+    "test_a03_returned_edge_and_activation_collections_are_copies"
+   ],
+   "passed": 4,
+   "failed": 0
+  },
+  "A04": {
+   "tests": [
+    "test_a04_invalid_references_rejected",
+    "test_a04_reference_is_inert_data",
+    "test_a04_unknown_node_lookup_does_not_invent"
+   ],
+   "passed": 3,
+   "failed": 0
+  },
+  "A05": {
+   "tests": [
+    "test_a05_fixture_neighborhood",
+    "test_a05_typed_directed_edges_and_neighborhood"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "A06": {
+   "tests": [
+    "test_a06_invalid_edges_rejected_without_side_effects"
+   ],
+   "passed": 1,
+   "failed": 0
+  },
+  "A07": {
+   "tests": [
+    "test_a07_cycle_is_representable_and_one_hop_terminates"
+   ],
+   "passed": 1,
+   "failed": 0
+  },
+  "A08": {
+   "tests": [
+    "test_a08_removal_never_cascades_to_other_nodes_or_state",
+    "test_a08_remove_edge_and_guarded_node_removal"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "A09": {
+   "tests": [
+    "test_a09_default_inactive_and_valid_values",
+    "test_a09_invalid_activity_id_rejected",
+    "test_a09_invalid_values_rejected_without_change"
+   ],
+   "passed": 3,
+   "failed": 0
+  },
+  "A10": {
+   "tests": [
+    "test_a10_activities_are_independent_and_structure_is_untouched",
+    "test_a10_clear_activity_cleans_all_records_and_unblocks_removal"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "A11": {
+   "tests": [
+    "test_a11_unknown_and_malformed_operations_fail_honestly_and_atomically"
+   ],
+   "passed": 1,
+   "failed": 0
+  },
+  "A12": {
+   "tests": [
+    "test_a12_core_imports_only_pure_stdlib",
+    "test_a12_runtime_probe_no_network_exec_fs_or_production_modules"
+   ],
+   "passed": 2,
+   "failed": 0
+  },
+  "A13": {
+   "tests": [],
+   "passed": 0,
+   "failed": 0
+  },
+  "A14": {
+   "tests": [],
+   "passed": 0,
+   "failed": 0
+  }
+ },
+ "production_check": {
+  "changed_vs_origin_main": [
+   "docs/NEXUS-FOUNDATIONS.md",
+   "docs/NEXUS-HYPOTHESES.md",
+   "docs/NEXUS-N0-A-GRAPH-CORE.md",
+   "docs/ROADMAP.md",
+   "docs/STATUS.md",
+   "experiments/nexus/graph_core/README.md",
+   "experiments/nexus/graph_core/__init__.py",
+   "experiments/nexus/graph_core/benchmark.py",
+   "experiments/nexus/graph_core/errors.py",
+   "experiments/nexus/graph_core/fixture.py",
+   "experiments/nexus/graph_core/graph.py",
+   "experiments/nexus/graph_core/tests/conftest.py",
+   "experiments/nexus/graph_core/tests/graph_core_helpers.py",
+   "experiments/nexus/graph_core/tests/test_graph_core_activation.py",
+   "experiments/nexus/graph_core/tests/test_graph_core_edges.py",
+   "experiments/nexus/graph_core/tests/test_graph_core_isolation.py",
+   "experiments/nexus/graph_core/tests/test_graph_core_structure.py",
+   "experiments/nexus/graph_core/validate.py"
+  ],
+  "production_files_changed": [],
+  "outside_allowed_paths": [],
+  "ok": true
+ },
+ "regression": {
+  "command": "/tmp/venv/bin/python -m pytest -q -p no:cacheprovider tests -rs",
+  "summary": "674 passed, 2 skipped in 87.63s (0:01:27)",
+  "counts": {
+   "passed": 674,
+   "skipped": 2
+  },
+  "skip_reasons": [
+   "junctions s\u00f3 existem no Windows",
+   "grupo s0 n\u00e3o instalado"
+  ],
+  "baseline": {
+   "passed": 674,
+   "skipped": 2,
+   "failed": 0,
+   "skip_reasons": [
+    "junctions s\u00f3 existem no Windows",
+    "grupo s0 n\u00e3o instalado"
+   ]
+  },
+  "ok": true
+ },
+ "benchmark": {
+  "files": "benchmark-20261229-133447.json/.md",
+  "sizes": [
+   11,
+   50,
+   100,
+   500
+  ],
+  "actual_counts": [
+   [
+    11,
+    33
+   ],
+   [
+    50,
+    150
+   ],
+   [
+    100,
+    300
+   ],
+   [
+    500,
+    1500
+   ]
+  ],
+  "problems": [],
+  "ok": true
+ },
+ "verdict": {
+  "A01": "PASS",
+  "A02": "PASS",
+  "A03": "PASS",
+  "A04": "PASS",
+  "A05": "PASS",
+  "A06": "PASS",
+  "A07": "PASS",
+  "A08": "PASS",
+  "A09": "PASS",
+  "A10": "PASS",
+  "A11": "PASS",
+  "A12": "PASS",
+  "A13": "PASS",
+  "A14": "REPORTED"
+ }
+}
