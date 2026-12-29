@@ -16,15 +16,16 @@ nada foi integrado à produção e nenhuma decisão de arquitetura é proposta c
 | B06 | PASS (2) | duplicada/pendente/própria/vocabulário, remoção conectada ou ativa recusada, limpeza explícita, sem cascata |
 | B07 | PASS (11) | 0, fração e 1; valores errados (inclui `true`, string, `null`, lista); duas atividades independentes; vizinhos nunca ativam |
 | B08 | PASS (3) | summary = snapshot; ordem de inserção equivalente gera JSON idêntico; leituras não mutam; `active` nunca serializado |
-| B09 | PASS (34) | JSON ruim, chave duplicada, `NaN`/`Infinity`/`1e999`, não-objeto, aninhamento de 30 000 níveis, comando/campo desconhecido, tipos errados, linha > 65 536, UTF-8 inválido; nada é avaliado (sentinela `pwned.flag` nunca criado); grafo intacto e processamento continua |
+| B09 | PASS (63) | JSON ruim, chave duplicada, `NaN`/`Infinity`/`1e999`, não-objeto, aninhamento de 30 000 níveis, comando/campo desconhecido, tipos errados, linha > 65 536, UTF-8 inválido; nada é avaliado (sentinela `pwned.flag` nunca criado); grafo intacto e processamento continua |
 | B10 | PASS (3) | help/exit/EOF por pipe; sem dependência de TTY; transcrições `transcript/*.in/.out` reexecutadas byte a byte |
 | B11 | PASS (2) | só `json`, `math`, `argparse`, `sys`, `typing` + Graph Core (AST); sonda com audit hook em processo limpo: zero eventos de rede/subprocesso/exec/arquivo/import e referências "executáveis" inertes |
-| B12 | PASS | A01–A12: 28/28 passam, testes de A **sem nenhum diff**; Synesis `pytest tests`: **674 passed, 2 skipped** no commit de A e na árvore atual, mesmos motivos de skip (`grupo s0 não instalado`, `junctions só existem no Windows`); nenhum arquivo fora de `docs/` e `experiments/nexus/` alterado |
+| B12 | PASS (2 testes + validação) | A01–A12: 28/28 passam, testes de A **sem nenhum diff**; Synesis `pytest tests`: **674 passed, 2 skipped** no commit de A e na árvore atual, mesmos motivos de skip (`grupo s0 não instalado`, `junctions só existem no Windows`); nenhum arquivo fora de `docs/` e `experiments/nexus/` alterado |
 | B13 | REPORTADO | seção 4; transcrição reprodutível; A14 repetido A × B |
 
-Contagens reais (Linux): B **84** testes (B01–B11, mais o teste do núcleo em B03) + A **28**, separados. Reprodução:
-`python experiments/nexus/graph_management/validate.py`; resultados em `results/validation-20261229-144903.{md,json}`
-(commit `29b9f35`, árvore limpa ao iniciar).
+Contagens reais (Linux): B **115** testes (inclui o teste do núcleo em B03 e os ajustes da revisão, seção 6) + A **28**, separados.
+Reprodução: `python experiments/nexus/graph_management/validate.py`; resultados vigentes em
+`results/validation-20261229-164659.{md,json}` (commit `4d972a1`, árvore limpa ao iniciar). A rodada anterior
+(`…144903`, 84 testes, commit `29b9f35`) fica como histórico anterior à revisão.
 
 ## 2. Escolhas e trade-offs
 
@@ -56,19 +57,20 @@ atualização, remoção recusada e snapshot) e `demo-fixture.in/.out` (fixture,
 
 **A14:** `validate.py` roda o `benchmark.py` de A (protocolo congelado: semente, tamanhos 11/50/100/500, 30 repetições +
 3 de aquecimento) no commit de A (worktree limpa) e na árvore atual, **3 rodadas intercaladas por lado**, mesmo
-processo-pai, mesmo ambiente e mesma lista de dependências. Tabela completa: `results/benchmark-compare-20261229-144903.md`.
+processo-pai, mesmo ambiente e mesma lista de dependências. Tabela completa: `results/benchmark-compare-20261229-164659.md`.
 Resumo (razão B/A das medianas por operação):
 
-- 36 cargas de tempo (4 tamanhos × 9): razões entre 0,87 e 1,04; **32 das 36 ficam abaixo de 1** (B ligeiramente mais
-  rápido), inclusive no catálogo plano de referência, que não usa código novo (0,875 em N=11). Isso aponta para efeito de
-  ordem/ambiente, não para ganho do código: em cada rodada A roda antes de B, e essa ordem não foi contrabalançada. A
-  dispersão entre rodadas do mesmo lado chega a 55% em alguns casos. Fora do ruído, nada distingue A de B.
-- Memória do grafo (tracemalloc): **idêntica** (17 456 / 74 480 / 148 352 / 724 192 bytes para N=11/50/100/500).
+- Rodada vigente (`benchmark-compare-20261229-164659`): 36 cargas, razões B/A entre 0,90 e 1,04; 21 abaixo e 15 acima de 1;
+  dispersão entre rodadas do mesmo lado até 14%. Rodada anterior (`…144903`): razões 0,87–1,04, 32 de 36 abaixo de 1 e
+  dispersão até 55%. A direção mudou entre as duas execuções, e isso é o que se espera de ruído de um contêiner compartilhado;
+  em cada rodada A roda antes de B e a ordem não foi contrabalançada, então um viés de ordem não está excluído. Nenhuma
+  das duas execuções distingue A de B fora do ruído.
+- Memória do grafo (tracemalloc): **idêntica** (17 456 / 74 480 / 148 352 / 724 192 bytes para N=11/50/100/500, nas duas execuções).
 - O catálogo plano de referência continua mais barato que o grafo (como em A): ex. N=500, `get_node` ≈0,09 µs vs
   ≈0,04 µs do dicionário plano.
 
 Interpretação, sem inferir causa de uma única execução: as operações que A mede **não passam por `update_node`** nem por
-código novo, logo se esperava neutralidade; o resultado é compatível com isso, mas o viés de ordem acima impede afirmar
+código novo, logo se esperava neutralidade; o resultado é compatível com isso, mas ruído e ordem não contrabalançada impedem afirmar
 igualdade exata. Um desenho contrabalançado (ordem alternada) seria o próximo passo se o custo importar.
 **Incerteza:** contêiner Linux compartilhado (sem isolamento de CPU), 3 rodadas por lado, Python 3.14.6 (não o 3.14.10 de
 referência). O número publicado de A (`graph_core/results/benchmark-20261229-134443`) veio de outra execução e **não** é
@@ -85,3 +87,16 @@ comparado aqui. Não há limiar de desempenho nem alegação de economia de toke
 5. Os limites de A (label 80, descrição 200, 8 metadados) valem sem mudança; o CLI não os relaxa.
 6. Não implementado, por contrato: C, propagação, travessia recursiva, importação de snapshot, GUI, qualquer ponte com a
    produção. A próxima etapa (C) não foi iniciada.
+
+## 6. Ajustes da revisão arquitetural (PR #19, 2026-12-29)
+
+B01–B13 inalterados. Cada item tem teste em `tests/test_management_review.py`:
+
+| Item | Correção |
+|---|---|
+| REV-B01 | `execute_line` de linha vazia/só com espaços devolve o envelope `empty_line` (comando `null`) em vez de levantar `IndexError`; linha que não é `str` devolve `invalid_arguments`; `parse_line` documenta a pré-condição. O CLI continua ignorando linhas em branco |
+| REV-B02 | `_validate_shape` rejeita chaves não-string (`invalid_arguments`) antes de ordenar; 20 chamadas estruturadas malformadas (chaves/nome/args/metadata/ref/intensidade não finita ou gigante) devolvem envelope, preservam o snapshot e o grafo continua usável. Nenhuma captura genérica de exceções foi adicionada |
+| REV-B03 | Tabela de complexidade do README refeita, incluindo ordenações e o custo de `edge_count`, `activity.list`, `graph.summary` e snapshot; sem índice ou cache novos |
+| REV-B04 | `validate.py` extrai `identify_environment()`; falha ao identificar commit/ambiente marca `ENV` FAIL, força B12 e B13 a FAIL, aparece no topo do relatório e dá exit code 1. Demonstrado por teste determinístico (falha injetada e caso positivo) |
+
+Reexecução: A 28/28 e B 115/115; regressão Synesis 674 passed, 2 skipped na base `43f5af8` e na árvore atual, mesmos skips; A14 repetido (seção 4). CI e Windows: ver a PR.
