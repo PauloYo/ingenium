@@ -149,6 +149,18 @@ def _check_intensity(value: object) -> float:
     raise InvalidInputError(f"intensidade deve ser int ou float, recebido {type(value).__name__}")
 
 
+class _Unset:
+    """Marcador de "campo não informado" em ``update_node`` (distinto de ``None``)."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "UNSET"
+
+
+UNSET = _Unset()
+
+
 # --- Grafo -------------------------------------------------------------------
 
 
@@ -222,6 +234,35 @@ class Graph:
         if node is None:
             raise NotFoundError(f"nó inexistente: {node_id!r}")
         return node
+
+    def update_node(
+        self,
+        node_id: str,
+        *,
+        label: str | _Unset = UNSET,
+        description: str | _Unset = UNSET,
+        metadata: Mapping[str, str] | None | _Unset = UNSET,
+        resource_ref: ResourceRef | tuple[str, str] | None | _Unset = UNSET,
+    ) -> Node:
+        """Atualização parcial (N0.4-B). ``node_id`` e ``kind`` são imutáveis.
+
+        Campos omitidos (``UNSET``) são preservados; ``metadata`` é substituído por inteiro
+        (``{}`` ou ``None`` limpa) e ``resource_ref=None`` limpa a referência. Todos os valores
+        são validados e copiados antes de trocar o ``Node`` imutável, logo a operação é atômica.
+        Arestas, ativações e índices não são tocados. Patch vazio é recusado. O(1) + campos.
+        """
+        node = self.get_node(node_id)
+        if label is UNSET and description is UNSET and metadata is UNSET and resource_ref is UNSET:
+            raise InvalidInputError("atualização vazia: informe ao menos um campo")
+        new_label = node.label if label is UNSET else _check_text(
+            label, "label", LIMITS["label_max_len"], allow_empty=False)
+        new_description = node.description if description is UNSET else _check_text(
+            description, "description", LIMITS["description_max_len"], allow_empty=True)
+        new_metadata = node.metadata if metadata is UNSET else _copy_metadata(metadata)
+        new_ref = node.resource_ref if resource_ref is UNSET else self._coerce_ref(resource_ref)
+        updated = Node(node.node_id, node.kind, new_label, new_description, new_metadata, new_ref)
+        self._nodes[node.node_id] = updated
+        return updated
 
     def has_node(self, node_id: str) -> bool:
         return _is_str(node_id) and node_id in self._nodes

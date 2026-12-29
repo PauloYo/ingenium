@@ -12,6 +12,7 @@ from .graph import (
     LIMITS,
     PROVENANCES,
     RELATION_TYPES,
+    UNSET,
     Edge,
     Graph,
     Node,
@@ -20,6 +21,6 @@ from .graph import (
 
 __all__ = [
     "ConflictError", "DuplicateError", "GraphError", "InvalidInputError", "NotFoundError",
-    "DEFAULT_KINDS", "LIMITS", "PROVENANCES", "RELATION_TYPES",
+    "DEFAULT_KINDS", "LIMITS", "PROVENANCES", "RELATION_TYPES", "UNSET",
     "Edge", "Graph", "Node", "ResourceRef",
 ]
