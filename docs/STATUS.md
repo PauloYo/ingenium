@@ -4,9 +4,9 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — complete (S0 to S3): A, B and C merged, with D-015 accepted and two exceptions recorded as known limitations. PR #15 merged on 2026-12-24 (`85dbb5db1c7a884836dd96232587b1f5fa88b987`). Nexus N0.2 — in progress; N0.1 reference research concluded. No Nexus implementation has begun.**
+**Genesis — complete (G0 to G4). Synesis — complete (S0 to S3): A, B and C merged, with D-015 accepted and two exceptions recorded as known limitations. PR #15 merged on 2026-12-24 (`85dbb5db1c7a884836dd96232587b1f5fa88b987`). Nexus N0.4-A — ready for implementation; N0.1 reference research concluded and N0.2/N0.3 approved for delivery A only (2026-12-29). No Nexus implementation has begun.**
 
-Current scope and next design gate: [NEXUS-FOUNDATIONS.md](NEXUS-FOUNDATIONS.md). Speculative ideas and their disposition process: [NEXUS-HYPOTHESES.md](NEXUS-HYPOTHESES.md).
+Current scope: [NEXUS-FOUNDATIONS.md](NEXUS-FOUNDATIONS.md). Approved experimental contract and acceptance protocol: [NEXUS-N0-A-GRAPH-CORE.md](NEXUS-N0-A-GRAPH-CORE.md). Speculative ideas and their disposition process: [NEXUS-HYPOTHESES.md](NEXUS-HYPOTHESES.md).
 
 ## What works
 
