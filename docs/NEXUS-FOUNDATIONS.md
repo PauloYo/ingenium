@@ -32,7 +32,7 @@ These are logical responsibilities, not a commitment to three classes, tables or
 | Step | Objective | Gate |
 | --- | --- | --- |
 | N0.1 | Reference research | Completed: static study, with limitations |
-| N0.2 | Define Nodes, relationships, boundaries and alternatives | Approved for A only; later scopes remain open |
+| N0.2 | Define Nodes, relationships, boundaries and alternatives | Approved for A and B only; later scopes remain open |
 | N0.3 | Pre-register experiment and criteria | A protocol approved 2026-12-29; B protocol approved 2026-12-29 |
 | N0.4-A | Experimental graph representation, isolated from production | Completed and merged; A01–A13 passed, A14 reported |
 | N0.4-B | Graph management and observation | [Approved B contract](NEXUS-N0-B-GRAPH-MANAGEMENT.md); ready for implementation; no execution authority |
