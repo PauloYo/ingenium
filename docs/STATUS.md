@@ -4,7 +4,9 @@ _Where are we now? Read this first when resuming the project._
 
 ## Current phase
 
-**Genesis — complete (G0 to G4). Synesis — complete (S0 to S3): deliveries A (contracts, Filesystem, orchestration; PR #12) and B (Knowledge; PR #14) are merged; delivery C (Developer, read-only; PR #15) is validated, with D-015 accepted and two exceptions recorded as known limitations, and waits for the final review and merge. Nexus has not started.**
+**Genesis — complete (G0 to G4). Synesis — complete (S0 to S3): A, B and C merged, with D-015 accepted and two exceptions recorded as known limitations. PR #15 merged on 2026-12-24 (`85dbb5db1c7a884836dd96232587b1f5fa88b987`). Nexus N0.2 — in progress; N0.1 reference research concluded. No Nexus implementation has begun.**
+
+Current scope and next design gate: [NEXUS-FOUNDATIONS.md](NEXUS-FOUNDATIONS.md). Speculative ideas and their disposition process: [NEXUS-HYPOTHESES.md](NEXUS-HYPOTHESES.md).
 
 ## What works
 
@@ -439,4 +441,4 @@ Script: `experiments/s3_developer/validar.py --repeticoes 3` (C01 to C25 plus se
 
 ## Next step
 
-Final review of the [Synesis report](SYNESIS-REPORT.md) and merge of PR #15, both by the maintainer. After that, Nexus is discussed on its own, from the open questions in the report. The next small improvements are in [Incrementum](BACKLOG.md). Contracts and architecture stay frozen until a new decision.
+Synesis final review and PR #15 merge are complete. Nexus is now discussed from the open questions in the report; see [NEXUS-FOUNDATIONS.md](NEXUS-FOUNDATIONS.md). Small improvements remain in [Incrementum](BACKLOG.md). Synesis contracts and implemented architecture stay frozen until a new decision.
