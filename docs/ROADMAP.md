@@ -77,9 +77,15 @@ S3 is delivered in three parts, each reviewed before the next starts:
 
 Domains are added as skills first; a domain becomes an agent only when it needs its own instructions, reasoning or context (D-012).
 
-Synesis is complete, with its results and limitations in [SYNESIS-REPORT.md](SYNESIS-REPORT.md), and waits only for the merge of PR #15. The next phase, Nexus, is not defined here: it will be discussed on its own after the merge, starting from the open questions in [section 11 of the report](SYNESIS-REPORT.md#nexus).
+Synesis is complete, with its results and limitations in [SYNESIS-REPORT.md](SYNESIS-REPORT.md). PR #15 merged on 2026-12-24 (`85dbb5db1c7a884836dd96232587b1f5fa88b987`).
 
 At the end of each milestone, record what was learned and which architectural decisions the implementation validated.
+
+## Phase 3 — Nexus
+
+Nexus investigates a modular, persistent cognitive system, starting with resource representation and selective discovery. N0 is in progress; its scope, gates and proposed experimental deliveries are recorded in [NEXUS-FOUNDATIONS.md](NEXUS-FOUNDATIONS.md). The later N1–N7 roadmap remains provisional until N0 is evaluated.
+
+Ideas that are not in the active delivery scope live in [NEXUS-HYPOTHESES.md](NEXUS-HYPOTHESES.md). Review and explicitly disposition them at the end of N0 and at Nexus closure. An idea is not an accepted design or delivery commitment.
 
 ## Incrementum
 
