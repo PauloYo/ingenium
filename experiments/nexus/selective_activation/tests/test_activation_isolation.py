@@ -13,6 +13,7 @@ ROOT = PKG.parents[2]  # raiz do repositório
 ALLOWED_IMPORTS = {"__future__", "heapq", "dataclasses", "typing", "collections.abc", "hashlib", "json", "math", "random",
                    "gc", "platform", "statistics", "subprocess", "sys", "time", "tracemalloc", "pathlib", "re", "tempfile",
                    "os", "shutil", "xml.etree.ElementTree"}
+LAB_PACKAGES = ("experiments.nexus.graph_core", "experiments.nexus.graph_management", "experiments.nexus.selective_activation")
 # Módulos que fazem parte do experimento em si (importam bibliotecas de execução do próprio laboratório).
 LAB_ONLY = {"benchmark.py", "validate.py", "evaluate.py", "__main__.py"}
 CORE_MODULES = ["__init__.py", "activation.py", "fixtures.py", "scenarios.py"]
@@ -71,7 +72,7 @@ def test_c10_core_modules_import_only_pure_stdlib_and_graph_core():
 
 def test_c10_all_package_modules_use_only_stdlib_never_production_code():
     for path in PKG.glob("*.py"):
-        mods = _imports(path)
+        mods = {m for m in _imports(path) if not m.startswith(LAB_PACKAGES)}  # pacotes do próprio laboratório
         assert mods <= ALLOWED_IMPORTS, (path.name, mods - ALLOWED_IMPORTS)
         for m in mods:
             assert not m.startswith(("src", "experiments.s", "ollama", "openai", "agno", "psutil", "requests", "httpx")), (path.name, m)

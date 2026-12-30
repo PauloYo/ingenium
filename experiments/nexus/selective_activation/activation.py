@@ -113,9 +113,15 @@ class FlatAdjacency:
 
     name = "flat"
 
-    def __init__(self, graph: Graph, edges: Sequence[Edge] | None = None) -> None:
-        self._nodes = {n.node_id: n for n in graph.nodes()}
-        self._edges = tuple(graph.edges() if edges is None else edges)
+    def __init__(self, graph: Graph | None = None, edges: Sequence[Edge] | None = None, *,
+                 nodes: Iterable[Node] | None = None) -> None:
+        """De um grafo (``graph``) ou de partes soltas (``nodes`` + ``edges``), sem nenhum índice."""
+        if graph is not None:
+            node_iter, edge_iter = graph.nodes(), (graph.edges() if edges is None else edges)
+        else:
+            node_iter, edge_iter = (nodes or ()), (edges or ())
+        self._nodes = {n.node_id: n for n in node_iter}
+        self._edges = tuple(edge_iter)
 
     @property
     def edge_count(self) -> int:
