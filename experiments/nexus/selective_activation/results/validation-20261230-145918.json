@@ -1,0 +1,378 @@
+{
+ "commands": [
+  "/tmp/venv314/bin/python experiments/nexus/selective_activation/validate.py --out /tmp/finalval"
+ ],
+ "environment": {
+  "python": "3.14.6 (main, Jul 18 2026, 17:01:31) [Clang 22.1.3 ]",
+  "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+  "commit": "68daf63ba5d80ca20c6e74357926506394b19b93",
+  "base_commit_B": "531d9eaeeefb099d1e3c09776444cf9f68ddda1a",
+  "worktree_dirty": false,
+  "reference_environment": "Windows, Python 3.14.10, uv 0.13.7 (docs/DECISIONS.md D-006)",
+  "ok": true
+ },
+ "c_tests": {
+  "tests_run": 176,
+  "summary": "176 passed in 3.07s",
+  "problems": [],
+  "ok": true
+ },
+ "a_tests": {
+  "tests_run": 28,
+  "summary": "28 passed in 0.21s",
+  "problems": [],
+  "ok": true
+ },
+ "b_tests": {
+  "tests_run": 115,
+  "summary": "115 passed in 2.54s",
+  "problems": [],
+  "ok": true
+ },
+ "c_criteria_detail": {
+  "C01": {
+   "tests": [
+    "test_c01_known_ids_return_directly_without_traversal",
+    "test_c01_direct_never_expands_neighbours_even_when_dependencies_exist",
+    "test_c01_invalid_known_rejected_without_fallback[known0-NotFoundError]",
+    "test_c01_invalid_known_rejected_without_fallback[known1-InvalidInputError]",
+    "test_c01_invalid_known_rejected_without_fallback[known2-InvalidInputError]",
+    "test_c01_invalid_known_rejected_without_fallback[known3-InvalidInputError]",
+    "test_c01_invalid_known_rejected_without_fallback[known4-InvalidInputError]",
+    "test_c01_invalid_known_rejected_without_fallback[cap:ler_arquivo-InvalidInputError]",
+    "test_c01_invalid_known_rejected_without_fallback[known6-InvalidInputError]",
+    "test_c01_invalid_known_rejected_without_fallback[known7-InvalidInputError]",
+    "test_c01_one_invalid_target_rejects_whole_request_no_partial_result",
+    "test_c01_capability_without_resource_ref_is_not_eligible",
+    "test_c01_empty_inputs_are_unresolved_with_no_default_invented",
+    "test_c01_exactly_one_input_kind_is_required",
+    "test_c01_no_inference_unknown_label_text_is_not_resolved_to_a_node",
+    "test_c01_result_is_json_compatible_and_deterministic"
+   ],
+   "passed": 16,
+   "failed": 0
+  },
+  "C02": {
+   "tests": [
+    "test_c02_domain_seed_matches_hand_calculation",
+    "test_c02_dependency_and_upward_belongs_to_with_floor_division",
+    "test_c02_no_implicit_reverse_links",
+    "test_c02_rejected_directions_are_counted_as_evaluated_edges",
+    "test_c02_threshold_is_inclusive_and_prunes_below",
+    "test_c02_seed_below_floor_is_pruned_and_reported_not_silently_dropped",
+    "test_c02_strict_attenuation_no_amplification_in_cycles",
+    "test_c02_trace_reports_direction_and_provenance",
+    "test_c02_declared_and_fixture_provenance_both_participate"
+   ],
+   "passed": 9,
+   "failed": 0
+  },
+  "C03": {
+   "tests": [
+    "test_c03_multihop_reaches_two_dependencies_in_chain",
+    "test_c03_domains_and_concepts_carry_activation_but_are_not_candidates",
+    "test_c03_same_label_nodes_stay_distinct",
+    "test_c03_disconnected_component_is_never_reached",
+    "test_c03_multiple_seeds_keep_maximum_not_sum",
+    "test_c03_state_is_depth_aware_weak_shallow_arrival_still_expands",
+    "test_c03_cycles_terminate_within_bounds"
+   ],
+   "passed": 7,
+   "failed": 0
+  },
+  "C04": {
+   "tests": [
+    "test_c04_reversed_insertion_order_gives_identical_results_and_traces",
+    "test_c04_equal_strength_routes_pick_canonical_route",
+    "test_c04_trace_matches_actual_edges_directions_and_scores[build_catalog_graph-seeds0]",
+    "test_c04_trace_matches_actual_edges_directions_and_scores[build_lab_graph-seeds1]",
+    "test_c04_ranking_is_score_then_node_id_and_repeatable",
+    "test_c04_result_has_no_timestamps_or_timings"
+   ],
+   "passed": 6,
+   "failed": 0
+  },
+  "C05": {
+   "tests": [
+    "test_c05_hop_limit_boundaries_and_pruning_count[0-expected0]",
+    "test_c05_hop_limit_boundaries_and_pruning_count[1-expected1]",
+    "test_c05_hop_limit_boundaries_and_pruning_count[2-expected2]",
+    "test_c05_hop_limit_boundaries_and_pruning_count[3-expected3]",
+    "test_c05_threshold_boundary_on_chain",
+    "test_c05_top_k_limits_candidates_not_traversal",
+    "test_c05_expansion_budget_boundary[2-True]",
+    "test_c05_expansion_budget_boundary[3-False]",
+    "test_c05_edge_budget_boundary_exact[1-True]",
+    "test_c05_edge_budget_boundary_exact[2-False]",
+    "test_c05_partial_result_is_labelled_and_keeps_scored_states",
+    "test_c05_hub_reports_materialization_and_cuts_off_honestly",
+    "test_c05_no_silent_fallback_after_budget_cut",
+    "test_c05_config_bounds_enforced_at_both_edges[max_depth--1]",
+    "test_c05_config_bounds_enforced_at_both_edges[max_depth-5]",
+    "test_c05_config_bounds_enforced_at_both_edges[min_strength-0]",
+    "test_c05_config_bounds_enforced_at_both_edges[min_strength-1001]",
+    "test_c05_config_bounds_enforced_at_both_edges[max_expansions-0]",
+    "test_c05_config_bounds_enforced_at_both_edges[max_expansions-129]",
+    "test_c05_config_bounds_enforced_at_both_edges[max_edge_evaluations-0]",
+    "test_c05_config_bounds_enforced_at_both_edges[max_edge_evaluations-513]",
+    "test_c05_config_bounds_enforced_at_both_edges[top_k-0]",
+    "test_c05_config_bounds_enforced_at_both_edges[top_k-6]",
+    "test_c05_config_boundary_values_accepted"
+   ],
+   "passed": 24,
+   "failed": 0
+  },
+  "C06": {
+   "tests": [
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds0-NotFoundError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds1-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds2-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds3-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds4-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds5-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds6-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds7-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds8-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds9-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds10-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds11-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[domain:arquivos-InvalidInputError]",
+    "test_c06_invalid_seeds_fail_explicitly_without_mutation[seeds13-InvalidInputError]",
+    "test_c06_seed_forms_accepted",
+    "test_c06_invalid_activity_id[]",
+    "test_c06_invalid_activity_id[ ]",
+    "test_c06_invalid_activity_id[a b]",
+    "test_c06_invalid_activity_id[-x]",
+    "test_c06_invalid_activity_id[3]",
+    "test_c06_invalid_activity_id[None]",
+    "test_c06_invalid_activity_id[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]",
+    "test_c06_config_must_be_a_config",
+    "test_c06_config_types_are_strict[True]",
+    "test_c06_config_types_are_strict[3.0]",
+    "test_c06_config_types_are_strict[3]",
+    "test_c06_config_types_are_strict[None]",
+    "test_c06_unavailable_relevant_resource_is_not_invented"
+   ],
+   "passed": 28,
+   "failed": 0
+  },
+  "C07": {
+   "tests": [
+    "test_c07_calculation_is_read_only",
+    "test_c07_publish_writes_only_the_fresh_activity_through_graph_core",
+    "test_c07_publish_rejects_existing_activity_without_changes",
+    "test_c07_publish_rejects_partial_unresolved_and_empty_results",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>0]",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>1]",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>2]",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>3]",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>4]",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>5]",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>6]",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>7]",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>8]",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>9]",
+    "test_c07_invalid_results_are_validated_before_any_write[<lambda>10]",
+    "test_c07_publish_rejects_non_mapping",
+    "test_c07_write_failure_leaves_no_partial_publication",
+    "test_c07_clearing_through_management_removes_only_that_activity",
+    "test_c07_direct_result_can_be_published_too"
+   ],
+   "passed": 19,
+   "failed": 0
+  },
+  "C08": {
+   "tests": [
+    "test_c08_graph_and_flat_multihop_are_logically_identical[D01]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[D02]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[D03]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[D04]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[D05]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[D06]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[R01]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[R02]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[R03]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[R04]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[R05]",
+    "test_c08_graph_and_flat_multihop_are_logically_identical[R06]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[D01]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[D02]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[D03]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[D04]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[D05]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[D06]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[R01]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[R02]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[R03]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[R04]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[R05]",
+    "test_c08_flat_order_of_edge_list_does_not_matter[R06]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[D01]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[D02]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[D03]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[D04]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[D05]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[D06]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[R01]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[R02]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[R03]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[R04]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[R05]",
+    "test_c08_physical_work_is_counted_separately_from_logical_budget[R06]",
+    "test_c08_budget_cut_is_identical_in_both_representations",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[D01]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[D02]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[D03]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[D04]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[D05]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[D06]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[R01]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[R02]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[R03]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[R04]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[R05]",
+    "test_c08_one_hop_arm_uses_same_inputs_policy_and_cap[R06]",
+    "test_c08_direct_arm_is_separate_and_exact[X01]",
+    "test_c08_direct_arm_is_separate_and_exact[X02]",
+    "test_c08_full_catalogue_reference_is_the_set_of_eligible_nodes"
+   ],
+   "passed": 52,
+   "failed": 0
+  },
+  "C09": {
+   "tests": [
+    "test_c09_frozen_hashes_match_preregistration_document",
+    "test_c09_preregistration_has_history_and_policy_not_tuned",
+    "test_c09_scenario_set_meets_the_contract",
+    "test_c09_metrics_define_empty_cases_explicitly",
+    "test_c09_aggregate_counts_na_instead_of_dropping_cases",
+    "test_c09_report_covers_every_case_arm_and_both_splits",
+    "test_c09_report_content_is_deterministic",
+    "test_c09_full_catalogue_arm_is_reference_with_size_and_coverage"
+   ],
+   "passed": 8,
+   "failed": 0
+  },
+  "C10": {
+   "tests": [
+    "test_c10_core_modules_import_only_pure_stdlib_and_graph_core",
+    "test_c10_all_package_modules_use_only_stdlib_never_production_code",
+    "test_c10_runtime_probe_no_network_exec_fs_or_production_modules",
+    "test_c10_demo_is_deterministic_and_matches_committed_transcript"
+   ],
+   "passed": 4,
+   "failed": 0
+  },
+  "C11": {
+   "tests": [],
+   "passed": 0,
+   "failed": 0
+  },
+  "C12": {
+   "tests": [
+    "test_c12_generator_is_deterministic_and_documents_real_counts",
+    "test_c12_smoke_run_has_both_representations_and_identical_logic",
+    "test_c12_protocol_matches_the_contract"
+   ],
+   "passed": 3,
+   "failed": 0
+  }
+ },
+ "path_check": {
+  "changed_vs_b_merge": [
+   "docs/NEXUS-FOUNDATIONS.md",
+   "docs/NEXUS-N0-B-GRAPH-MANAGEMENT.md",
+   "docs/NEXUS-N0-C-SELECTIVE-ACTIVATION.md",
+   "docs/STATUS.md",
+   "experiments/nexus/selective_activation/PREREGISTRATION.md",
+   "experiments/nexus/selective_activation/__init__.py",
+   "experiments/nexus/selective_activation/__main__.py",
+   "experiments/nexus/selective_activation/activation.py",
+   "experiments/nexus/selective_activation/benchmark.py",
+   "experiments/nexus/selective_activation/evaluate.py",
+   "experiments/nexus/selective_activation/fixtures.py",
+   "experiments/nexus/selective_activation/scenarios.py",
+   "experiments/nexus/selective_activation/tests/conftest.py",
+   "experiments/nexus/selective_activation/tests/sa_helpers.py",
+   "experiments/nexus/selective_activation/tests/test_activation_arms.py",
+   "experiments/nexus/selective_activation/tests/test_activation_benchmark.py",
+   "experiments/nexus/selective_activation/tests/test_activation_direct.py",
+   "experiments/nexus/selective_activation/tests/test_activation_evaluation.py",
+   "experiments/nexus/selective_activation/tests/test_activation_isolation.py",
+   "experiments/nexus/selective_activation/tests/test_activation_limits.py",
+   "experiments/nexus/selective_activation/tests/test_activation_policy.py",
+   "experiments/nexus/selective_activation/tests/test_activation_publish.py",
+   "experiments/nexus/selective_activation/transcript/demo.out",
+   "experiments/nexus/selective_activation/validate.py"
+  ],
+  "production_files_changed": [],
+  "outside_allowed_paths": [],
+  "ab_tests_changed": [],
+  "ab_code_changed": [],
+  "ok": true
+ },
+ "regression": {
+  "baseline_commit": "531d9eaeeefb099d1e3c09776444cf9f68ddda1a",
+  "baseline": {
+   "command": "/tmp/venv314/bin/python -m pytest -q -p no:cacheprovider tests -rs",
+   "cwd": "/tmp/ingenium-baseline-B-fcyscbr3/wt",
+   "summary": "674 passed, 2 skipped in 172.60s (0:02:52)",
+   "counts": {
+    "passed": 674,
+    "skipped": 2
+   },
+   "skip_reasons": [
+    "grupo s0 n\u00e3o instalado",
+    "junctions s\u00f3 existem no Windows"
+   ],
+   "returncode": 0,
+   "problems": []
+  },
+  "current": {
+   "command": "/tmp/venv314/bin/python -m pytest -q -p no:cacheprovider tests -rs",
+   "cwd": "/home/user/ingenium",
+   "summary": "674 passed, 2 skipped in 147.64s (0:02:27)",
+   "counts": {
+    "passed": 674,
+    "skipped": 2
+   },
+   "skip_reasons": [
+    "grupo s0 n\u00e3o instalado",
+    "junctions s\u00f3 existem no Windows"
+   ],
+   "returncode": 0,
+   "problems": []
+  },
+  "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+  "problems": [],
+  "ok": true
+ },
+ "evaluation": {
+  "file": "evaluation-20261230-145907.json",
+  "cases": 12,
+  "graph_flat_all_identical": true,
+  "problems": [],
+  "ok": true
+ },
+ "benchmark": {
+  "file": "benchmark-20261230-145918.json",
+  "repetitions": 30,
+  "problems": [],
+  "ok": true
+ },
+ "verdict": {
+  "ENV": "PASS",
+  "C01": "PASS",
+  "C02": "PASS",
+  "C03": "PASS",
+  "C04": "PASS",
+  "C05": "PASS",
+  "C06": "PASS",
+  "C07": "PASS",
+  "C08": "PASS",
+  "C09": "PASS",
+  "C10": "PASS",
+  "C11": "PASS",
+  "C12": "REPORTED"
+ }
+}

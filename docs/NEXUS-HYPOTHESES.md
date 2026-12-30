@@ -16,7 +16,7 @@ Review at each milestone, at N0.5 and at the final Nexus closure. No unresolved 
 | --- | --- | --- | --- |
 | NX-H01 | Nodes represent discoverable resources through structural, functional and dynamic layers; conceptual Nodes may be useful. | Selected for design | Minimum contract, identity, integrity and resource separation; N0.2/A |
 | NX-H02 | Typed relations support navigation and multidomain discovery. | Selected for design | Compare with flat/hierarchical catalogue; N0.2/A–C |
-| NX-H03 | Bounded selective activation discovers relevant resources with less context or better accuracy. | Selected for experiment design | Cost, precision, errors, limits and fallback; N0.3/C–E |
+| NX-H03 | Bounded selective activation discovers relevant resources with less context or better accuracy. | Protocol approved for C (2026-12-30); gains untested | Cost, precision, errors, limits and fallback; [C protocol](NEXUS-N0-C-SELECTIVE-ACTIVATION.md); D–E remain unapproved |
 | NX-H04 | An adaptive working field per activity caches references and selected resources separately from the actual model input. | Recorded | Compare cold start, reuse, domain changes, freshness, accumulated context and tokens |
 | NX-H05 | Specialized logical networks (capabilities, knowledge, memory and cognition) can interconnect under shared governance. | Recorded | Demonstrate need beyond a single logically partitioned graph |
 | NX-H06 | Persistent differentiated memory enables continuity, retrieval and consolidation across interactions. | Recorded | Concrete workflow, retention, provenance, isolation, freshness and recovery; relates to EV-04 |
