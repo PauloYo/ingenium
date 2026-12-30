@@ -134,8 +134,13 @@ class FlatAdjacency:
         return node
 
     def incident(self, node_id: str) -> tuple[list[tuple[Edge, str]], dict[str, int]]:
-        out = [e for e in self._edges if e.source_id == node_id]
-        inc = [e for e in self._edges if e.target_id == node_id]
+        out: list[Edge] = []
+        inc: list[Edge] = []
+        for e in self._edges:  # UMA passagem coleta saídas e entradas: scanned_edges = len(lista), por expansão
+            if e.source_id == node_id:
+                out.append(e)
+            if e.target_id == node_id:
+                inc.append(e)
         return _canonical(out, inc), {"materialized": len(out) + len(inc), "scanned_edges": len(self._edges)}
 
 
@@ -197,8 +202,10 @@ def _finish(activity_id: str, mode: str, cfg: Config, seeds: list[tuple[str, int
             counts: dict, pruning: dict, termination: str, partial: bool, physical: dict) -> dict[str, Any]:
     activated = sorted(views, key=lambda v: (-v["strength"], v["node_id"]))
     eligible = [v for v in activated if v["eligible"]]
+    # K só limita a DESCOBERTA; no caminho direto todo alvo conhecido e válido é devolvido (no máx. MAX_DIRECT_TARGETS).
+    limit = MAX_DIRECT_TARGETS if mode == "direct" else cfg.top_k
     candidates = [{"rank": i + 1, "node_id": v["node_id"], "strength": v["strength"], "intensity": v["intensity"],
-                   "resource_ref": str(v["resource_ref"])} for i, v in enumerate(eligible[: cfg.top_k])]
+                   "resource_ref": str(v["resource_ref"])} for i, v in enumerate(eligible[:limit])]
     for v in activated:
         v.pop("resource_ref", None)
     return {
@@ -365,43 +372,87 @@ def select(graph: Graph, activity_id: str, *, known: object = None, seeds: objec
 # --- Publicação explícita -----------------------------------------------------------------------------------
 
 
-def publish(graph: Graph, result: object) -> dict[str, Any]:
-    """Publica o campo de ativação proposto numa atividade NOVA, usando só ``set_activation`` de A.
+def _validate_publishable(graph: Graph, result: object) -> tuple[str, list[tuple[str, int]]]:
+    """Valida o envelope por inteiro contra o grafo ATUAL; não confia em flags nem em elegibilidade declarada.
 
-    Recusa resultado inválido, parcial (truncado por orçamento) ou sem candidato, e atividade com
-    registros existentes. Valida tudo antes de escrever; se uma escrita falhar, a atividade (nova)
-    é limpa por inteiro. Outras atividades e a topologia nunca são tocadas.
+    Pressuposto documentado: a topologia e os ``resource_ref`` não mudam entre o cálculo e a publicação; se
+    mudarem, a publicação é recusada (nó removido, não elegível ou referência diferente). Sem persistência,
+    sem cadeia de confiança e sem autorização de execução: é só consistência estrutural.
     """
     if not isinstance(result, Mapping):
         raise InvalidInputError("resultado deve ser um mapeamento")
     activity_id = _check_activity(graph, result.get("activity_id"))
-    if result.get("mode") not in ("discovery", "direct"):
+    mode = result.get("mode")
+    if mode not in ("discovery", "direct"):
         raise InvalidInputError("resultado com modo inválido")
     if result.get("partial") is not False:
         raise InvalidInputError("resultado parcial (truncado por orçamento) não pode ser publicado")
     if result.get("unresolved") is not False:
         raise InvalidInputError("resultado sem candidato elegível não é publicado")
+    if result.get("termination") != ("direct_lookup" if mode == "direct" else "exhausted"):
+        raise InvalidInputError("término incompatível com um resultado completo")
+    config = result.get("config")
+    if not isinstance(config, Mapping) or set(config) != set(CONFIG_BOUNDS):
+        raise InvalidInputError("config ausente ou malformada")
+    cfg = Config(**dict(config))  # revalida tipos e limites
     activated = result.get("activated")
     if not isinstance(activated, Sequence) or isinstance(activated, (str, bytes)) or not activated:
         raise InvalidInputError("resultado sem nós ativados")
-    records: list[tuple[str, int]] = []
-    seen: set[str] = set()
+    records: dict[str, int] = {}
+    eligible_now: list[tuple[int, str]] = []
     for item in activated:
         if not isinstance(item, Mapping):
             raise InvalidInputError("nó ativado malformado")
-        node_id, strength = item.get("node_id"), item.get("strength")
+        node_id, strength, intensity = item.get("node_id"), item.get("strength"), item.get("intensity")
         _check_str_id(node_id, "node_id")
-        if node_id in seen:
+        if node_id in records:
             raise InvalidInputError(f"nó repetido no resultado: {node_id}")
-        seen.add(node_id)
-        graph.get_node(node_id)
+        node = graph.get_node(node_id)  # NotFoundError: nó removido/inexistente
         if type(strength) is not int or not 1 <= strength <= SCALE:
             raise InvalidInputError(f"força inválida para {node_id}: {strength!r}")
-        if item.get("intensity") != strength / SCALE:
-            raise InvalidInputError(f"intensidade inconsistente com a força para {node_id}")
-        records.append((node_id, strength))
+        if type(intensity) is not float or intensity != strength / SCALE:  # bool/int nunca passam por float
+            raise InvalidInputError(f"intensidade inválida ou inconsistente com a força para {node_id}")
+        records[node_id] = strength
+        if _is_eligible(node):
+            eligible_now.append((strength, node_id))
+    limit = MAX_DIRECT_TARGETS if mode == "direct" else cfg.top_k
+    expected = [(nid, st) for st, nid in sorted(eligible_now, key=lambda x: (-x[0], x[1]))][:limit]
+    candidates = result.get("candidates")
+    if not isinstance(candidates, Sequence) or isinstance(candidates, (str, bytes)) or not candidates:
+        raise InvalidInputError("resultado sem candidatos")
+    got: list[tuple[str, int]] = []
+    for rank, c in enumerate(candidates, start=1):
+        if not isinstance(c, Mapping) or c.get("rank") != rank or type(c.get("rank")) is not int:
+            raise InvalidInputError("candidato malformado ou fora de ordem")
+        node_id, strength = c.get("node_id"), c.get("strength")
+        node = graph.get_node(_check_str_id(node_id, "node_id do candidato"))
+        if not _is_eligible(node):
+            raise InvalidInputError(f"candidato não é mais elegível: {node_id}")
+        if c.get("resource_ref") != str(node.resource_ref):
+            raise InvalidInputError(f"referência do candidato mudou desde o cálculo: {node_id}")
+        if records.get(node_id) != strength:
+            raise InvalidInputError(f"candidato inconsistente com os ativados: {node_id}")
+        got.append((node_id, strength))
+    if got != expected:
+        raise InvalidInputError("candidatos não correspondem aos ativados elegíveis (ranking ou K)")
+    reached = result.get("eligible_reached")
+    if type(reached) is not int or reached != len(eligible_now):
+        raise InvalidInputError("eligible_reached inconsistente com os ativados")
+    if mode == "direct" and any(v != SCALE for v in records.values()):
+        raise InvalidInputError("resultado direto deve ter força 1000 em todos os alvos")
     if graph.activations(activity_id):
         raise ConflictError(f"a atividade {activity_id} já tem registros; publique numa atividade nova")
+    return activity_id, list(records.items())
+
+
+def publish(graph: Graph, result: object) -> dict[str, Any]:
+    """Publica o campo de ativação proposto numa atividade NOVA, usando só ``set_activation`` de A.
+
+    Valida estrutura, candidatos, forças, elegibilidade atual e flags (``_validate_publishable``) ANTES de
+    escrever. Recusa resultado parcial, sem candidato ou forjado, e atividade com registros existentes. Se uma
+    escrita falhar, a atividade (nova) é limpa por inteiro. Outras atividades e a topologia nunca são tocadas.
+    """
+    activity_id, records = _validate_publishable(graph, result)
     try:
         for node_id, strength in records:
             graph.set_activation(activity_id, node_id, strength / SCALE)

@@ -16,7 +16,9 @@ Protocolo (não ajustar depois de ver resultados sem registrar um novo protocolo
 * preparação: frio (primeira construção do processo, por tamanho) e quente (mediana de ``REPETITIONS``);
 * memória aproximada: ``tracemalloc`` (bytes ainda referenciados) na construção de CADA estrutura isolada
   a partir dos mesmos descritores: grafo (nós, arestas e índices) × dados planos (nós, arestas e dicionário de
-  nós, sem índices de adjacência); a diferença é o sobrecusto aproximado dos índices;
+  nós, sem índices de adjacência); a diferença é TOTAL (o Graph também valida/copia metadata e mantém outras
+  estruturas), não uma atribuição causal exclusiva ao índice; o mesmo vale para a preparação;
+* varredura plana: UMA passagem pela lista por expansão (coleta entradas e saídas juntas); versão 2, ver RELATORIO.md;
 * trabalho: arestas avaliadas (lógicas), materializadas e varridas fisicamente, e tamanho da saída em bytes.
 
 Descritivo: sem limiar, sem alegação de economia de tokens ou de ganho de inteligência, e nenhuma conclusão
@@ -131,8 +133,10 @@ def _memory(nodes, edges) -> dict:
     graph_bytes = tracemalloc.get_traced_memory()[0] - base
     tracemalloc.stop()
     del g
-    return {"graph_bytes": graph_bytes, "flat_bytes": flat_bytes, "approx_index_overhead_bytes": graph_bytes - flat_bytes,
-            "method": "tracemalloc (bytes ainda referenciados), cada estrutura construída isoladamente dos mesmos descritores"}
+    return {"graph_bytes": graph_bytes, "flat_bytes": flat_bytes, "graph_minus_flat_bytes": graph_bytes - flat_bytes,
+            "method": "tracemalloc (bytes ainda referenciados), cada estrutura construída isoladamente dos mesmos descritores",
+            "caveat": ("a diferença é TOTAL entre as duas construções: o Graph valida e copia metadata, mantém tabelas de nós, "
+                       "índices de saída/entrada e de ativação; o plano constrói Node/Edge direto. Não é atribuível só ao índice.")}
 
 
 def run_size(n: int, repetitions: int = REPETITIONS, warmup: int = WARMUP) -> dict:
@@ -181,7 +185,7 @@ def run_size(n: int, repetitions: int = REPETITIONS, warmup: int = WARMUP) -> di
         "requested_eligible": n, "actual_nodes": len(g), "actual_edges": g.edge_count,
         "eligible_capabilities": sum(1 for x in g.nodes("capability")), "max_degree": max(degrees),
         "mean_degree": statistics.fmean(degrees), "edge_density": g.edge_count / (len(g) * (len(g) - 1)),
-        "queries": len(queries), "seed": SEED, "fingerprint": fp, "logical_identical_graph_vs_flat": identical,
+        "queries": len(queries), "query_set": queries, "seed": SEED, "fingerprint": fp, "logical_identical_graph_vs_flat": identical,
         "preparation": {"cold": prep_cold, "warm": prep_warm}, "latency_ns_per_query": latency,
         "flat_over_graph_ratio": _stats(ratio), "work": work, "memory": _memory(nodes, edges),
     }
@@ -235,7 +239,8 @@ def to_markdown(rep: dict) -> str:
                   f"Preparação (µs): grafo frio {p['cold']['graph_ns'] / 1000:.0f}, quente {p['warm']['graph_ns']['median'] / 1000:.0f}; "
                   f"plano frio {p['cold']['flat_ns'] / 1000:.0f}, quente {p['warm']['flat_ns']['median'] / 1000:.0f}.",
                   f"Memória aproximada (KiB): grafo {m['graph_bytes'] / 1024:.1f}; dados planos {m['flat_bytes'] / 1024:.1f}; "
-                  f"sobrecusto dos índices ≈ {m['approx_index_overhead_bytes'] / 1024:.1f}.", ""]
+                  f"diferença total grafo − plano ≈ {m['graph_minus_flat_bytes'] / 1024:.1f} (inclui validação/cópia de metadata, tabelas de nós e índices; "
+                  "não é atribuível só ao índice).", ""]
     return "\n".join(lines) + "\n"
 
 

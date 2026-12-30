@@ -77,3 +77,15 @@ def test_c08_full_catalogue_reference_is_the_set_of_eligible_nodes():
     assert ids == sorted(n.node_id for n in g.nodes("capability") if n.resource_ref is not None)
     assert len(ids) == 17 + 40
     assert json.dumps(ids)
+
+
+def test_c08_flat_scan_cost_is_one_pass_per_expansion_with_known_count():
+    from sa_helpers import build
+    g = build([("a", "capability"), ("b", "capability"), ("c", "capability")],
+              [("a", "depends_on", "b"), ("b", "depends_on", "c")])
+    flat = sa.FlatAdjacency(g)
+    edges, work = flat.incident("b")
+    assert [(e.key, d) for e, d in edges] == [(("b", "depends_on", "c"), "forward"), (("a", "depends_on", "b"), "reverse")]
+    assert work == {"materialized": 2, "scanned_edges": 2}                  # 2 arestas na lista, 1 passagem
+    r = sa.discover(g, "t", ["a"], adjacency=flat)
+    assert r["counts"]["expanded_states"] == 3 and r["physical"]["scanned_edges"] == 3 * 2

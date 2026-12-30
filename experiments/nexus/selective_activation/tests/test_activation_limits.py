@@ -62,15 +62,22 @@ def test_c05_expansion_budget_boundary(budget, partial):
     assert r["counts"]["expanded_states"] == budget
 
 
-@pytest.mark.parametrize("budget, partial", [(1, True), (2, False)])
-def test_c05_edge_budget_boundary_exact(budget, partial):
-    # c0 tem 1 aresta, c1 tem 2 (entrada reversa rejeitada + saída), c2 tem 1: total 4 avaliações
+@pytest.mark.parametrize("budget", [1, 2])
+def test_c05_edge_budget_exact_fit_with_depth_one_is_complete(budget):
+    # depth=1: só c0 é expandido e tem 1 aresta incidente; os orçamentos 1 e 2 bastam, ambos completos
     r = sa.discover(chain(3), "t", ["c0"], sa.Config(max_edge_evaluations=budget, max_depth=1))
-    assert r["partial"] is False if budget == 2 else True  # depth 1: c1 não é expandido
-    r = sa.discover(chain(3), "t", ["c0"], sa.Config(max_edge_evaluations=3))
-    assert r["partial"] is True and r["termination"] == "edge_budget" and r["counts"]["evaluated_edges"] == 3
-    r = sa.discover(chain(3), "t", ["c0"], sa.Config(max_edge_evaluations=4))
-    assert r["partial"] is False and r["counts"]["evaluated_edges"] == 4 and r["counts"]["materialized_edges"] == 4
+    assert r["partial"] is False and r["termination"] == "exhausted" and r["counts"]["evaluated_edges"] == 1
+
+
+@pytest.mark.parametrize("budget, partial", [(1, True), (2, True), (3, True), (4, False), (5, False)])
+def test_c05_edge_budget_boundary_exact_with_full_depth(budget, partial):
+    # c0 (1 aresta), c1 (2: entrada reversa rejeitada + saída), c2 (1): 4 avaliações no total
+    r = sa.discover(chain(3), "t", ["c0"], sa.Config(max_edge_evaluations=budget))
+    assert r["partial"] is partial
+    assert r["termination"] == ("edge_budget" if partial else "exhausted")
+    assert r["counts"]["evaluated_edges"] == min(budget, 4)
+    if not partial:
+        assert r["counts"]["materialized_edges"] == 4
 
 
 def test_c05_partial_result_is_labelled_and_keeps_scored_states():

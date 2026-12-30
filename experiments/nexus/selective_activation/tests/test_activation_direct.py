@@ -88,3 +88,16 @@ def test_c01_result_is_json_compatible_and_deterministic():
     a = sa.select(g, "t", known=["cap:ler_arquivo"])
     b = sa.select(g, "t", known=["cap:ler_arquivo"])
     assert as_json(a) == as_json(b)
+
+
+def test_c01_direct_k_never_truncates_known_requirements():
+    g = build_catalog_graph()
+    ids = ["cap:ler_arquivo", "cap:listar_pasta", "cap:buscar_arquivos", "cap:info_arquivo", "cap:maiores_arquivos"]
+    for k in (1, 2, 5):
+        r = sa.select_known(g, "t", ids[:2], sa.Config(top_k=k))
+        assert [c["node_id"] for c in r["candidates"]] == ["cap:ler_arquivo", "cap:listar_pasta"]
+        assert r["eligible_reached"] == 2 and r["counts"]["evaluated_edges"] == 0 and r["partial"] is False
+    r = sa.select(g, "t", known=ids, config=sa.Config(top_k=1))
+    assert len(r["candidates"]) == 5 and r["eligible_reached"] == 5
+    # a descoberta continua limitada por K
+    assert len(sa.discover(g, "t", ["domain:arquivos"], sa.Config(top_k=1))["candidates"]) == 1

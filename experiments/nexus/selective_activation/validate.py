@@ -3,7 +3,7 @@
 Uso (a partir da raiz do repositório, de preferência num clone LIMPO do commit a validar):
 
     python experiments/nexus/selective_activation/validate.py [--skip-regression] [--skip-benchmark]
-                                                              [--repetitions N] [--out DIR]
+                                                              [--repetitions N (< 30 = smoke, C12 NOT RUN)] [--out DIR]
 
 Gera ``validation-<data>.json`` e ``.md`` com ambiente, commits, resultado por critério, testes de C, de A e
 de B (relatados separadamente), regressão da Synesis contra o commit EXATO do merge de B, verificação de
@@ -168,6 +168,18 @@ def run_evaluation(out: Path) -> dict:
             "problems": problems, "ok": not problems}
 
 
+MIN_REPETITIONS = 30  # mínimo congelado no contrato (C12) e em benchmark.REPETITIONS
+
+
+def c12_verdict(bench: dict, evaluation: dict, env_ok: bool, repetitions: int, skipped: bool = False) -> str:
+    """C12 só fecha como REPORTED com o protocolo completo: repetições abaixo do mínimo são smoke (NOT RUN)."""
+    if skipped or repetitions < MIN_REPETITIONS:
+        return "NOT RUN"
+    if bench.get("ok") and evaluation.get("ok") and env_ok and bench.get("repetitions", 0) >= MIN_REPETITIONS:
+        return "REPORTED"
+    return "FAIL"
+
+
 def run_benchmark(out: Path, repetitions: int) -> dict:
     sub = out / "benchmark"
     sub.mkdir(parents=True, exist_ok=True)
@@ -183,6 +195,8 @@ def run_benchmark(out: Path, repetitions: int) -> dict:
         raise StepError("benchmark não gerou resultado")
     rep = json.loads(files[-1].read_text(encoding="utf-8"))
     problems = []
+    if rep["protocol"]["repetitions"] < MIN_REPETITIONS:
+        problems.append(f"menos de {MIN_REPETITIONS} repetições: smoke, não fecha C12")
     for r in rep["results"]:
         if not r["logical_identical_graph_vs_flat"]:
             problems.append(f"N={r['requested_eligible']}: grafo e plano divergem logicamente")
@@ -244,10 +258,10 @@ def main(argv: list[str]) -> int:
         verdict["C11"] = "FAIL"
     ev = _guard("avaliação", lambda: run_evaluation(out), result, "evaluation")
     if "--skip-benchmark" in argv:
-        verdict["C12"] = "NOT RUN"
+        verdict["C12"] = c12_verdict({}, ev, env_ok, repetitions, skipped=True)
     else:
         bench = _guard("benchmark", lambda: run_benchmark(out, repetitions), result, "benchmark")
-        verdict["C12"] = "REPORTED" if bench.get("ok") and ev.get("ok") and env_ok else "FAIL"
+        verdict["C12"] = c12_verdict(bench, ev, env_ok, repetitions)
     if not ev.get("ok") and verdict.get("C09") == "PASS":
         verdict["C09"] = "FAIL"  # a avaliação pré-registrada precisa ter rodado e sido relatada
     result["verdict"] = verdict

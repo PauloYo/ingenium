@@ -31,3 +31,24 @@ def test_c12_smoke_run_has_both_representations_and_identical_logic():
 
 def test_c12_protocol_matches_the_contract():
     assert bm.SIZES == (11, 50, 100, 500) and bm.REPETITIONS >= 30 and bm.WARMUP >= 1
+
+
+def test_c12_raw_json_publishes_the_concrete_queries():
+    rep = bm.run(sizes=(11,), repetitions=2, warmup=1)
+    r = rep["results"][0]
+    assert r["query_set"] == bm.generate(11)[2] and len(r["query_set"]) == bm.QUERIES
+    assert "graph_minus_flat_bytes" in r["memory"] and "approx_index_overhead_bytes" not in r["memory"]
+    assert "índice" in r["memory"]["caveat"]
+
+
+def test_c12_validator_never_closes_with_fewer_than_the_frozen_minimum_repetitions():
+    from experiments.nexus.selective_activation import validate as v
+    ok = {"ok": True, "repetitions": 30}
+    assert v.c12_verdict(ok, {"ok": True}, True, 30) == "REPORTED"
+    assert v.c12_verdict({"ok": True, "repetitions": 5}, {"ok": True}, True, 5) == "NOT RUN"   # smoke
+    assert v.c12_verdict(ok, {"ok": True}, True, 29) == "NOT RUN"
+    assert v.c12_verdict({}, {"ok": True}, True, 30, skipped=True) == "NOT RUN"
+    assert v.c12_verdict({"ok": False}, {"ok": True}, True, 30) == "FAIL"
+    assert v.c12_verdict(ok, {"ok": False}, True, 30) == "FAIL"
+    assert v.c12_verdict(ok, {"ok": True}, False, 30) == "FAIL"
+    assert v.c12_verdict({"ok": True, "repetitions": 3}, {"ok": True}, True, 30) == "FAIL"   # evidência com menos repetições que o pedido
