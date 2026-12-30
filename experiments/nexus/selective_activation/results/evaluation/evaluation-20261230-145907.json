@@ -1,0 +1,3521 @@
+{
+ "protocol": {
+  "k": 5,
+  "config": {
+   "max_depth": 3,
+   "min_strength": 200,
+   "max_expansions": 32,
+   "max_edge_evaluations": 128,
+   "top_k": 5
+  },
+  "arms": [
+   "one_hop",
+   "multihop_graph",
+   "multihop_flat",
+   "full_catalogue"
+  ],
+  "attenuation": {
+   "belongs_to": [
+    50,
+    75
+   ],
+   "depends_on": [
+    85,
+    null
+   ],
+   "provides_context_to": [
+    null,
+    80
+   ]
+  }
+ },
+ "fixtures": {
+  "FX": {
+   "nodes": 17,
+   "edges": 16,
+   "sha256": "969ce0c60fb010bae26719880bcfe2e51768ed038b1a08fb8d0afd0913efab07"
+  },
+  "LAB": {
+   "nodes": 68,
+   "edges": 82,
+   "sha256": "b99402cb340214adc64597f08f70241ef618d1d872cf028155454a157919e1ca"
+  }
+ },
+ "scenarios_sha256": "df9e514f7d228ca0929b151e791c1e04f88668e5d4ba3c771a6ddf18d1e35f97",
+ "cases": [
+  {
+   "id": "D01",
+   "split": "dev",
+   "graph": "FX",
+   "task": "Trabalhar com arquivos numa pasta autorizada: listar, buscar, ranquear por tamanho, ver metadados e ler.",
+   "seeds": [
+    [
+     "domain:arquivos",
+     1000
+    ]
+   ],
+   "tags": [
+    "one_hop"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:buscar_arquivos",
+      "cap:info_arquivo",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:maiores_arquivos"
+     ],
+     "expected": [
+      "cap:buscar_arquivos",
+      "cap:info_arquivo",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:maiores_arquivos"
+     ],
+     "tp": 5,
+     "fp": 0,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 1.0,
+     "recall": 1.0,
+     "exact_set": true,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 7,
+      "expanded_states": 1,
+      "evaluated_edges": 6,
+      "materialized_edges": 6,
+      "pruning": {
+       "threshold": 0,
+       "direction": 0,
+       "hop_limit": 6,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 5
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:buscar_arquivos",
+      "cap:info_arquivo",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:maiores_arquivos"
+     ],
+     "expected": [
+      "cap:buscar_arquivos",
+      "cap:info_arquivo",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:maiores_arquivos"
+     ],
+     "tp": 5,
+     "fp": 0,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 1.0,
+     "recall": 1.0,
+     "exact_set": true,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 7,
+      "expanded_states": 7,
+      "evaluated_edges": 15,
+      "materialized_edges": 15,
+      "pruning": {
+       "threshold": 0,
+       "direction": 4,
+       "hop_limit": 0,
+       "dominated_or_stale": 1
+      },
+      "eligible_reached": 5
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:buscar_arquivos",
+      "cap:info_arquivo",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:maiores_arquivos"
+     ],
+     "expected": [
+      "cap:buscar_arquivos",
+      "cap:info_arquivo",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:maiores_arquivos"
+     ],
+     "tp": 5,
+     "fp": 0,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 1.0,
+     "recall": 1.0,
+     "exact_set": true,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 7,
+      "expanded_states": 7,
+      "evaluated_edges": 15,
+      "materialized_edges": 15,
+      "pruning": {
+       "threshold": 0,
+       "direction": 4,
+       "hop_limit": 0,
+       "dominated_or_stale": 1
+      },
+      "eligible_reached": 5
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 112
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:analisar_projeto",
+      "cap:buscar_arquivos",
+      "cap:consultar_disco",
+      "cap:consultar_git",
+      "cap:consultar_memoria",
+      "cap:info_arquivo",
+      "cap:interpretar_documentos",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:localizar_codigo",
+      "cap:maiores_arquivos"
+     ],
+     "expected": [
+      "cap:buscar_arquivos",
+      "cap:info_arquivo",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:maiores_arquivos"
+     ],
+     "tp": 5,
+     "fp": 6,
+     "fn": 0,
+     "candidate_count": 11,
+     "precision": 0.45454545454545453,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:analisar_projeto",
+      "cap:consultar_disco",
+      "cap:consultar_git",
+      "cap:consultar_memoria",
+      "cap:interpretar_documentos",
+      "cap:localizar_codigo"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 11,
+     "coverage": 1.0
+    }
+   }
+  },
+  {
+   "id": "D02",
+   "split": "dev",
+   "graph": "LAB",
+   "task": "Enviar um e-mail preenchido com dados de uma fatura de cliente.",
+   "seeds": [
+    [
+     "cap:email_send",
+     1000
+    ]
+   ],
+   "tags": [
+    "multihop"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:email_send",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:email_send",
+      "cap:invoice_lookup",
+      "cap:template_fill"
+     ],
+     "tp": 2,
+     "fp": 0,
+     "fn": 1,
+     "candidate_count": 2,
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:invoice_lookup"
+     ],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 3,
+      "expanded_states": 1,
+      "evaluated_edges": 2,
+      "materialized_edges": 2,
+      "pruning": {
+       "threshold": 0,
+       "direction": 0,
+       "hop_limit": 2,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 2
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:email_search",
+      "cap:email_send",
+      "cap:invoice_lookup",
+      "cap:supplier_lookup",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:email_send",
+      "cap:invoice_lookup",
+      "cap:template_fill"
+     ],
+     "tp": 3,
+     "fp": 2,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.6,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:email_search",
+      "cap:supplier_lookup"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 9,
+      "expanded_states": 7,
+      "evaluated_edges": 22,
+      "materialized_edges": 22,
+      "pruning": {
+       "threshold": 1,
+       "direction": 10,
+       "hop_limit": 2,
+       "dominated_or_stale": 3
+      },
+      "eligible_reached": 5
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:email_search",
+      "cap:email_send",
+      "cap:invoice_lookup",
+      "cap:supplier_lookup",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:email_send",
+      "cap:invoice_lookup",
+      "cap:template_fill"
+     ],
+     "tp": 3,
+     "fp": 2,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.6,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:email_search",
+      "cap:supplier_lookup"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 9,
+      "expanded_states": 7,
+      "evaluated_edges": 22,
+      "materialized_edges": 22,
+      "pruning": {
+       "threshold": 1,
+       "direction": 10,
+       "hop_limit": 2,
+       "dominated_or_stale": 3
+      },
+      "eligible_reached": 5
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 574
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:email_send",
+      "cap:invoice_lookup",
+      "cap:template_fill"
+     ],
+     "tp": 3,
+     "fp": 54,
+     "fn": 0,
+     "candidate_count": 57,
+     "precision": 0.05263157894736842,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 57,
+     "coverage": 1.0
+    }
+   }
+  },
+  {
+   "id": "D03",
+   "split": "dev",
+   "graph": "LAB",
+   "task": "Verificar o status de pagamento de uma fatura e o imposto aplicado.",
+   "seeds": [
+    [
+     "domain:inventory",
+     1000
+    ]
+   ],
+   "tags": [
+    "incorrect_seed"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "expected": [
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:tax_calc"
+     ],
+     "tp": 0,
+     "fp": 3,
+     "fn": 3,
+     "candidate_count": 3,
+     "precision": 0.0,
+     "recall": 0.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:tax_calc"
+     ],
+     "extra": [
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 6,
+      "expanded_states": 1,
+      "evaluated_edges": 5,
+      "materialized_edges": 5,
+      "pruning": {
+       "threshold": 0,
+       "direction": 0,
+       "hop_limit": 5,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 3
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "expected": [
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:tax_calc"
+     ],
+     "tp": 0,
+     "fp": 3,
+     "fn": 3,
+     "candidate_count": 3,
+     "precision": 0.0,
+     "recall": 0.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:tax_calc"
+     ],
+     "extra": [
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 6,
+      "expanded_states": 6,
+      "evaluated_edges": 23,
+      "materialized_edges": 23,
+      "pruning": {
+       "threshold": 0,
+       "direction": 12,
+       "hop_limit": 0,
+       "dominated_or_stale": 3
+      },
+      "eligible_reached": 3
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "expected": [
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:tax_calc"
+     ],
+     "tp": 0,
+     "fp": 3,
+     "fn": 3,
+     "candidate_count": 3,
+     "precision": 0.0,
+     "recall": 0.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:tax_calc"
+     ],
+     "extra": [
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 6,
+      "expanded_states": 6,
+      "evaluated_edges": 23,
+      "materialized_edges": 23,
+      "pruning": {
+       "threshold": 0,
+       "direction": 12,
+       "hop_limit": 0,
+       "dominated_or_stale": 3
+      },
+      "eligible_reached": 3
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 492
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:tax_calc"
+     ],
+     "tp": 3,
+     "fp": 54,
+     "fn": 0,
+     "candidate_count": 57,
+     "precision": 0.05263157894736842,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:template_fill"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 57,
+     "coverage": 1.0
+    }
+   }
+  },
+  {
+   "id": "D04",
+   "split": "dev",
+   "graph": "LAB",
+   "task": "Consultar o n\u00edvel de estoque de um item e identificar seu fornecedor.",
+   "seeds": [
+    [
+     "cap:stock_query",
+     1000
+    ]
+   ],
+   "tags": [
+    "cycle"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "expected": [
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "tp": 2,
+     "fp": 0,
+     "fn": 0,
+     "candidate_count": 2,
+     "precision": 1.0,
+     "recall": 1.0,
+     "exact_set": true,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 3,
+      "expanded_states": 1,
+      "evaluated_edges": 5,
+      "materialized_edges": 5,
+      "pruning": {
+       "threshold": 0,
+       "direction": 3,
+       "hop_limit": 2,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 2
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "expected": [
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "tp": 2,
+     "fp": 1,
+     "fn": 0,
+     "candidate_count": 3,
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:stock_adjust"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 6,
+      "expanded_states": 6,
+      "evaluated_edges": 23,
+      "materialized_edges": 23,
+      "pruning": {
+       "threshold": 1,
+       "direction": 12,
+       "hop_limit": 0,
+       "dominated_or_stale": 4
+      },
+      "eligible_reached": 3
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "expected": [
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "tp": 2,
+     "fp": 1,
+     "fn": 0,
+     "candidate_count": 3,
+     "precision": 0.6666666666666666,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:stock_adjust"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 6,
+      "expanded_states": 6,
+      "evaluated_edges": 23,
+      "materialized_edges": 23,
+      "pruning": {
+       "threshold": 1,
+       "direction": 12,
+       "hop_limit": 0,
+       "dominated_or_stale": 4
+      },
+      "eligible_reached": 3
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 492
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "tp": 2,
+     "fp": 55,
+     "fn": 0,
+     "candidate_count": 57,
+     "precision": 0.03508771929824561,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:summary_text",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 57,
+     "coverage": 1.0
+    }
+   }
+  },
+  {
+   "id": "D05",
+   "split": "dev",
+   "graph": "FX",
+   "task": "Traduzir um documento para o franc\u00eas.",
+   "seeds": [
+    [
+     "domain:conhecimento",
+     1000
+    ]
+   ],
+   "tags": [
+    "no_relevant"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:interpretar_documentos"
+     ],
+     "expected": [],
+     "tp": 0,
+     "fp": 1,
+     "fn": 0,
+     "candidate_count": 1,
+     "precision": 0.0,
+     "recall": null,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:interpretar_documentos"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 2,
+      "expanded_states": 1,
+      "evaluated_edges": 1,
+      "materialized_edges": 1,
+      "pruning": {
+       "threshold": 0,
+       "direction": 0,
+       "hop_limit": 1,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 1
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:interpretar_documentos",
+      "cap:ler_arquivo"
+     ],
+     "expected": [],
+     "tp": 0,
+     "fp": 2,
+     "fn": 0,
+     "candidate_count": 2,
+     "precision": 0.0,
+     "recall": null,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:interpretar_documentos",
+      "cap:ler_arquivo"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 4,
+      "expanded_states": 3,
+      "evaluated_edges": 5,
+      "materialized_edges": 5,
+      "pruning": {
+       "threshold": 0,
+       "direction": 1,
+       "hop_limit": 1,
+       "dominated_or_stale": 1
+      },
+      "eligible_reached": 2
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:interpretar_documentos",
+      "cap:ler_arquivo"
+     ],
+     "expected": [],
+     "tp": 0,
+     "fp": 2,
+     "fn": 0,
+     "candidate_count": 2,
+     "precision": 0.0,
+     "recall": null,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:interpretar_documentos",
+      "cap:ler_arquivo"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 4,
+      "expanded_states": 3,
+      "evaluated_edges": 5,
+      "materialized_edges": 5,
+      "pruning": {
+       "threshold": 0,
+       "direction": 1,
+       "hop_limit": 1,
+       "dominated_or_stale": 1
+      },
+      "eligible_reached": 2
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 48
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:analisar_projeto",
+      "cap:buscar_arquivos",
+      "cap:consultar_disco",
+      "cap:consultar_git",
+      "cap:consultar_memoria",
+      "cap:info_arquivo",
+      "cap:interpretar_documentos",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:localizar_codigo",
+      "cap:maiores_arquivos"
+     ],
+     "expected": [],
+     "tp": 0,
+     "fp": 11,
+     "fn": 0,
+     "candidate_count": 11,
+     "precision": 0.0,
+     "recall": null,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:analisar_projeto",
+      "cap:buscar_arquivos",
+      "cap:consultar_disco",
+      "cap:consultar_git",
+      "cap:consultar_memoria",
+      "cap:info_arquivo",
+      "cap:interpretar_documentos",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:localizar_codigo",
+      "cap:maiores_arquivos"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 11,
+     "coverage": null
+    }
+   }
+  },
+  {
+   "id": "D06",
+   "split": "dev",
+   "graph": "LAB",
+   "task": "Consultar uma fatura e ver se foi paga.",
+   "seeds": [
+    [
+     "cap:invoice_lookup",
+     1000
+    ],
+    [
+     "cap:supplier_lookup",
+     400
+    ]
+   ],
+   "tags": [
+    "ambiguous_seeds"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:invoice_lookup",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "expected": [
+      "cap:invoice_lookup",
+      "cap:payment_status"
+     ],
+     "tp": 1,
+     "fp": 2,
+     "fn": 1,
+     "candidate_count": 3,
+     "precision": 0.3333333333333333,
+     "recall": 0.5,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:payment_status"
+     ],
+     "extra": [
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 5,
+      "expanded_states": 2,
+      "evaluated_edges": 7,
+      "materialized_edges": 7,
+      "pruning": {
+       "threshold": 0,
+       "direction": 4,
+       "hop_limit": 3,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 3
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:supplier_lookup",
+      "cap:tax_calc"
+     ],
+     "expected": [
+      "cap:invoice_lookup",
+      "cap:payment_status"
+     ],
+     "tp": 2,
+     "fp": 3,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.4,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:invoice_create",
+      "cap:supplier_lookup",
+      "cap:tax_calc"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 11,
+      "expanded_states": 11,
+      "evaluated_edges": 40,
+      "materialized_edges": 40,
+      "pruning": {
+       "threshold": 9,
+       "direction": 18,
+       "hop_limit": 0,
+       "dominated_or_stale": 4
+      },
+      "eligible_reached": 6
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:supplier_lookup",
+      "cap:tax_calc"
+     ],
+     "expected": [
+      "cap:invoice_lookup",
+      "cap:payment_status"
+     ],
+     "tp": 2,
+     "fp": 3,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.4,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:invoice_create",
+      "cap:supplier_lookup",
+      "cap:tax_calc"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 11,
+      "expanded_states": 11,
+      "evaluated_edges": 40,
+      "materialized_edges": 40,
+      "pruning": {
+       "threshold": 9,
+       "direction": 18,
+       "hop_limit": 0,
+       "dominated_or_stale": 4
+      },
+      "eligible_reached": 6
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 902
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:invoice_lookup",
+      "cap:payment_status"
+     ],
+     "tp": 2,
+     "fp": 55,
+     "fn": 0,
+     "candidate_count": 57,
+     "precision": 0.03508771929824561,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 57,
+     "coverage": 1.0
+    }
+   }
+  },
+  {
+   "id": "R01",
+   "split": "reserved",
+   "graph": "LAB",
+   "task": "Produzir um relat\u00f3rio que combine dados de estoque e de pagamentos.",
+   "seeds": [
+    [
+     "cap:report_build",
+     1000
+    ]
+   ],
+   "tags": [
+    "cross_domain",
+    "multihop"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:stock_query"
+     ],
+     "expected": [
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:stock_query"
+     ],
+     "tp": 3,
+     "fp": 0,
+     "fn": 0,
+     "candidate_count": 3,
+     "precision": 1.0,
+     "recall": 1.0,
+     "exact_set": true,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 4,
+      "expanded_states": 1,
+      "evaluated_edges": 3,
+      "materialized_edges": 3,
+      "pruning": {
+       "threshold": 0,
+       "direction": 0,
+       "hop_limit": 3,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 3
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:chart_render",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "expected": [
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:stock_query"
+     ],
+     "tp": 3,
+     "fp": 2,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.6,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:chart_render",
+      "cap:supplier_lookup"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 18,
+      "expanded_states": 12,
+      "evaluated_edges": 48,
+      "materialized_edges": 48,
+      "pruning": {
+       "threshold": 3,
+       "direction": 16,
+       "hop_limit": 6,
+       "dominated_or_stale": 10
+      },
+      "eligible_reached": 11
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:chart_render",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:stock_query",
+      "cap:supplier_lookup"
+     ],
+     "expected": [
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:stock_query"
+     ],
+     "tp": 3,
+     "fp": 2,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.6,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:chart_render",
+      "cap:supplier_lookup"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 18,
+      "expanded_states": 12,
+      "evaluated_edges": 48,
+      "materialized_edges": 48,
+      "pruning": {
+       "threshold": 3,
+       "direction": 16,
+       "hop_limit": 6,
+       "dominated_or_stale": 10
+      },
+      "eligible_reached": 11
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 984
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:stock_query"
+     ],
+     "tp": 3,
+     "fp": 54,
+     "fn": 0,
+     "candidate_count": 57,
+     "precision": 0.05263157894736842,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 57,
+     "coverage": 1.0
+    }
+   }
+  },
+  {
+   "id": "R02",
+   "split": "reserved",
+   "graph": "LAB",
+   "task": "Exportar dados do relat\u00f3rio em CSV acompanhados de um gr\u00e1fico resumido.",
+   "seeds": [
+    [
+     "cap:export_csv",
+     1000
+    ]
+   ],
+   "tags": [
+    "cycle"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:export_csv",
+      "cap:summary_text"
+     ],
+     "expected": [
+      "cap:chart_render",
+      "cap:export_csv",
+      "cap:summary_text"
+     ],
+     "tp": 2,
+     "fp": 0,
+     "fn": 1,
+     "candidate_count": 2,
+     "precision": 1.0,
+     "recall": 0.6666666666666666,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:chart_render"
+     ],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 3,
+      "expanded_states": 1,
+      "evaluated_edges": 3,
+      "materialized_edges": 3,
+      "pruning": {
+       "threshold": 0,
+       "direction": 1,
+       "hop_limit": 2,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 2
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:chart_render",
+      "cap:export_csv",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:summary_text"
+     ],
+     "expected": [
+      "cap:chart_render",
+      "cap:export_csv",
+      "cap:summary_text"
+     ],
+     "tp": 3,
+     "fp": 2,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.6,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:payment_status",
+      "cap:report_build"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 9,
+      "expanded_states": 7,
+      "evaluated_edges": 25,
+      "materialized_edges": 25,
+      "pruning": {
+       "threshold": 1,
+       "direction": 10,
+       "hop_limit": 2,
+       "dominated_or_stale": 5
+      },
+      "eligible_reached": 6
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:chart_render",
+      "cap:export_csv",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:summary_text"
+     ],
+     "expected": [
+      "cap:chart_render",
+      "cap:export_csv",
+      "cap:summary_text"
+     ],
+     "tp": 3,
+     "fp": 2,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.6,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:payment_status",
+      "cap:report_build"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 9,
+      "expanded_states": 7,
+      "evaluated_edges": 25,
+      "materialized_edges": 25,
+      "pruning": {
+       "threshold": 1,
+       "direction": 10,
+       "hop_limit": 2,
+       "dominated_or_stale": 5
+      },
+      "eligible_reached": 6
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 574
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:chart_render",
+      "cap:export_csv",
+      "cap:summary_text"
+     ],
+     "tp": 3,
+     "fp": 54,
+     "fn": 0,
+     "candidate_count": 57,
+     "precision": 0.05263157894736842,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 57,
+     "coverage": 1.0
+    }
+   }
+  },
+  {
+   "id": "R03",
+   "split": "reserved",
+   "graph": "LAB",
+   "task": "Auditar os servi\u00e7os compartilhados.",
+   "seeds": [
+    [
+     "domain:shared",
+     1000
+    ],
+    [
+     "concept:audit_trail",
+     1000
+    ]
+   ],
+   "tags": [
+    "hub",
+    "budget"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005"
+     ],
+     "expected": [
+      "cap:shared_audit"
+     ],
+     "tp": 0,
+     "fp": 5,
+     "fn": 1,
+     "candidate_count": 5,
+     "precision": 0.0,
+     "recall": 0.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:shared_audit"
+     ],
+     "extra": [
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 44,
+      "expanded_states": 2,
+      "evaluated_edges": 45,
+      "materialized_edges": 45,
+      "pruning": {
+       "threshold": 0,
+       "direction": 2,
+       "hop_limit": 42,
+       "dominated_or_stale": 1
+      },
+      "eligible_reached": 41
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005"
+     ],
+     "expected": [
+      "cap:shared_audit"
+     ],
+     "tp": 0,
+     "fp": 5,
+     "fn": 1,
+     "candidate_count": 5,
+     "precision": 0.0,
+     "recall": 0.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:shared_audit"
+     ],
+     "extra": [
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": true,
+     "termination": "expansion_budget",
+     "work": {
+      "visited_states": 44,
+      "expanded_states": 32,
+      "evaluated_edges": 79,
+      "materialized_edges": 79,
+      "pruning": {
+       "threshold": 0,
+       "direction": 7,
+       "hop_limit": 0,
+       "dominated_or_stale": 2
+      },
+      "eligible_reached": 41
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005"
+     ],
+     "expected": [
+      "cap:shared_audit"
+     ],
+     "tp": 0,
+     "fp": 5,
+     "fn": 1,
+     "candidate_count": 5,
+     "precision": 0.0,
+     "recall": 0.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:shared_audit"
+     ],
+     "extra": [
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": true,
+     "termination": "expansion_budget",
+     "work": {
+      "visited_states": 44,
+      "expanded_states": 32,
+      "evaluated_edges": 79,
+      "materialized_edges": 79,
+      "pruning": {
+       "threshold": 0,
+       "direction": 7,
+       "hop_limit": 0,
+       "dominated_or_stale": 2
+      },
+      "eligible_reached": 41
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 2624
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:shared_audit"
+     ],
+     "tp": 1,
+     "fp": 56,
+     "fn": 0,
+     "candidate_count": 57,
+     "precision": 0.017543859649122806,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 57,
+     "coverage": 1.0
+    }
+   }
+  },
+  {
+   "id": "R04",
+   "split": "reserved",
+   "graph": "LAB",
+   "task": "Pesquisar e-mails antigos por assunto.",
+   "seeds": [
+    [
+     "cap:email_search",
+     1000
+    ]
+   ],
+   "tags": [
+    "misleading_path"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:email_search",
+      "cap:supplier_lookup"
+     ],
+     "expected": [
+      "cap:email_search"
+     ],
+     "tp": 1,
+     "fp": 1,
+     "fn": 0,
+     "candidate_count": 2,
+     "precision": 0.5,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:supplier_lookup"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 3,
+      "expanded_states": 1,
+      "evaluated_edges": 2,
+      "materialized_edges": 2,
+      "pruning": {
+       "threshold": 0,
+       "direction": 0,
+       "hop_limit": 2,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 2
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:email_search",
+      "cap:email_send",
+      "cap:stock_query",
+      "cap:supplier_lookup",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:email_search"
+     ],
+     "tp": 1,
+     "fp": 4,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.2,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:email_send",
+      "cap:stock_query",
+      "cap:supplier_lookup",
+      "cap:template_fill"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 12,
+      "expanded_states": 9,
+      "evaluated_edges": 33,
+      "materialized_edges": 33,
+      "pruning": {
+       "threshold": 2,
+       "direction": 13,
+       "hop_limit": 3,
+       "dominated_or_stale": 6
+      },
+      "eligible_reached": 7
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:email_search",
+      "cap:email_send",
+      "cap:stock_query",
+      "cap:supplier_lookup",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:email_search"
+     ],
+     "tp": 1,
+     "fp": 4,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.2,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:email_send",
+      "cap:stock_query",
+      "cap:supplier_lookup",
+      "cap:template_fill"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 12,
+      "expanded_states": 9,
+      "evaluated_edges": 33,
+      "materialized_edges": 33,
+      "pruning": {
+       "threshold": 2,
+       "direction": 13,
+       "hop_limit": 3,
+       "dominated_or_stale": 6
+      },
+      "eligible_reached": 7
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 738
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:email_search"
+     ],
+     "tp": 1,
+     "fp": 56,
+     "fn": 0,
+     "candidate_count": 57,
+     "precision": 0.017543859649122806,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 57,
+     "coverage": 1.0
+    }
+   }
+  },
+  {
+   "id": "R05",
+   "split": "reserved",
+   "graph": "LAB",
+   "task": "Mostrar o imposto de uma fatura.",
+   "seeds": [],
+   "tags": [
+    "missing_seed"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [],
+     "expected": [
+      "cap:tax_calc"
+     ],
+     "tp": 0,
+     "fp": 0,
+     "fn": 1,
+     "candidate_count": 0,
+     "precision": null,
+     "recall": 0.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:tax_calc"
+     ],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": true,
+     "partial": false,
+     "termination": "empty_input",
+     "work": {
+      "visited_states": 0,
+      "expanded_states": 0,
+      "evaluated_edges": 0,
+      "materialized_edges": 0,
+      "pruning": {
+       "threshold": 0,
+       "direction": 0,
+       "hop_limit": 0,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 0
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [],
+     "expected": [
+      "cap:tax_calc"
+     ],
+     "tp": 0,
+     "fp": 0,
+     "fn": 1,
+     "candidate_count": 0,
+     "precision": null,
+     "recall": 0.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:tax_calc"
+     ],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": true,
+     "partial": false,
+     "termination": "empty_input",
+     "work": {
+      "visited_states": 0,
+      "expanded_states": 0,
+      "evaluated_edges": 0,
+      "materialized_edges": 0,
+      "pruning": {
+       "threshold": 0,
+       "direction": 0,
+       "hop_limit": 0,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 0
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [],
+     "expected": [
+      "cap:tax_calc"
+     ],
+     "tp": 0,
+     "fp": 0,
+     "fn": 1,
+     "candidate_count": 0,
+     "precision": null,
+     "recall": 0.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [
+      "cap:tax_calc"
+     ],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": true,
+     "partial": false,
+     "termination": "empty_input",
+     "work": {
+      "visited_states": 0,
+      "expanded_states": 0,
+      "evaluated_edges": 0,
+      "materialized_edges": 0,
+      "pruning": {
+       "threshold": 0,
+       "direction": 0,
+       "hop_limit": 0,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 0
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 0
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:tax_calc",
+      "cap:template_fill"
+     ],
+     "expected": [
+      "cap:tax_calc"
+     ],
+     "tp": 1,
+     "fp": 56,
+     "fn": 0,
+     "candidate_count": 57,
+     "precision": 0.017543859649122806,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:archive_lookup",
+      "cap:archive_restore",
+      "cap:chart_render",
+      "cap:email_search",
+      "cap:email_send",
+      "cap:export_csv",
+      "cap:invoice_create",
+      "cap:invoice_lookup",
+      "cap:payment_status",
+      "cap:report_build",
+      "cap:shared_001",
+      "cap:shared_002",
+      "cap:shared_003",
+      "cap:shared_004",
+      "cap:shared_005",
+      "cap:shared_006",
+      "cap:shared_007",
+      "cap:shared_008",
+      "cap:shared_009",
+      "cap:shared_010",
+      "cap:shared_011",
+      "cap:shared_012",
+      "cap:shared_013",
+      "cap:shared_014",
+      "cap:shared_015",
+      "cap:shared_016",
+      "cap:shared_017",
+      "cap:shared_018",
+      "cap:shared_019",
+      "cap:shared_020",
+      "cap:shared_021",
+      "cap:shared_022",
+      "cap:shared_023",
+      "cap:shared_024",
+      "cap:shared_025",
+      "cap:shared_026",
+      "cap:shared_027",
+      "cap:shared_028",
+      "cap:shared_029",
+      "cap:shared_030",
+      "cap:shared_031",
+      "cap:shared_032",
+      "cap:shared_033",
+      "cap:shared_034",
+      "cap:shared_035",
+      "cap:shared_036",
+      "cap:shared_037",
+      "cap:shared_038",
+      "cap:shared_039",
+      "cap:shared_040",
+      "cap:shared_audit",
+      "cap:stock_adjust",
+      "cap:stock_query",
+      "cap:summary_text",
+      "cap:supplier_lookup",
+      "cap:template_fill"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 57,
+     "coverage": 1.0
+    }
+   }
+  },
+  {
+   "id": "R06",
+   "split": "reserved",
+   "graph": "FX",
+   "task": "Analisar a estrutura de pastas de um projeto e o hist\u00f3rico recente do Git.",
+   "seeds": [
+    [
+     "cap:analisar_projeto",
+     1000
+    ],
+    [
+     "cap:consultar_git",
+     1000
+    ]
+   ],
+   "tags": [
+    "cross_domain",
+    "multiple_seeds"
+   ],
+   "graph_flat_logically_identical": true,
+   "arms": {
+    "one_hop": {
+     "returned": [
+      "cap:analisar_projeto",
+      "cap:consultar_git",
+      "cap:listar_pasta"
+     ],
+     "expected": [
+      "cap:analisar_projeto",
+      "cap:consultar_git",
+      "cap:listar_pasta"
+     ],
+     "tp": 3,
+     "fp": 0,
+     "fn": 0,
+     "candidate_count": 3,
+     "precision": 1.0,
+     "recall": 1.0,
+     "exact_set": true,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 4,
+      "expanded_states": 2,
+      "evaluated_edges": 3,
+      "materialized_edges": 3,
+      "pruning": {
+       "threshold": 0,
+       "direction": 0,
+       "hop_limit": 2,
+       "dominated_or_stale": 0
+      },
+      "eligible_reached": 3
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_graph": {
+     "returned": [
+      "cap:analisar_projeto",
+      "cap:buscar_arquivos",
+      "cap:consultar_git",
+      "cap:listar_pasta",
+      "cap:localizar_codigo"
+     ],
+     "expected": [
+      "cap:analisar_projeto",
+      "cap:consultar_git",
+      "cap:listar_pasta"
+     ],
+     "tp": 3,
+     "fp": 2,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.6,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:buscar_arquivos",
+      "cap:localizar_codigo"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 12,
+      "expanded_states": 7,
+      "evaluated_edges": 19,
+      "materialized_edges": 19,
+      "pruning": {
+       "threshold": 1,
+       "direction": 3,
+       "hop_limit": 5,
+       "dominated_or_stale": 4
+      },
+      "eligible_reached": 8
+     },
+     "physical": {
+      "adjacency": "graph",
+      "scanned_edges": 0
+     }
+    },
+    "multihop_flat": {
+     "returned": [
+      "cap:analisar_projeto",
+      "cap:buscar_arquivos",
+      "cap:consultar_git",
+      "cap:listar_pasta",
+      "cap:localizar_codigo"
+     ],
+     "expected": [
+      "cap:analisar_projeto",
+      "cap:consultar_git",
+      "cap:listar_pasta"
+     ],
+     "tp": 3,
+     "fp": 2,
+     "fn": 0,
+     "candidate_count": 5,
+     "precision": 0.6,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:buscar_arquivos",
+      "cap:localizar_codigo"
+     ],
+     "mode": "discovery",
+     "unresolved": false,
+     "partial": false,
+     "termination": "exhausted",
+     "work": {
+      "visited_states": 12,
+      "expanded_states": 7,
+      "evaluated_edges": 19,
+      "materialized_edges": 19,
+      "pruning": {
+       "threshold": 1,
+       "direction": 3,
+       "hop_limit": 5,
+       "dominated_or_stale": 4
+      },
+      "eligible_reached": 8
+     },
+     "physical": {
+      "adjacency": "flat",
+      "scanned_edges": 112
+     }
+    },
+    "full_catalogue": {
+     "returned": [
+      "cap:analisar_projeto",
+      "cap:buscar_arquivos",
+      "cap:consultar_disco",
+      "cap:consultar_git",
+      "cap:consultar_memoria",
+      "cap:info_arquivo",
+      "cap:interpretar_documentos",
+      "cap:ler_arquivo",
+      "cap:listar_pasta",
+      "cap:localizar_codigo",
+      "cap:maiores_arquivos"
+     ],
+     "expected": [
+      "cap:analisar_projeto",
+      "cap:consultar_git",
+      "cap:listar_pasta"
+     ],
+     "tp": 3,
+     "fp": 8,
+     "fn": 0,
+     "candidate_count": 11,
+     "precision": 0.2727272727272727,
+     "recall": 1.0,
+     "exact_set": false,
+     "correct_no_result": false,
+     "missing": [],
+     "extra": [
+      "cap:buscar_arquivos",
+      "cap:consultar_disco",
+      "cap:consultar_memoria",
+      "cap:info_arquivo",
+      "cap:interpretar_documentos",
+      "cap:ler_arquivo",
+      "cap:localizar_codigo",
+      "cap:maiores_arquivos"
+     ],
+     "mode": "reference",
+     "unresolved": false,
+     "partial": false,
+     "work": null,
+     "catalogue_size": 11,
+     "coverage": 1.0
+    }
+   }
+  }
+ ],
+ "summary": {
+  "dev": {
+   "one_hop": {
+    "cases": 6,
+    "tp": 10,
+    "fp": 6,
+    "fn": 5,
+    "micro_precision": 0.625,
+    "micro_recall": 0.6666666666666666,
+    "macro_precision": 0.5555555555555556,
+    "macro_precision_na": 0,
+    "macro_recall": 0.6333333333333333,
+    "macro_recall_na": 1,
+    "exact_set_cases": 2,
+    "correct_no_result_cases": 0,
+    "unresolved_cases": 0,
+    "partial_cases": 0,
+    "failure_cases": [
+     "D02",
+     "D03",
+     "D05",
+     "D06"
+    ]
+   },
+   "multihop_graph": {
+    "cases": 6,
+    "tp": 12,
+    "fp": 11,
+    "fn": 3,
+    "micro_precision": 0.5217391304347826,
+    "micro_recall": 0.8,
+    "macro_precision": 0.4444444444444444,
+    "macro_precision_na": 0,
+    "macro_recall": 0.8,
+    "macro_recall_na": 1,
+    "exact_set_cases": 1,
+    "correct_no_result_cases": 0,
+    "unresolved_cases": 0,
+    "partial_cases": 0,
+    "failure_cases": [
+     "D02",
+     "D03",
+     "D04",
+     "D05",
+     "D06"
+    ]
+   },
+   "multihop_flat": {
+    "cases": 6,
+    "tp": 12,
+    "fp": 11,
+    "fn": 3,
+    "micro_precision": 0.5217391304347826,
+    "micro_recall": 0.8,
+    "macro_precision": 0.4444444444444444,
+    "macro_precision_na": 0,
+    "macro_recall": 0.8,
+    "macro_recall_na": 1,
+    "exact_set_cases": 1,
+    "correct_no_result_cases": 0,
+    "unresolved_cases": 0,
+    "partial_cases": 0,
+    "failure_cases": [
+     "D02",
+     "D03",
+     "D04",
+     "D05",
+     "D06"
+    ]
+   },
+   "full_catalogue": {
+    "cases": 6,
+    "tp": 15,
+    "fp": 235,
+    "fn": 0,
+    "micro_precision": 0.06,
+    "micro_recall": 1.0,
+    "macro_precision": 0.10499734183944709,
+    "macro_precision_na": 0,
+    "macro_recall": 1.0,
+    "macro_recall_na": 1,
+    "exact_set_cases": 0,
+    "correct_no_result_cases": 0,
+    "unresolved_cases": 0,
+    "partial_cases": 0,
+    "failure_cases": [
+     "D01",
+     "D02",
+     "D03",
+     "D04",
+     "D05",
+     "D06"
+    ]
+   }
+  },
+  "reserved": {
+   "one_hop": {
+    "cases": 6,
+    "tp": 9,
+    "fp": 6,
+    "fn": 3,
+    "micro_precision": 0.6,
+    "micro_recall": 0.75,
+    "macro_precision": 0.7,
+    "macro_precision_na": 1,
+    "macro_recall": 0.611111111111111,
+    "macro_recall_na": 0,
+    "exact_set_cases": 2,
+    "correct_no_result_cases": 0,
+    "unresolved_cases": 1,
+    "partial_cases": 0,
+    "failure_cases": [
+     "R02",
+     "R03",
+     "R04",
+     "R05"
+    ]
+   },
+   "multihop_graph": {
+    "cases": 6,
+    "tp": 10,
+    "fp": 15,
+    "fn": 2,
+    "micro_precision": 0.4,
+    "micro_recall": 0.8333333333333334,
+    "macro_precision": 0.4,
+    "macro_precision_na": 1,
+    "macro_recall": 0.6666666666666666,
+    "macro_recall_na": 0,
+    "exact_set_cases": 0,
+    "correct_no_result_cases": 0,
+    "unresolved_cases": 1,
+    "partial_cases": 1,
+    "failure_cases": [
+     "R01",
+     "R02",
+     "R03",
+     "R04",
+     "R05",
+     "R06"
+    ]
+   },
+   "multihop_flat": {
+    "cases": 6,
+    "tp": 10,
+    "fp": 15,
+    "fn": 2,
+    "micro_precision": 0.4,
+    "micro_recall": 0.8333333333333334,
+    "macro_precision": 0.4,
+    "macro_precision_na": 1,
+    "macro_recall": 0.6666666666666666,
+    "macro_recall_na": 0,
+    "exact_set_cases": 0,
+    "correct_no_result_cases": 0,
+    "unresolved_cases": 1,
+    "partial_cases": 1,
+    "failure_cases": [
+     "R01",
+     "R02",
+     "R03",
+     "R04",
+     "R05",
+     "R06"
+    ]
+   },
+   "full_catalogue": {
+    "cases": 6,
+    "tp": 12,
+    "fp": 284,
+    "fn": 0,
+    "micro_precision": 0.04054054054054054,
+    "micro_recall": 1.0,
+    "macro_precision": 0.07177033492822966,
+    "macro_precision_na": 0,
+    "macro_recall": 1.0,
+    "macro_recall_na": 0,
+    "exact_set_cases": 0,
+    "correct_no_result_cases": 0,
+    "unresolved_cases": 0,
+    "partial_cases": 0,
+    "failure_cases": [
+     "R01",
+     "R02",
+     "R03",
+     "R04",
+     "R05",
+     "R06"
+    ]
+   }
+  }
+ },
+ "direct": [
+  {
+   "id": "X01",
+   "known": [
+    "cap:ler_arquivo",
+    "cap:listar_pasta"
+   ],
+   "returned": [
+    "cap:ler_arquivo",
+    "cap:listar_pasta"
+   ],
+   "expected": [
+    "cap:ler_arquivo",
+    "cap:listar_pasta"
+   ],
+   "ok": true,
+   "traversal": 0,
+   "catalogue_size": 11
+  },
+  {
+   "id": "X02",
+   "known": [
+    "cap:tax_calc"
+   ],
+   "returned": [
+    "cap:tax_calc"
+   ],
+   "expected": [
+    "cap:tax_calc"
+   ],
+   "ok": true,
+   "traversal": 0,
+   "catalogue_size": 57
+  }
+ ],
+ "graph_flat_all_identical": true
+}
