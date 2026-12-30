@@ -1,6 +1,6 @@
 # Nexus N0.4-C — Selective Activation
 
-**Status:** proposed for Paulo's approval, 2026-12-30. Neither this proposed policy nor the experiment establishes a production decision. Do not implement until approved.
+**Status:** approved by Paulo on 2026-12-30 for isolated experimental implementation only. The protocol is frozen; preregister scenarios before running/tuning. Neither the experimental policy nor approval establishes a production decision.
 
 ## Question, scope and baseline
 
@@ -79,7 +79,7 @@ For each labelled case record returned IDs, expected IDs, TP/FP/FN, candidate co
 
 Measure cost on both representations using fixed seed synthetic workloads with 11, 50, 100, 500 eligible resource descriptors plus supporting nodes; publish actual nodes/edges, topology/density, generator seed, configuration, workload fingerprint, query set, versions, identical data. Report build/preparation time, discovery latency (median and dispersion), approximate memory with documented method, examined/materialized edges and output size. Use warm-up and at least 30 measured repetitions per size/arm; alternate order where applicable; distinguish cold/warm preparation and avoid including fixture construction in per-query latency. Separate memory overhead of graph indexes and flat data (don't count both representation copies for one arm). Run on same machine/process conditions; no claim from isolated timing differences. If workload or environment is unsuitable, report it and do not silently substitute.
 
-## Proposed acceptance criteria (pre-register before coding)
+## Approved acceptance criteria (frozen before coding)
 
 | ID | Observable acceptance |
 | --- | --- |
@@ -102,4 +102,4 @@ Deliver: isolated package, deterministic tests/demo, committed preregistration, 
 
 ## Hypothesis disposition
 
-NX-H03 moves from design selection to protocol approval only when Paulo accepts this contract; gains remain untested. NX-H01/H02 are validated as representation/management, not as superiority. NX-H04 (adaptive working field), persistent brain, specialized networks, assimilation, plasticity and model qualification remain hypotheses in the register. Do not implement them here. At N0.5 explicitly adopt, reformulate, defer with owner/trigger or discard every unresolved hypothesis per the existing governance.
+NX-H03 has protocol approval for the C experiment; gains remain untested. NX-H01/H02 are validated as representation/management, not as superiority. NX-H04 (adaptive working field), persistent brain, specialized networks, assimilation, plasticity and model qualification remain hypotheses in the register. Do not implement them here. At N0.5 explicitly adopt, reformulate, defer with owner/trigger or discard every unresolved hypothesis per the existing governance.
