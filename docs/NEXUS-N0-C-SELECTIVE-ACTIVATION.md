@@ -1,6 +1,6 @@
 # Nexus N0.4-C — Selective Activation
 
-**Status:** proposed for Paulo's approval, 2026-12-30. Neither this proposed policy nor the experiment establishes a production decision. Do not implement until approved.
+**Status:** approved by Paulo on 2026-12-30 (decision card in the implementation thread); criteria C01–C12 unchanged. Neither this policy nor the experiment establishes a production decision.
 
 ## Question, scope and baseline
 
