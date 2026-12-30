@@ -113,7 +113,7 @@ Atendida sem tocar em critérios, política, percentuais, gold, cenários ou pr�
 | REV-C05 (C12) | `--repetitions` < 30 é smoke: C12 = NOT RUN (função `c12_verdict`, com teste); as consultas concretas por tamanho entram no JSON bruto (`query_set`). Workload e rótulos inalterados. |
 | REV-C06 (governança) | Os quatro commits de aprovação da #20 (`5a71690`) foram incorporados por merge; STATUS/FOUNDATIONS/contrato resolvidos mantendo o texto aprovado e acrescentando só o estado da implementação. O contrato ficou idêntico ao da #20. |
 
-**Mesmos resultados da rodada original?** Sim para a relevância: o conteúdo da avaliação C09 reexecutada é **idêntico** byte a byte (mesmos candidatos, métricas,
+**Mesmos resultados da rodada original?** Sim para a relevância: o conteúdo da avaliação C09 reexecutada é **idêntico** (JSON comparado por igualdade; mesmos candidatos, métricas,
 falhas e parcialidades; verificado por comparação dos JSON). Validação Linux: 202 testes de C (A 28, B 115), C01–C11 PASS, C12 REPORTED, Synesis 674/2 igual à base.
 
 **Benchmark v2** (`results/revisao-1/benchmark/`, mesmos tamanhos, semente e consultas; ambiente menos carregado que na v1, então os tempos absolutos caíram em todos os braços e
