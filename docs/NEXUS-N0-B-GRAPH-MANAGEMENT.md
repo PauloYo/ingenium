@@ -1,6 +1,6 @@
 # Nexus N0.4-B — Graph Management
 
-**Status:** approved by Paulo on 2026-12-29 for isolated experimental implementation only. Implemented and accepted on 2026-12-30 after B01–B12 passed and B13 was reported in the clean Windows validation. See [acceptance evidence](../experiments/nexus/graph_management/results/REVIEW-WINDOWS-20261230.md). PR #19 integration pending; acceptance protocol unchanged.
+**Status:** approved by Paulo on 2026-12-29 for isolated experimental implementation only. Implemented and accepted on 2026-12-30 after B01–B12 passed and B13 was reported in the clean Windows validation. See [acceptance evidence](../experiments/nexus/graph_management/results/REVIEW-WINDOWS-20261230.md). Merged in PR #19 on 2026-12-30 (`531d9eaeeefb099d1e3c09776444cf9f68ddda1a`); acceptance protocol unchanged.
 
 ## Objective and baseline
 
