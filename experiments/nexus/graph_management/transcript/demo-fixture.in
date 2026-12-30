@@ -1,0 +1,8 @@
+graph.summary
+node.list {"kind":"domain"}
+node.neighbors {"node_id":"domain:arquivos","direction":"incoming","relation_type":"belongs_to"}
+node.show {"node_id":"cap:consultar_git"}
+activation.set {"activity_id":"demo","node_id":"cap:consultar_git","intensity":1}
+activity.list
+node.update {"node_id":"cap:consultar_git","kind":"domain"}
+graph.summary
